@@ -1,0 +1,92 @@
+diff --git a/server/plugin/plg_middleware_versioning/index.go b/server/plugin/plg_middleware_versioning/index.go
+--- a/server/plugin/plg_middleware_versioning/index.go
++++ b/server/plugin/plg_middleware_versioning/index.go
+@@ -28,7 +28,16 @@
+ func init() {
+ 	Hooks.Register.Middleware(MiddlewareVersioning)
+ 	Hooks.Register.HttpEndpoint(HttpVersioning)
+-	Hooks.Register.StaticPatch(PATCH)
++	Hooks.Register.Onload(registerVersioningUI)
++	Hooks.Register.OnConfig(registerVersioningUI)
++}
++
++func registerVersioningUI() {
++	var patch []byte
++	if PluginEnable() {
++		patch = PATCH
++	}
++	Hooks.Register.StaticPatch(patch, WithID("plg_middleware_versioning"))
+ }
+ 
+ func MiddlewareVersioning(next HandlerFunc) HandlerFunc {
+@@ -40,6 +49,16 @@
+ 	})
+ }
+ 
++func versioningEnabled(next HandlerFunc) HandlerFunc {
++	return func(ctx *App, res http.ResponseWriter, req *http.Request) {
++		if !PluginEnable() {
++			http.NotFound(res, req)
++			return
++		}
++		next(ctx, res, req)
++	}
++}
++
+ func HttpVersioning(r *mux.Router) error {
+ 	middlewares := []Middleware{
+ 		ApiHeaders,
+@@ -47,6 +66,7 @@
+ 		SecureOrigin,
+ 		SessionStart,
+ 		LoggedInOnly,
++		versioningEnabled,
+ 		PluginInjector,
+ 	}
+ 	r.HandleFunc(WithBase("/api/files/version"), NewMiddlewareChain(VersionList, middlewares)).Methods("GET")
+diff --git a/server/plugin/plg_middleware_versioning/handler.go b/server/plugin/plg_middleware_versioning/handler.go
+--- a/server/plugin/plg_middleware_versioning/handler.go
++++ b/server/plugin/plg_middleware_versioning/handler.go
+@@ -12,11 +12,22 @@
+ 	"net/http"
+ 	"slices"
+ 	"strings"
++	"time"
+ 
+ 	. "github.com/mickael-kerjean/filestash/server/common"
+ 
+ 	"github.com/mickael-kerjean/filestash/server/pkg/permissions"
+ )
++
++func validVersion(name string) bool {
++	stamp, ok := strings.CutPrefix(name, "v_")
++	if !ok {
++		return false
++	}
++	const layout = "20060102T150405"
++	parsed, err := time.Parse(layout, stamp)
++	return err == nil && parsed.Format(layout) == stamp
++}
+ 
+ func VersionList(ctx *App, res http.ResponseWriter, req *http.Request) {
+ 	path, err := PathBuilder(ctx, req.URL.Query().Get("path"))
+@@ -39,7 +50,9 @@
+ 	}
+ 	all := make([]string, 0, len(files))
+ 	for _, file := range files {
+-		all = append(all, file.Name())
++		if !file.IsDir() && validVersion(file.Name()) {
++			all = append(all, file.Name())
++		}
+ 	}
+ 	slices.SortFunc(all, strings.Compare)
+ 	SendSuccessResults(res, all)
+@@ -52,7 +65,7 @@
+ 		return
+ 	}
+ 	v, ok := ctx.Body["version"].(string)
+-	if !ok {
++	if !ok || !validVersion(v) {
+ 		SendErrorResult(res, ErrNotValid)
+ 		return
+ 	} else if permissions.CanEdit(ctx) == false {

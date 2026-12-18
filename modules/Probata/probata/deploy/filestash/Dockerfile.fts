@@ -244,6 +244,10 @@ EOF
 ADD --checksum=sha256:d916c51b7c9ce8ee398f7d2c1aead319fe00af612e13d253becbb289087d791d https://downloads.filestash.app/latest/plugins/plg_authenticate_openid.zip /tmp/vendor/openid.zip
 ADD --checksum=sha256:6c2dabcf54be1ae818518318d1304fbc796b4beea24f41352f64d32a53019eef https://downloads.filestash.app/latest/plugins/plg_authenticate_proxy.zip /tmp/vendor/proxy.zip
 ADD --checksum=sha256:f4fa4a605d437212462201c79d293783b81214573a7b2aa52b6d7bf9ad9d003f https://downloads.filestash.app/latest/plugins/plg_gateway_sftp.zip /tmp/vendor/sftp.zip
+ADD --checksum=sha256:3e6c8f007859869bce0685b32a6cb0de2c1197aa39aa121ca013bb078c15ee6e https://downloads.filestash.app/latest/plugins/plg_middleware_versioning.zip /tmp/vendor/middleware_versioning.zip
+ADD --checksum=sha256:7ababa6be5ef2893f29e2f3f258a672e430e0113f7e2cd730b2a5689abf41058 https://downloads.filestash.app/latest/plugins/plg_gateway_s3.zip /tmp/vendor/gateway_s3.zip
+ADD --checksum=sha256:ad6e7c85be3a6fcbafb619a4b300dc6471ab378b958202a0db666ae3de1364a0 https://downloads.filestash.app/latest/plugins/plg_opener_htmlframe.zip /tmp/vendor/opener_htmlframe.zip
+ADD --checksum=sha256:82d1f5cafc009cd438b8de5432a9d51d6bcde1aaabba6da3e78d7a9d70e897cc https://downloads.filestash.app/latest/plugins/plg_workflow_base.zip /tmp/vendor/workflow_base.zip
 COPY gateway_seafile_s3/*.go /src/server/plugin/plg_gateway_seafile_s3/
 COPY patches/gdrive-managed.patch /tmp/gdrive-managed.patch
 RUN git apply --unidiff-zero /tmp/gdrive-managed.patch
@@ -255,9 +259,15 @@ RUN set -eu; \
     for archive in /tmp/vendor/*.zip; do \
         unzip -oq "$archive" -d /src/server/plugin; \
     done; \
-    for plugin in authenticate_openid authenticate_proxy backend_virtualfs gateway_sftp; do \
+    for plugin in authenticate_openid authenticate_proxy backend_virtualfs gateway_sftp middleware_versioning gateway_s3 opener_htmlframe workflow_base; do \
         cp "server/plugin/plg_$plugin/LICENSE" "/vendor-notices/plg_$plugin.LICENSE"; \
     done
+# Match the pinned plugin API while keeping the existing HTTP listener behind the proxy.
+# HTTPS and HTTP/2 are selectable with FILESTASH_STARTER=https or http2, one at a time.
+COPY patches/openers-workflow-compat.patch patches/versioning-compat.patch patches/starter-compat.patch /tmp/optional-plugins/
+RUN git apply /tmp/optional-plugins/openers-workflow-compat.patch && \
+    git apply /tmp/optional-plugins/versioning-compat.patch && \
+    git apply /tmp/optional-plugins/starter-compat.patch
 COPY patches/virtualfs-enterprise-utils-compat.patch \
      patches/virtualfs-copy-child-params.patch /tmp/virtualfs-patches/
 RUN git apply /tmp/virtualfs-patches/virtualfs-enterprise-utils-compat.patch && \
@@ -266,6 +276,7 @@ RUN set -eu; \
     for plugin in \
         application_office authenticate_admin authenticate_openid authenticate_proxy \
         backend_ipfs backend_nfs4 backend_syncthing backend_virtualfs handler_syncthing gateway_seafile_s3 gateway_sftp \
+        starter_https starter_http2 middleware_versioning gateway_s3 opener_htmlframe workflow_base \
         search_sqlitefts image_bimg image_golang image_light image_transcode video_thumbnail \
         override_actiondelete override_download \
         widget_chat widget_description widget_favourite widget_pgp widget_recent; do \

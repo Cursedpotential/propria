@@ -1,0 +1,58 @@
+diff --git a/server/plugin/plg_opener_htmlframe/index.go b/server/plugin/plg_opener_htmlframe/index.go
+index 0ea6092..c6cdf4e 100644
+--- a/server/plugin/plg_opener_htmlframe/index.go
++++ b/server/plugin/plg_opener_htmlframe/index.go
+@@ -9,11 +9,10 @@
+ package plg_opener_htmlframe
+ 
+ import (
++	"net/http"
++
+ 	"github.com/gorilla/mux"
+ 	. "github.com/mickael-kerjean/filestash/server/common"
+-	"io"
+-	"net/http"
+-	"strings"
+ )
+ 
+ func init() {
+@@ -21,25 +20,7 @@ func init() {
+     if (mime === "text/html") {
+        return ["appframe", {"endpoint": "/api/plugin_htmliframe"}];
+     }`)
+-	Hooks.Register.HttpEndpoint(func(r *mux.Router, _ *App) error {
+-		r.HandleFunc("/forward", func(res http.ResponseWriter, req *http.Request) {
+-			url := strings.Join(req.URL.Query()["url"], "")
+-			Log.Debug("plg_opener_htmlframe::outfetch '%s'", url)
+-			resp, err := http.Get(url)
+-			if err != nil {
+-				Log.Error("plg_opener_htmlframe::proxy::http %s", err.Error())
+-				return
+-			}
+-			defer resp.Body.Close()
+-			_, err = io.Copy(res, resp.Body)
+-			if err != nil {
+-				Log.Error("plg_opener_htmlframe::proxy::copy %s", err.Error())
+-				return
+-			}
+-		}).Methods("GET")
+-		return nil
+-	})
+-	Hooks.Register.HttpEndpoint(func(r *mux.Router, app *App) error {
++	Hooks.Register.HttpEndpoint(func(r *mux.Router) error {
+ 		r.HandleFunc("/api/plugin_htmliframe", func(res http.ResponseWriter, req *http.Request) {
+ 			res.WriteHeader(200)
+ 			res.Write([]byte(`
+diff --git a/server/plugin/plg_workflow_base/index.go b/server/plugin/plg_workflow_base/index.go
+index 6c85bc0..36146f3 100644
+--- a/server/plugin/plg_workflow_base/index.go
++++ b/server/plugin/plg_workflow_base/index.go
+@@ -9,6 +9,6 @@
+ package plg_workflow_base
+ 
+ import (
+-	_ "github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/plg_workflow_base/actions"
+-	_ "github.com/mickael-kerjean/filestash/filestash-enterprise/plugins/plg_workflow_base/trigger"
++	_ "github.com/mickael-kerjean/filestash/server/plugin/plg_workflow_base/actions"
++	_ "github.com/mickael-kerjean/filestash/server/plugin/plg_workflow_base/trigger"
+ )

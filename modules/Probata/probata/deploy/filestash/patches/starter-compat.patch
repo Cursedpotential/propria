@@ -1,0 +1,71 @@
+diff --git a/server/plugin/plg_starter_http/index.go b/server/plugin/plg_starter_http/index.go
+index 499ca19..3c2b81a 100644
+--- a/server/plugin/plg_starter_http/index.go
++++ b/server/plugin/plg_starter_http/index.go
+@@ -6,2 +6,3 @@ import (
+ 	"net/http"
++	"os"
+ 	"time"
+@@ -14,2 +15,5 @@ import (
+ func init() {
++	if os.Getenv("FILESTASH_STARTER") == "https" || os.Getenv("FILESTASH_STARTER") == "http2" {
++		return
++	}
+ 	Hooks.Register.Starter(Start)
+diff --git a/server/plugin/plg_starter_http2/index.go b/server/plugin/plg_starter_http2/index.go
+index a8c3815..c929ece 100644
+--- a/server/plugin/plg_starter_http2/index.go
++++ b/server/plugin/plg_starter_http2/index.go
+@@ -25,2 +25,3 @@ import (
+ var (
++	probe       = &http.Client{Timeout: 5 * time.Second}
+ 	SSL_PATH    string
+@@ -30,2 +31,5 @@ var (
+ func init() {
++	if os.Getenv("FILESTASH_STARTER") != "http2" {
++		return
++	}
+ 	config_port = func() int {
+@@ -55,7 +59,5 @@ func init() {
+ 			srv.TLSConfig.Certificates = []tls.Certificate{TLSCert}
+-			HTTPClient.Transport.(*TransformedTransport).Orig.(*http.Transport).TLSClientConfig = &tls.Config{
+-				RootCAs: roots,
+-			}
+-			HTTP.Transport.(*TransformedTransport).Orig.(*http.Transport).TLSClientConfig = &tls.Config{
+-				RootCAs: roots,
++			probe.Transport = &http.Transport{
++				TLSClientConfig:   &tls.Config{RootCAs: roots},
++				ForceAttemptHTTP2: true,
+ 			}
+@@ -92,3 +94,3 @@ func ensureAppHasBooted(address string, message string) {
+ 		time.Sleep(250 * time.Millisecond)
+-		res, err := HTTPClient.Get(address)
++		res, err := probe.Get(address)
+ 		if err != nil {
+diff --git a/server/plugin/plg_starter_https/index.go b/server/plugin/plg_starter_https/index.go
+index 9d3783f..a8fc1f4 100644
+--- a/server/plugin/plg_starter_https/index.go
++++ b/server/plugin/plg_starter_https/index.go
+@@ -7,2 +7,3 @@ import (
+ 	"net/http"
++	"os"
+ 	"time"
+@@ -18,2 +19,5 @@ var httpclient *http.Client
+ func init() {
++	if os.Getenv("FILESTASH_STARTER") != "https" {
++		return
++	}
+ 	Hooks.Register.Starter(func(ctx context.Context, r *mux.Router) {
+@@ -36,9 +40,5 @@ func init() {
+ 
+-		httpclient = HTTPClient()
+-		httpclient.Transport.(*TransformedTransport).Orig.(*http.Transport).TLSClientConfig = &tls.Config{
+-			RootCAs: roots,
+-		}
+-		HTTP.Transport.(*TransformedTransport).Orig.(*http.Transport).TLSClientConfig = &tls.Config{
+-			RootCAs: roots,
+-		}
++		httpclient = &http.Client{Timeout: 5 * time.Second, Transport: &http.Transport{
++			TLSClientConfig: &tls.Config{RootCAs: roots},
++		}}
+ 
