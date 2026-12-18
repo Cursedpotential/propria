@@ -62,7 +62,7 @@ async def payload_chunks(payload, fields):
         raise ValueError("Attachment stream digest mismatch")
 
 
-async def publish_parts(vault, data, frames, record, concurrency):
+async def publish_parts(vault, data, frames, record, concurrency, repair_operation):
     """One directory listing and one commit lookup per group. Journal every path."""
     active = []
     for fields, payload in frames:
@@ -88,7 +88,7 @@ async def publish_parts(vault, data, frames, record, concurrency):
     for item in active:
         groups.setdefault(item[0].parent, []).append(item)
     for entries in groups.values():
-        await upload_directory(vault, entries)
+        await upload_directory(vault, entries, repair_operation)
     commit = (await vault.api())["head_commit_id"]
 
     async def verify(fields):
@@ -103,12 +103,32 @@ async def publish_parts(vault, data, frames, record, concurrency):
     print("Retained attachments verified", len(active), flush=True)
 
 
-async def upload_directory(vault, active):
+async def upload_directory(vault, active, repair_operation):
     names = await vault.directory_names(active[0][0])
     uploads = []
     for target, fields, payload in active:
         chunks = payload_chunks(payload, fields)
-        if target.name in names:
+        if fields["operation"] == repair_operation:
+            if target.name not in names or not isinstance(payload, bytes):
+                raise ValueError("Repair requires the reviewed staged file and buffered source")
+            commit = (await vault.api())["head_commit_id"]
+            async with vault.read(fields["path"], commit) as response:
+                end = 0
+                async for chunk in response.aiter_bytes():
+                    offset, end = end, end + len(chunk)
+                    expected = payload[offset:end]
+                    if end == fields["size"] + 1:
+                        expected += b"\r"
+                    if chunk != expected:
+                        raise ValueError("Staged repair bytes differ from the reviewed trailing CR")
+                if end != fields["size"] + 1:
+                    raise ValueError("Staged repair length changed")
+            if (await vault.api())["head_commit_id"] != commit:
+                raise ValueError("Vault head changed during staged repair")
+            print("Repairing staged attachment", repair_operation, "from", commit, flush=True)
+            await vault.upload(target, chunks, fields["size"], replace=True)
+            print("Replaced invalid staged attachment", repair_operation, "from", commit, flush=True)
+        elif target.name in names:
             async for _ in chunks:
                 pass
         else:
@@ -117,8 +137,13 @@ async def upload_directory(vault, active):
         await vault.upload_many(uploads)
 
 
-async def recover(vault, data, record, concurrency):
+async def recover(vault, data, record, concurrency, *, repair_operation=None):
     original, expected = retained_plan(data, vault.library)
+    if repair_operation:
+        intent = data["latest"].get(repair_operation, {})
+        if (intent.get("event") != "transfer intent" or repair_operation in data["verified"]
+                or not any(f["operation"] == repair_operation for f in expected.values())):
+            raise ValueError("Repair requires an unverified retained attachment intent")
     records = data["retained_sms"]["records"]
     if not records:
         return
@@ -156,7 +181,7 @@ async def recover(vault, data, record, concurrency):
 
         async def flush():
             if batch:
-                await publish_parts(vault, data, batch, record, concurrency)
+                await publish_parts(vault, data, batch, record, concurrency, repair_operation)
                 batch.clear()
 
         while True:
@@ -172,7 +197,7 @@ async def recover(vault, data, record, concurrency):
                 await flush()
                 buffered = 0
             if fields["size"] > window:
-                await publish_parts(vault, data, [(fields, process.stdout)], record, concurrency)
+                await publish_parts(vault, data, [(fields, process.stdout)], record, concurrency, repair_operation)
             else:
                 payload = await process.stdout.readexactly(fields["size"])
                 if hashlib.sha256(payload).hexdigest() != fields["sha256"]:

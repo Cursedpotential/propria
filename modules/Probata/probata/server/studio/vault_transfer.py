@@ -190,7 +190,8 @@ async def stage(args, vault, client):
     if args.retained_sms:
         if final["retained_sms"] != data["retained_sms"]:
             raise ValueError("Retained selection changed during transfer")
-        await recover(vault, final, record_parts, args.concurrency)
+        await recover(vault, final, record_parts, args.concurrency,
+                      repair_operation=args.repair_retained_operation)
         checked = await inventory()
         if any(checked[k] != final[k] for k in ("home", "membership_revision", "items", "retained_sms")):
             raise ValueError("Retained selection changed during recovery")
@@ -223,7 +224,11 @@ async def main():
     mode.add_argument("--retire-manifest", metavar="VERIFIED_OPERATION")
     parser.add_argument("--retained-sms", action="store_true",
                         help="Recover only the retained RAW parts of the selected XML before publication")
+    parser.add_argument("--repair-retained-operation", metavar="OPERATION",
+                        help="Replace one reviewed pending attachment with a trailing multipart CR")
     args = parser.parse_args()
+    if args.repair_retained_operation and not args.retained_sms:
+        parser.error("Repair requires --retained-sms")
     if args.retained_sms and not args.packages:
         parser.error("Retained SMS requires Package inventory")
     args.profile = dict(value.split("=", 1) for value in args.profile)
@@ -237,9 +242,12 @@ async def main():
         parser.error("Cell inspection takes only a Cell")
     async with VaultClient.from_env() as vault, httpx.AsyncClient(timeout=None) as client:
         vault.base = os.environ["PROPRIA_SEAFILE_ORIGIN"].rstrip("/")
-        for package in args.packages or [None]:
+        for index, package in enumerate(args.packages or [None]):
             print("Starting", package or "Cell metadata", flush=True)
-            await stage(argparse.Namespace(**vars(args), package=package), vault, client)
+            package_args = argparse.Namespace(**vars(args), package=package)
+            if index:
+                package_args.repair_retained_operation = None
+            await stage(package_args, vault, client)
 
 
 if __name__ == "__main__":
