@@ -1,0 +1,35 @@
+services:
+  marmot:
+    image: ghcr.io/marmotdata/marmot:0.14.0@sha256:2dd9ffcbff3c4d93f58352be0657a738712f9994e1464c0f6e4e50051eab31d4
+    restart: unless-stopped
+    env_file:
+      - path: /data/probata/secrets/marmot/runtime.env
+        format: raw
+    environment:
+      MARMOT_SERVER_ROOT_URL: https://${MARMOT_HOST:?Set the private Marmot hostname}
+    ports:
+      - "127.0.0.1:18186:8080"
+    networks: [probata]
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: probata
+      traefik.http.routers.propria-private-marmot.rule: 'Host(`${MARMOT_HOST:?Set the private Marmot hostname}`)'
+      traefik.http.routers.propria-private-marmot.entrypoints: https
+      traefik.http.routers.propria-private-marmot.middlewares: tailnet-only@file,propria-private-strip-identity@file
+      traefik.http.routers.propria-private-marmot.tls.certresolver: letsencrypt-dns
+      traefik.http.routers.propria-private-marmot.service: propria-private-marmot
+      traefik.http.services.propria-private-marmot.loadbalancer.server.port: "8080"
+    mem_limit: 384m
+    cpus: 0.75
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: local
+      options:
+        max-size: 5m
+        max-file: "2"
+
+networks:
+  probata:
+    external: true
