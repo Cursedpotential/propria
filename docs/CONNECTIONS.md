@@ -16,7 +16,7 @@ Updated December 15, 2026 Eastern. Use Tailscale for addresses containing `.int.
 | Logto | [Private console](https://logto.int.mitechconsult.com/console) · [Issuer discovery](https://login.mitechconsult.com/oidc/.well-known/openid-configuration) | Admin console on Tailscale. Start regular sign-in from the application. |
 | Filestash | [Files](https://filestash.int.mitechconsult.com/) · [Coolify deployment and audit](planning/2026-12-18-coolify-ownership-audit.md) | Owner Logto session. The live Hetzner app is `propria-filestash-hetzner`. The native WebDAV listener returned 207 for both Drive profiles and the S3 profile. People Discovery and the storage connectors use their existing Holdings-backed route. |
 | Seafile | [Sign in](https://seafile.int.mitechconsult.com/accounts/login/) · [API check](https://seafile.int.mitechconsult.com/api2/ping/) | Seafile account. The API responds with pong. |
-| Spacedrive | [Library](https://spacedrive.int.mitechconsult.com/) | Owner Logto session. An indexed entry may refer to an offline provider. |
+| Spacedrive | [Library](https://spacedrive.int.mitechconsult.com/) · [Coolify](https://coolify.int.mitechconsult.com/project/nbg0ocqqrf91xag492yjqf5i/environment/pqol69twwx07ln6c6ucoplkb/application/t1zh5qearrquo919xzshbrqq) | Owner Logto session. Coolify runs Spacedrive on Linode. Existing Drive, S3 and Holdings search failures are tracked in the [OVH exit audit](planning/2026-12-18-ovh-retirement.md). |
 | LiteLLM | [Owner UI](https://litellm.mitechconsult.com/ui/) · [Private UI](https://litellm.int.mitechconsult.com/ui/) | Public entry uses Logto followed by native LiteLLM login. Private models API requires the assigned key. |
 | Dawarich | [Private sign-in](https://dawarich.int.mitechconsult.com/users/sign_in) · [Map](https://dawarich.int.mitechconsult.com/map/v2) · [Coolify](https://coolify.int.mitechconsult.com/project/nbg0ocqqrf91xag492yjqf5i/environment/pqol69twwx07ln6c6ucoplkb/application/c5z6dw9soxa05cvnj6sm1y8k) | The map and sign-in redirects now stay on this hostname. Password sign-in returned 422. The old Keycloak issuer is retired. See the [redirect check](receipts/2026-12-14-dawarich-host.md). |
 | OpenCode | [Private application](https://opencode.int.mitechconsult.com/) · [Health](https://opencode.int.mitechconsult.com/global/health) | Native Basic authentication. The Devbox is headless. |
@@ -31,7 +31,7 @@ The server links open Coolify and require a controller session. Use the existing
 | Hetzner | [hetzner-control](https://coolify.int.mitechconsult.com/server/ecp2ngnwnr9m6eyog6dwnult) | `ssh hetzner-ts` · `100.77.129.19` | Coolify, proxy, Logto, ContextForge, hosted CLI, auth database, primary DNS |
 | Linode | [linode-propria](https://coolify.int.mitechconsult.com/server/snqgfjkhypwrseewksjhlava) | `100.124.0.81` · `ssh -i ~/.ssh/ovh -o IdentitiesOnly=yes root@100.124.0.81` | Workbench, compute, data, Drive access, Filestash, Seafile, Devbox, secondary DNS |
 | OVH application host | [ovh-app](https://coolify.int.mitechconsult.com/server/fmuao9enq3nxk8qw5hqjzzce) | `ssh ovh-app` · `100.72.169.40` | Retained Legal Work Desk and legacy services |
-| OVH file host | [ovh-files](https://coolify.int.mitechconsult.com/server/cn89l8801u8gsginw1rxq5qt) | `ssh ovh-files-ts` · `100.91.190.107` | Retained Spacedrive and legacy data |
+| OVH file host | [ovh-files](https://coolify.int.mitechconsult.com/server/cn89l8801u8gsginw1rxq5qt) | `ssh ovh-files-ts` · `100.91.190.107` | Retained legacy data |
 
 Retired trials are omitted. The Windows terminal profile `coolify_tty-Feb` has terminal permission. The management CLI context `hetzner` uses the private dashboard URL. Use `coolify server list --context hetzner` to inspect it. Remote agents use the single Coolify connector below.
 
@@ -71,7 +71,7 @@ Salemnet and Salemnma need renewed Google consent. B2 is absent from active File
 | Legal | [API docs](https://legal-api.int.mitechconsult.com/docs) · [Work Desk identity](https://legal.int.mitechconsult.com/api/legal/v1/auth/whoami) | Use the Work Desk for signed requests. |
 | Docstore | [API docs](https://docstore-api.int.mitechconsult.com/docs) · [Health](https://docstore-api.int.mitechconsult.com/health) | Private service and scoped Docstore access. |
 | Holdings | [WebDAV root](https://holdings.int.mitechconsult.com/) | Authenticated WebDAV PROPFIND. The two REST gateway prefixes require their own service credentials. |
-| Devbox | [A2A](https://devbox.int.mitechconsult.com/a2a/) | Authenticated POST. Use Agent Workers for MCP. |
+| Devbox | [A2A](https://devbox.int.mitechconsult.com/a2a/) | Authenticated POST. Git-backed Coolify app `propria-devbox-linode`. Use Agent Workers for MCP. |
 | LiteLLM | [Model list](https://litellm.int.mitechconsult.com/v1/models) | Private API key. The authenticated list returned 802 model records. |
 
 ## ContextForge and MCP connections
