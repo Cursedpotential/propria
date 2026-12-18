@@ -106,11 +106,15 @@ def association_groups(extraction, mention, source_pages, order):
     association = mention["evidence"].get("association")
     if association is None:
         return [], None
-    if not isinstance(association, dict) or association.get("kind") not in {"residence", "phone", "alias", "family"}:
+    targets = {
+        "residence": "address", "ownership": "address", "phone": "phone",
+        "alias": "alias", "family": "person_name", "associate": "person_name",
+    }
+    if not isinstance(association, dict) or association.get("kind") not in targets:
         raise ValueError("Invalid placed association kind")
     if association.get("assertion") not in {"inferred", "explicit"} or association.get("timing") not in {"current", "previous", "unknown"}:
         raise ValueError("Placed association requires a basis and timing")
-    expected_kind = {"residence": "address", "phone": "phone", "alias": "alias", "family": "person_name"}[association["kind"]]
+    expected_kind = targets[association["kind"]]
     person = association.get("person")
     target = association.get("target", association.get("address"))
     occurrences = []
