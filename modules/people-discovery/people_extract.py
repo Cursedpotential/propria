@@ -6,7 +6,7 @@ import re
 from datetime import date
 
 
-EXTRACTOR_VERSION = "2"
+EXTRACTOR_VERSION = "3"
 
 LABELS = {
     "person_name": (
@@ -92,6 +92,24 @@ REPORT_RANGE = re.compile(
 LINKED_VALUE = re.compile(r"^[ \t]*(?:[-+*][ \t]+)?[*_]*\[(?P<label>[^\[\]]{1,200})\]\([^\r\n]*\)", re.M)
 INLINE_TIMING = re.compile(r"\(\s*(Current|Previous|Past|Former|Prior)\s*\)\s*$", re.I)
 REPORT_DATE = re.compile(r"(?P<label>First Reported|Last Reported|Last Seen)\s*:?\s+(?P<value>[^\r\n]*\d[^\r\n]*)$", re.I)
+MONTHS = (
+    "January", "February", "March", "April", "May", "June",
+    "July", "August", "September", "October", "November", "December",
+)
+MONTH_NUMBER = {name[:3].casefold(): index for index, name in enumerate(MONTHS, 1)}
+MONTH_WORD = "(?:" + "|".join(f"(?:{name}|{name[:3]})" for name in MONTHS) + ")"
+REPORT_MONTH = re.compile(rf"(?P<month>{MONTH_WORD})[ \t]+(?P<year>(?:19|20)\d{{2}})", re.I)
+MONTH_VALUE = rf"{MONTH_WORD}[ \t]+(?:19|20)\d{{2}}"
+ADDRESS_RANGE = re.compile(
+    rf"^[ \t]*\([ \t]*(?P<first>{MONTH_VALUE})"
+    rf"[ \t]*[-–—][ \t]*(?P<last>{MONTH_VALUE}|Current|Present)[ \t]*\)[ \t]*$",
+    re.I,
+)
+COUNTY_LINE = re.compile(r"^[A-Za-z][A-Za-z .’'-]{0,58}\s+County$", re.I)
+PROPERTY_DETAIL_LINE = re.compile(
+    r"^(?=.{1,160}$)(?=.*\b(?:beds?|bedrooms?|baths?)\b)(?=.*\bbuilt\b)[^#\[\]<>]+$",
+    re.I,
+)
 REVERSE = re.compile(
     r"^(?:(?:reverse\s+|search\s+by\s+)?address\s+(?:lookup|search|results?|lookup results?)|"
     r"(?:reverse\s+lookup|search\s+by\s+address)|(?:residents?|people)\s+(?:at|associated with)\s+(?:this|the)\s+address)\b",
@@ -237,6 +255,65 @@ def reported_range(page, span, value, item):
                 item["review_priority"] = "lower"
 
 
+def reporting_order(value):
+    month = REPORT_MONTH.search(value)
+    if month:
+        return int(month["year"]), MONTH_NUMBER[month["month"][:3].casefold()], 0
+    for pattern, order in (
+        (r"\b((?:19|20)\d{2})-(\d{1,2})-(\d{1,2})\b", (1, 2, 3)),
+        (r"\b(\d{1,2})/(\d{1,2})/((?:19|20)\d{2})\b", (3, 1, 2)),
+    ):
+        match = re.search(pattern, value)
+        if match:
+            return tuple(int(match[i]) for i in order)
+    year = re.search(r"\b(?:19|20)\d{2}\b", value)
+    return (int(year[0]), 0, 0) if year else None
+
+
+def add_time(item, time):
+    prior = item.get("stated_time")
+    if prior is None:
+        item["stated_time"] = time
+    elif isinstance(prior, list):
+        prior.append(time)
+    else:
+        item["stated_time"] = [prior, time]
+
+
+def last_observation(item, value, *, explicit):
+    candidate = reporting_order(value)
+    previous = reporting_order(item.get("last_reported", ""))
+    if "reported_range" in item:
+        if previous and (not candidate or candidate < previous or (candidate == previous and not explicit)):
+            return
+    item["last_reported"] = value
+    if candidate:
+        item["last_seen_year"] = candidate[0]
+        if candidate[0] < 2015:
+            item["review_priority"] = "lower"
+        else:
+            item.pop("review_priority", None)
+
+
+def markdown_address_range(page, offset, value, match, item):
+    if "reported_range" in item:
+        return False
+    locator = page.locator(offset + match.start(), offset + match.end())
+    if locator["line_start"] - item["locator"]["line_end"] > 4:
+        return False
+    first, last = match["first"], match["last"]
+    item["reported_range"] = {
+        "start": first, "end": last, "locator": locator,
+        "start_locator": page.locator(offset + match.start("first"), offset + match.end("first")),
+        "end_locator": page.locator(offset + match.start("last"), offset + match.end("last")),
+    }
+    add_time(item, {"value": value, "label": "Address reporting range", "locator": locator})
+    item.setdefault("first_reported", first)
+    if last.casefold() not in {"current", "present"}:
+        last_observation(item, last, explicit=False)
+    return True
+
+
 def bind(item, subject):
     if subject is None:
         return
@@ -370,10 +447,11 @@ def text_fields(page, records, unresolved, state=None):
                                     page.source["path"], re.I))
     search_address = state.get("search_address") if state else None
     last_reported = None
+    range_address = None
     subject = state.get("subject") if state else None
 
     def report(kind, value, start, end, label, evidence_section=None):
-        nonlocal reverse_lookup, search_address, last_reported, subject
+        nonlocal reverse_lookup, search_address, last_reported, range_address, subject
         section_name = evidence_section or section
         item = page.item(kind, value, start, end, label, section_name)
         if kind == "search_address":
@@ -384,22 +462,20 @@ def text_fields(page, records, unresolved, state=None):
             subject = item
             item["role"] = "reported_subject"
         bind(item, subject if not search_address else None)
+        date_window = 6 if range_address is last_reported and range_address and "reported_range" in range_address else 2
         if (kind == "date" and last_reported is not None
                 and normalize_label(label) in {"last reported", "first reported", "last seen"}
-                and item["locator"]["line_start"] - last_reported["locator"]["line_end"] <= 2
+                and item["locator"]["line_start"] - last_reported["locator"]["line_end"] <= date_window
                 and last_reported.get("section") == item.get("section")):
             time = {"value": value, "label": label, "locator": item["locator"]}
-            prior = last_reported.get("stated_time")
-            last_reported["stated_time"] = [prior, time] if isinstance(prior, dict) else (prior + [time] if prior else time)
-            last_reported["first_reported" if normalize_label(label) == "first reported" else "last_reported"] = value
-            if normalize_label(label) != "first reported":
-                year = re.search(r"\b(?:19|20)\d{2}\b", value)
-                if year:
-                    last_reported["last_seen_year"] = int(year[0])
-                    if int(year[0]) < 2015:
-                        last_reported["review_priority"] = "lower"
+            add_time(last_reported, time)
+            if normalize_label(label) == "first reported":
+                last_reported["first_reported"] = value
+            else:
+                last_observation(last_reported, value, explicit=True)
         if kind != "date":
             last_reported = item if kind in {"address", "phone", "alias", "relationship"} else None
+            range_address = item if kind == "address" and headings and page.source["loader"] in {"text", "markdown"} else None
         records.append(item)
         if is_resident:
             item["role"] = "candidate_resident"
@@ -428,6 +504,7 @@ def text_fields(page, records, unresolved, state=None):
             elif marker[1][0] == fence[0] and len(marker[1]) >= len(fence) and not marker[2].strip():
                 fence = None
             pending = None
+            range_address = None
             continue
         if fence or not text.strip():
             continue
@@ -441,6 +518,7 @@ def text_fields(page, records, unresolved, state=None):
             section = content
             pending = None
             last_reported = None
+            range_address = None
             depth = len(text.lstrip().split(maxsplit=1)[0])
             headings = [(level, name) for level, name in headings if level < depth]
             headings.append((depth, section))
@@ -452,6 +530,13 @@ def text_fields(page, records, unresolved, state=None):
                    date_note["label"], last_reported.get("section"))
             pending = None
             continue
+        if range_address is not None:
+            interval = ADDRESS_RANGE.fullmatch(text)
+            if interval and markdown_address_range(page, start, text, interval, range_address):
+                pending = None
+                continue
+            if not (COUNTY_LINE.fullmatch(content) or PROPERTY_DETAIL_LINE.fullmatch(content)):
+                range_address = None
         reverse_heading = REVERSE.match(content.strip(" *_"))
         if reverse_heading:
             reverse_lookup = True
