@@ -20,9 +20,18 @@ export function unpack<T>(result: BridgeResult): T {
   throw new Error("Think returned no graph data.");
 }
 
+// Keep the graph editor within the same three tools as the chat client.
+// These operation names are part of the read-only Think registry.
+const reads = new Set([
+  "corpus_coverage", "corpus_search", "document_read", "document_search", "graph_list",
+  "graph_read", "graph_read_node", "graph_search", "memory_recall", "think_methods",
+  "think_resume", "think_skill",
+]);
+
 export function tool<T>(operation: string, args: ToolArguments = {}): Promise<T> {
-  const name = (resolveName ?? launcherName() ?? rawName)(operation);
-  return bridge.callServerTool({ name, arguments: args }).then(unpack<T>);
+  const dispatch = reads.has(operation) ? "think_code_search" : "think_code_execute";
+  const name = (resolveName ?? launcherName() ?? rawName)(dispatch);
+  return bridge.callServerTool({ name, arguments: { operation, arguments: args } }).then(unpack<T>);
 }
 
 type NameResolver = (name: string) => string;
@@ -48,11 +57,11 @@ export async function listGraphs<T>(): Promise<T> {
   let lastError: unknown;
   for (const alias of aliases) {
     if (!alias) continue;
-    const name = alias("graph_list");
+    const name = alias("think_code_search");
     if (attempted.has(name)) continue;
     attempted.add(name);
     try {
-      const result = unpack<T>(await bridge.callServerTool({ name, arguments: { limit: 100 } }));
+      const result = unpack<T>(await bridge.callServerTool({ name, arguments: { operation: "graph_list", arguments: { limit: 100 } } }));
       resolveName = alias;
       return result;
     } catch (error) {

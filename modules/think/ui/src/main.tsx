@@ -108,6 +108,17 @@ function ThinkGraph() {
     setSearching(false);
   }
 
+  async function refreshWorkspace(id: string) {
+    const catalog = listGraphs<GraphList>();
+    const current = openGraph(id, { keepSelection: true });
+    try {
+      const [updated] = await Promise.all([catalog, current]);
+      setGraphs(updated.graphs);
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
   async function openGraph(id: string, options: { switchMode?: boolean; keepSelection?: boolean } = {}) {
     if (!id) return;
     const request = ++graphRequest.current;
@@ -421,7 +432,7 @@ function ThinkGraph() {
           <div className="graph-heading"><h2>{graphReady ? graph.title : mode === "memory" ? "Graph & memory" : "Reasoning"}</h2>
             {graphReady && <span>{entries.length} {entries.length === 1 ? "node" : "nodes"} in view</span>}</div>
           {graphReady && <div className="board-actions">
-            <button disabled={loadingGraph || saving} onClick={() => void openGraph(graph.id, { keepSelection: true })}>Refresh</button>
+            <button disabled={loadingGraph || saving} onClick={() => void refreshWorkspace(graph.id)}>Refresh</button>
             {!reasoning && !legacy && <button onClick={() => setEditor({ type: "relation" })} disabled={saving || entries.length < 2}>Connect</button>}
             {legacy || (reasoning && complete)
               ? <button className="primary" onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>
