@@ -126,7 +126,7 @@ http:
     propria-private-spacedrive:
       loadBalancer:
         servers:
-          - url: https://ovh-files.tilapia-skilift.ts.net:8446
+          - url: http://spacedrive-auth:4180
     propria-private-surreal-docs:
       loadBalancer:
         passHostHeader: false
