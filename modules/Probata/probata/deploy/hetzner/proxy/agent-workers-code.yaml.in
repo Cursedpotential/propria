@@ -1,0 +1,16 @@
+http:
+  routers:
+    code-agent-workers:
+      entryPoints: [https]
+      tls: {}
+      rule: Host(`agent-workers.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares: [named-agent-workers-rpc@file, named-agent-workers-resource@file, code-agent-workers-identity]
+  middlewares:
+    code-agent-workers-identity:
+      headers:
+        customRequestHeaders:
+          X-Context-Forge-Gateway-Id: 36e52cfb6dc64184ae041e98016ff77e
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://agent-workers.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
