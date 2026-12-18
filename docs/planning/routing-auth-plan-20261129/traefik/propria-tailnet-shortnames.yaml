@@ -92,13 +92,6 @@ http:
       service: noop@internal
       tls:
         certResolver: letsencrypt
-    tailnet-shortname-legal:
-      rule: "Host(`legal.mitechconsult.com`)"
-      entryPoints: ["https"]
-      middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
-      service: noop@internal
-      tls:
-        certResolver: letsencrypt
     tailnet-shortname-legal-api:
       rule: "Host(`legal-api.mitechconsult.com`)"
       entryPoints: ["https"]
@@ -115,13 +108,6 @@ http:
         certResolver: letsencrypt
     tailnet-shortname-pgadmin:
       rule: "Host(`pgadmin.mitechconsult.com`)"
-      entryPoints: ["https"]
-      middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
-      service: noop@internal
-      tls:
-        certResolver: letsencrypt
-    tailnet-shortname-platform-api:
-      rule: "Host(`platform-api.mitechconsult.com`)"
       entryPoints: ["https"]
       middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
       service: noop@internal
@@ -177,7 +163,7 @@ http:
       tls:
         certResolver: letsencrypt
     tailnet-shortnames-http:
-      rule: "Host(`cloudbeaver.mitechconsult.com`) || Host(`contextforge.mitechconsult.com`) || Host(`coolify.mitechconsult.com`) || Host(`coolify-mcp.mitechconsult.com`) || Host(`dbgate.mitechconsult.com`) || Host(`desk.mitechconsult.com`) || Host(`devbox.mitechconsult.com`) || Host(`docstore-api.mitechconsult.com`) || Host(`files.mitechconsult.com`) || Host(`filestash.mitechconsult.com`) || Host(`legal.mitechconsult.com`) || Host(`legal-api.mitechconsult.com`) || Host(`opencode.mitechconsult.com`) || Host(`pgadmin.mitechconsult.com`) || Host(`platform-api.mitechconsult.com`) || Host(`platform-tools.mitechconsult.com`) || Host(`spacedrive-gate.mitechconsult.com`) || Host(`surreal.mitechconsult.com`) || Host(`surreal-docs.mitechconsult.com`) || Host(`surreal-intake.mitechconsult.com`) || Host(`surrealist.mitechconsult.com`) || Host(`temporal.mitechconsult.com`)"
+      rule: "Host(`cloudbeaver.mitechconsult.com`) || Host(`contextforge.mitechconsult.com`) || Host(`coolify.mitechconsult.com`) || Host(`coolify-mcp.mitechconsult.com`) || Host(`dbgate.mitechconsult.com`) || Host(`desk.mitechconsult.com`) || Host(`devbox.mitechconsult.com`) || Host(`docstore-api.mitechconsult.com`) || Host(`files.mitechconsult.com`) || Host(`filestash.mitechconsult.com`) || Host(`legal-api.mitechconsult.com`) || Host(`opencode.mitechconsult.com`) || Host(`pgadmin.mitechconsult.com`) || Host(`platform-tools.mitechconsult.com`) || Host(`spacedrive-gate.mitechconsult.com`) || Host(`surreal.mitechconsult.com`) || Host(`surreal-docs.mitechconsult.com`) || Host(`surreal-intake.mitechconsult.com`) || Host(`surrealist.mitechconsult.com`) || Host(`temporal.mitechconsult.com`)"
       entryPoints: ["http"]
       middlewares: ["tailnet-only@file", "tailnet-shortname-redirect"]
       service: noop@internal
