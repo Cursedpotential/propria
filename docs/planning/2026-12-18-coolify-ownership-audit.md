@@ -28,3 +28,28 @@ Hetzner ContextForge, its UI, Logto, Seafile, shared Dragonfly, SurrealDB, LiteL
 ## Acceptance
 
 Transfer one live service at a time. Verify the current Git revision, Coolify target host, preserved volumes and routes, and the live consumer after each switch. Keep recovery receipts and a usable prior container until readback. Do not treat an old Coolify record, an image tag, or a green deployment as proof of ownership.
+
+## Completed cutovers after the initial inventory
+
+| Workload | Git-backed Coolify deployment | Consumer readback |
+|---|---|---|
+| Hetzner Filestash and auth | `i4tnngjnh0sj6lfcq9xhbleu` | Private Filestash redirected into owner sign-in. ContextForge listed Drive. Three placed originals matched their saved hashes. |
+| Linode Docstore | `x6u3r2lrlipblnibtaex7p08` | Named authenticated MCP returned the same saved 1,124 bytes. Raw Compose reused the old project and replaced its container. The old configuration and image remain available for recreation. |
+| Hetzner SMS Vault worker | `8rwcb0zrjgcw1nb2twtm63cw` | The new workload registered both workflow and activity pollers on the original queue. |
+| Linode Dawarich Dragonfly | `bafmlkgdryszni4dywoqfpss` | Exact final snapshot restored 2,394 keys. Dawarich health and sign-in reads returned HTTP 200. Its own configured Redis connection got PONG. |
+| Linode MCP runtime | `tra1clpikiv7pjnlqr2xidt8` | Same tailnet identity, image and manifest. Ten child route baselines matched. Authenticated People Discovery and File Toolkit calls succeeded. |
+| Linode Temporal | `i8nozpu2zy0mjnzkzpelxfks` | All 11 prior workflow IDs read back. Both SMS worker pollers re-registered. The first acceptance script treated an empty poller response as an error and restored the prior container. The retry waited for registration and passed. |
+| Linode Unity Catalog | `hz6feulecqrt2u3mtrcvz86q` | Authenticated network scope unchanged. The existing Catalog API returned the same two catalog identities. |
+| Linode Holdings and provider broker | `y3jpdygpchivyd0is2vh8edf` | Search already returned 503 before the transfer. The signed broker browse returned the same 74 entries from the existing Drive root before and after. |
+
+The isolated OVH App UTM skills trial stopped. Both mounts were retained. Its network contained no other containers and it had no published host port.
+
+## Still outside Coolify at handoff
+
+- **Linode Devbox.** The live writable layer contains 15.14 GB of temporary files, four Git checkouts, and 202 added plus 15 upgraded packages. The data disk has about 17 GB free. Preserve the existing outputs and compile environment before replacing the container. The mount for the Cell Vault, plus the Codex, OpenCode and NIM host selectors, require coordinated readback. The audited worker ledger had no queued or running jobs.
+- **Old Linode Filestash and auth.** The legacy Linode proxy configuration still points to the pair. The production private DNS is on the managed Hetzner instance. Before retiring the old route, verify a write and readback through the destination. The attempted baseline read for an absent verification file returned Bad Gateway and made no write.
+- **Linode Marmot.** Actual database counts for assets, lineage, ingestion schedules and runs were zero. Existing TASK-330 sequences it after storage and search.
+- **OVH App Coolify forwarding helper.** Its loopback target forwards to the former IONOS controller. No established connections and no successful HTTP response at the probe. The prior host inventory calls for checking route consumers before retirement. The container remains running.
+- Host system services and the Coolify controller installation are separately documented above. The two retired trial hosts were unreachable in Coolify's server inventory.
+
+People Discovery's queue now calls for a fresh Studio Package for every later source batch in the same Cell. The bidirectional Person of Interest flag and full contact cards were added to TASK-336 and the project to-do list. See `8c0eb3ca4`.
