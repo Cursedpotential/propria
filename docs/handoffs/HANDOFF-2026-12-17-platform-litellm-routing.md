@@ -50,6 +50,9 @@ For `court hearing` with a limit of two, both vector and combined search returne
 
 ## References and resumption
 
+- Matt authorized direct coordination with both Codex chats. The release owner confirmed `880e2bbed` will be included in the next eligible Platform deployment. The receipt-only release `f4b3383e5` remains the latest finished deployment and still reports Lightning for Agent Chat. The storage owner reported two of six moves verified and hours remaining. Release requires verified moves and an idle writer. The release owner will send the deployed SHA and deployment ID to this conversation.
+- After that receipt, check the live Platform chat, new Agent Chat session and Copilot with the model omitted. Verify Ultra and a real reply. Send classification and sentiment requests with the model omitted and check the returned Lightning model ID. Update TASK-294 and Engram with the live results.
+
 - Main changes include `64b3ceaa7`, `001e8c344`, `aea93669e`, `7d1539084`, `527e5a509` and `94cdc26b8`.
 - Coolify MCP runtime deployment `dwtt4fu0hb2czjprttv7rcj3`. Proffer release `0b563567e`, deployment `7nqtfinfh0cgbk7mrcznkjrn`. Platform search release `c6f80710b`, deployment `fwhoj5gl0xrp1igcfc0xuvsf`. Chat release `996345c4c`, deployment `hnfz3rvkd90owpitudiupw6j`.
 - Existing production images supplied missing build bases. Coolify still selects `platform-api:inference-base-e072e12e9685` and `platform-proffer-worker:inference-base-29a6a58ae1f2`. Preserve these tags until the regular build bases are available. The workstation devbox launcher now takes the runtime host and identity from settings or explicit arguments.
