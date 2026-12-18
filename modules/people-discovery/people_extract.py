@@ -6,7 +6,7 @@ import re
 from datetime import date
 
 
-EXTRACTOR_VERSION = "1"
+EXTRACTOR_VERSION = "2"
 
 LABELS = {
     "person_name": (
@@ -20,15 +20,16 @@ LABELS = {
         "address", "addresses", "street address", "current address", "current addresses",
         "previous address", "previous addresses", "past address", "past addresses", "former address",
         "former addresses", "address history", "last known address", "mailing address",
-        "property address", "city", "state", "zip", "zip code", "postal code", "location",
+        "property address", "site address", "address line 1", "address line 2", "latest address",
     ),
+    "location": ("city", "state", "county", "zip", "zip code", "postal code", "location"),
     "phone": (
         "phone", "phones", "phone number", "phone numbers", "telephone", "mobile",
         "mobile phone", "home phone", "current phone", "current phone number",
         "current phone numbers", "previous phone", "previous phones", "previous phone numbers",
-        "prior phone", "past phone numbers", "former phone", "phone history", "landline",
+        "prior phone", "past phone numbers", "former phone", "phone history", "latest phone", "landline",
     ),
-    "email": ("email", "emails", "email address", "email addresses", "e mail address"),
+    "email": ("email", "emails", "email address", "email addresses", "e mail address", "latest email"),
     "relationship": (
         "relationship", "relative", "relatives", "possible relatives", "known relatives",
         "associate", "associates", "possible associates", "known associates", "household member",
@@ -44,7 +45,7 @@ LABELS = {
         "voter status", "voter registration", "voter registration status", "registration date", "political party",
     ),
     "occupation": ("occupation", "employer", "employment", "job title", "license type", "profession"),
-    "date": ("date", "record date", "last reported", "first reported", "last seen", "filing date"),
+    "date": ("date", "record date", "last reported", "first reported", "last seen", "filing date", "first last reported"),
     "source_link": ("url", "source url", "profile url", "profile link", "source link", "link", "website"),
     "search_address": ("search address", "searched address", "address searched", "address query",
                        "query address", "lookup address", "reverse lookup address"),
@@ -68,8 +69,29 @@ COLUMN_VALUE = re.compile(r"(?P<label>[A-Za-z][A-Za-z #./-]{0,60}?)[ \t]{2,}(?P<
 EMAIL = re.compile(r"(?<![\w.+-])[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}(?![\w.-])")
 PHONE = re.compile(r"(?<!\d)(?:\+?1[ .-]?)?(?:\(\d{3}\)|\d{3})[ .-]\d{3}[ .-]\d{4}(?!\d)")
 LINK = re.compile(r"https?://[^\s<>\])]+", re.I)
-CARD = re.compile(r"(?P<name>[\wÀ-ÖØ-öø-ÿ][\w\sÀ-ÖØ-öø-ÿ.'’-]{2,72}?)[,\s–—-]+\bAge\s*:?\s*(?P<age>\d{1,3})\s*$", re.I)
+CARD = re.compile(
+    r"(?P<name>[\wÀ-ÖØ-öø-ÿ][\w\sÀ-ÖØ-öø-ÿ.'’-]{2,72}?)[,\s–—-]+\bAge\s*:?\s*"
+    r"(?P<age>\d{1,3})(?:[ \t]*[•·�][ \t]+[^\r\n]{1,110})?\s*$", re.I,
+)
 CSV_FIELD = re.compile(r'"(?:[^"]|"")*"|[^,"\r\n]*')
+REVERSE_QUESTION = re.compile(
+    r"(?im)^\s*(?:[#>*-]+\s*)?who\s+(?:currently\s+)?(?:lives|lived|resides)\s+at\s+(?P<address>\d[^\r\n?]{5,160})\?"
+)
+ADDRESS_QUERY_HEADING = re.compile(
+    r"(?im)^[ \t]*#{1,3}[ \t]+(?P<address>\d[^\r\n\uE000-\uF8FF]{7,175}?\b\d{5}(?:-\d{4})?)[ \t]*$"
+)
+PROPERTY_RESULTS = re.compile(r"\bpublic property records found associated with this address\b", re.I)
+OWNER_SECTION = re.compile(r"\b(?P<timing>Current|Previous|Prior|Former)\s+Owners?\s*\(\s*\d+\s*\)", re.I)
+OWNER_NAME = re.compile(r"\bName\s*:\s*[\s\uE000-\uF8FF]*(?P<name>.+?)(?=\s*Person\s*ID\s*:)", re.I | re.S)
+PROPERTY_HEADING = re.compile(r"^[\s\uE000-\uF8FF]*(?P<address>\d[^\r\n\uE000-\uF8FF]{5,175}?\b\d{5}(?:-\d{4})?)\s*(?=[\r\n\uE000-\uF8FF])")
+PROPERTY_ADDRESS_LABEL = re.compile(r"\b(?:Site|Situs|Property)\s+Address\b", re.I)
+REPORT_RANGE = re.compile(
+    r"^\s*(?P<first>\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2})\s*[-–—]\s*"
+    r"(?P<last>Current|Present|\d{1,2}/\d{1,2}/\d{4}|\d{4}-\d{2}-\d{2})\s*$", re.I
+)
+LINKED_VALUE = re.compile(r"^[ \t]*(?:[-+*][ \t]+)?[*_]*\[(?P<label>[^\[\]]{1,200})\]\([^\r\n]*\)", re.M)
+INLINE_TIMING = re.compile(r"\(\s*(Current|Previous|Past|Former|Prior)\s*\)\s*$", re.I)
+REPORT_DATE = re.compile(r"(?P<label>First Reported|Last Reported|Last Seen)\s*:?\s+(?P<value>[^\r\n]*\d[^\r\n]*)$", re.I)
 REVERSE = re.compile(
     r"^(?:(?:reverse\s+|search\s+by\s+)?address\s+(?:lookup|search|results?|lookup results?)|"
     r"(?:reverse\s+lookup|search\s+by\s+address)|(?:residents?|people)\s+(?:at|associated with)\s+(?:this|the)\s+address)\b",
@@ -82,6 +104,7 @@ TIME_WORDS = {
     "current": "current", "previous": "previous", "former": "previous", "prior": "previous", "past": "previous",
 }
 NAME_LINE = re.compile(r"[^\W\d_][\w.'’-]*(?:[ \t]+[^\W\d_][\w.'’-]*){1,5}", re.UNICODE)
+OWNER_LABEL = re.compile(r"[^\W\d_]+(?:[.'’-][^\W\d_]+)*", re.UNICODE)
 FAMILY_WORDS = frozenset({
     "family", "relative", "relatives", "parent", "mother", "father", "child", "son", "daughter",
     "sibling", "sister", "brother", "spouse", "grandparent", "cousin", "aunt", "uncle",
@@ -126,8 +149,6 @@ def attribute(item, label, section):
         if not any(word in TIME_WORDS for word in label.split()) and section_kind(section) == kind:
             context = section
         qualifier = next((TIME_WORDS[word] for word in context.split() if word in TIME_WORDS), "unknown")
-        if qualifier == "unknown" and context.endswith(" history"):
-            qualifier = "previous"
         item["temporal_qualifier"] = qualifier
     if kind == "search_address":
         item["role"] = "query_subject"
@@ -152,6 +173,68 @@ def residence(page, candidate, search_address, section):
         "timing": timing, "person": person, "target": address,
     })
     return edge
+
+
+def relation(page, person, target, kind, role, section, timing="unknown", basis="same_labelled_subject_record"):
+    span = target["locator"]["span"]
+    edge = page.item("relationship", target["value"], span["start"], span["end"], role, section)
+    edge.update(role=role, temporal_qualifier=timing, association={
+        "kind": kind, "assertion": "explicit", "basis": basis, "timing": timing, "role": role,
+        "person": {"value": person["value"], "locator": person["locator"]},
+        "target": {"kind": target["kind"], "value": target["value"], "locator": target["locator"]},
+    })
+    return edge
+
+
+def property_report(page, records):
+    # Browser-printed property reports may arrive as one text line. Match the
+    # property ZIP, an explicit owner section, Name and Person ID delimiters,
+    # and the separate site-address label before emitting any ownership.
+    site = PROPERTY_HEADING.match(page.text)
+    owners = list(OWNER_SECTION.finditer(page.text))
+    if site is None or not owners:
+        return
+    address_label = PROPERTY_ADDRESS_LABEL.search(page.text, owners[0].end())
+    if address_label is None or site.end() > owners[0].start():
+        return
+    address = page.item("address", site["address"], *site.span("address"), address_label[0])
+    address["role"] = "property_site"
+    batch = []
+    for i, block in enumerate(owners):
+        if block.start() >= address_label.start():
+            break
+        stop = min(address_label.start(), owners[i + 1].start() if i + 1 < len(owners) else len(page.text))
+        for match in OWNER_NAME.finditer(page.text, block.end(), stop):
+            name = match["name"].strip()
+            # This renderer can remove every space between glyph runs. Preserve
+            # the exact name between the Name and Person ID labels.
+            if NAME_LINE.fullmatch(name) is None and OWNER_LABEL.fullmatch(name) is None:
+                continue
+            first = match.start("name") + len(match["name"]) - len(match["name"].lstrip())
+            owner = page.item("person_name", name, first, first + len(name), "Name", block[0])
+            owner["role"] = "reported_property_owner"
+            timing = TIME_WORDS[block["timing"].casefold()]
+            batch.extend((owner, relation(page, owner, address, "ownership", "Property owner", block[0],
+                                          timing, "listed_property_ownership")))
+    if batch:
+        records.extend((address, *batch))
+
+
+def reported_range(page, span, value, item):
+    window = REPORT_RANGE.fullmatch(value)
+    if window is None:
+        return
+    item["first_reported"] = window["first"]
+    item["last_reported"] = window["last"]
+    current = window["last"].casefold() in {"current", "present"}
+    item["temporal_qualifier"] = "current" if current else "previous"
+    item["stated_time"] = {"value": value, "label": "First / Last Reported", "locator": page.locator(*span)}
+    if not current:
+        year = re.search(r"\b(?:19|20)\d{2}\b", window["last"])
+        if year:
+            item["last_seen_year"] = int(year[0])
+            if int(year[0]) < 2015:
+                item["review_priority"] = "lower"
 
 
 def bind(item, subject):
@@ -281,15 +364,18 @@ def text_fields(page, records, unresolved, state=None):
     pending = None
     fence = None
     offset = 0
+    through = 0
+    headings = []
     reverse_lookup = bool(re.search(r"\b(?:reverse[-_ ]+address|address[-_ ]+(?:lookup|search))\b",
                                     page.source["path"], re.I))
     search_address = state.get("search_address") if state else None
     last_reported = None
     subject = state.get("subject") if state else None
 
-    def report(kind, value, start, end, label):
+    def report(kind, value, start, end, label, evidence_section=None):
         nonlocal reverse_lookup, search_address, last_reported, subject
-        item = page.item(kind, value, start, end, label, section)
+        section_name = evidence_section or section
+        item = page.item(kind, value, start, end, label, section_name)
         if kind == "search_address":
             reverse_lookup, search_address = True, item
             subject = None
@@ -302,22 +388,38 @@ def text_fields(page, records, unresolved, state=None):
                 and normalize_label(label) in {"last reported", "first reported", "last seen"}
                 and item["locator"]["line_start"] - last_reported["locator"]["line_end"] <= 2
                 and last_reported.get("section") == item.get("section")):
-            last_reported["stated_time"] = {"value": value, "label": label, "locator": item["locator"]}
+            time = {"value": value, "label": label, "locator": item["locator"]}
+            prior = last_reported.get("stated_time")
+            last_reported["stated_time"] = [prior, time] if isinstance(prior, dict) else (prior + [time] if prior else time)
+            last_reported["first_reported" if normalize_label(label) == "first reported" else "last_reported"] = value
             if normalize_label(label) != "first reported":
                 year = re.search(r"\b(?:19|20)\d{2}\b", value)
                 if year:
                     last_reported["last_seen_year"] = int(year[0])
                     if int(year[0]) < 2015:
                         last_reported["review_priority"] = "lower"
-        last_reported = item if kind in {"address", "phone", "alias", "relationship"} else None
+        if kind != "date":
+            last_reported = item if kind in {"address", "phone", "alias", "relationship"} else None
         records.append(item)
         if is_resident:
             item["role"] = "candidate_resident"
             records.append(residence(page, item, search_address, section))
+        return item
+
+    if search_address is None:
+        question = REVERSE_QUESTION.search(page.text[:12000])
+        if question:
+            report("search_address", question["address"], *question.span("address"), "Reverse address query")
+        elif PROPERTY_RESULTS.search(page.text[:3000]):
+            query = ADDRESS_QUERY_HEADING.search(page.text[:1200])
+            if query:
+                report("search_address", query["address"], *query.span("address"), "Property-record address query")
 
     for raw_line in page.text.splitlines(keepends=True):
         start = offset
         offset += len(raw_line)
+        if start < through:
+            continue
         text = raw_line.rstrip("\r\n")
         marker = FENCE.match(text)
         if marker:
@@ -339,6 +441,17 @@ def text_fields(page, records, unresolved, state=None):
             section = content
             pending = None
             last_reported = None
+            depth = len(text.lstrip().split(maxsplit=1)[0])
+            headings = [(level, name) for level, name in headings if level < depth]
+            headings.append((depth, section))
+        typed_section = next((name for _, name in reversed(headings) if section_kind(name)), section or "")
+        context_kind = section_kind(typed_section)
+        date_note = REPORT_DATE.search(content) if last_reported is not None else None
+        if date_note:
+            report("date", date_note["value"], base + date_note.start("value"), base + date_note.end("value"),
+                   date_note["label"], last_reported.get("section"))
+            pending = None
+            continue
         reverse_heading = REVERSE.match(content.strip(" *_"))
         if reverse_heading:
             reverse_lookup = True
@@ -374,13 +487,40 @@ def text_fields(page, records, unresolved, state=None):
         if label_kind:
             pending = (label_kind, content)
             continue
+        link = LINKED_VALUE.match(page.text, start, min(len(page.text), start + 800)) if context_kind in {"address", "phone"} else None
+        if link:
+            value = link["label"]
+            if context_kind == "phone":
+                phone = PHONE.fullmatch(value.strip())
+                if phone:
+                    where = link.start("label") + len(value) - len(value.lstrip())
+                    line_end = page.text.find("\n", link.end())
+                    tail = page.text[link.end():line_end if line_end >= 0 else len(page.text)]
+                    timing = INLINE_TIMING.search(tail)
+                    label = timing[1] + " phone number" if timing else typed_section
+                    item = report("phone", phone[0], where, where + len(phone[0]), label, typed_section)
+                    if timing:
+                        qualifier_at = link.end() + timing.start(1)
+                        item["temporal_evidence"] = page.locator(qualifier_at, qualifier_at + len(timing[1]))
+                    through = link.end()
+                    pending = None
+                    continue
+            elif re.match(r"^\s*\d+\s+\S+", value):
+                report("address", value, *link.span("label"), typed_section, typed_section)
+                through = link.end()
+                pending = None
+                continue
         card = CARD.fullmatch(content.strip(" *_"))
         if card:
             shift = base + len(content) - len(content.lstrip(" *_"))
             candidate = page.item("person_name", card["name"], shift + card.start("name"),
                                   shift + card.end("name"), section=section,
                                   reason="subject candidate shown on a listing or heading")
-            if search_address is not None:
+            address_results = (
+                normalize_label(section or "") in RESIDENT_SECTION
+                or any(PROPERTY_RESULTS.search(name) for _, name in headings)
+            )
+            if search_address is not None and address_results:
                 candidate["role"] = "candidate_resident"
                 records.append(residence(page, candidate, search_address, section))
             else:
@@ -409,14 +549,13 @@ def text_fields(page, records, unresolved, state=None):
             unresolved.append(candidate)
             records.append(residence(page, candidate, search_address, section))
             continue
-        context_kind = section_kind(section or "")
         is_section_item = (
             context_kind == "address" and re.match(r"^\d+\s+\S+", value)
-            or context_kind == "phone" and PHONE.match(value)
+            or context_kind == "phone" and PHONE.fullmatch(value)
             or context_kind in {"alias", "relationship"} and NAME_LINE.fullmatch(value)
         )
-        if not heading and is_section_item and plausible(context_kind, value):
-            report(context_kind, value, at, at + len(value), section)
+        if (not heading or context_kind in {"phone", "address"}) and is_section_item and plausible(context_kind, value):
+            report(context_kind, value, at, at + len(value), typed_section, typed_section)
             continue
 
         for kind, expression in (("email", EMAIL), ("phone", PHONE), ("source_link", LINK)):
@@ -446,6 +585,8 @@ def csv_cells(page):
 def header_row(cells, section_boundary=False):
     labels = [normalize_label(cell) for cell in cells]
     recognized = sum(label in LABEL_KINDS or label in HEADER_ONLY for label in labels)
+    if len(cells) >= 5 and all(re.fullmatch(r"has[A-Z][A-Za-z0-9]{2,45}", cell.strip()) for cell in cells):
+        return True
     if recognized >= 2 and recognized * 4 >= len(cells):
         return True
     # Exported tables may use provider-specific internal headers. At an actual
@@ -470,6 +611,7 @@ def csv_body(source, pages, records, unresolved, tables):
     table = None
     columns = initial_columns
     last_line = None
+    document_subject = None
     for page in pages:
         if not page.csv:
             rendered_cells(page, records, unresolved, tables, initial_columns)
@@ -503,10 +645,20 @@ def csv_body(source, pages, records, unresolved, tables):
         row_fields = []
         subject = None
         search_address = None
+        date_range = None
+        address_parts = {}
+        labels = [normalize_label(col) for col in columns]
+        address_history = "first last reported" in labels and "address line 1" in labels
         for index, (cell, span) in enumerate(zip(cells, spans)):
             label = columns[index] if index < len(columns) else None
             kind = source_kind(label) if label else None
+            field = normalize_label(label) if label else ""
             values.append(typed_value(kind, cell))
+            if field == "first last reported" and not is_missing(cell):
+                date_range = (span, cell)
+            if address_history and field in {"address line 1", "address line 2"} and not is_missing(cell):
+                address_parts[field] = (span, cell)
+                continue
             if kind and plausible(kind, cell):
                 item = page.item(kind, cell, *span, label, section)
                 row_fields.append(item)
@@ -518,8 +670,33 @@ def csv_body(source, pages, records, unresolved, tables):
                 category = kind or "csv_value"
                 reason = "reported value does not match the label" if kind else "column has no established header"
                 unresolved.append(page.item(category, cell, *span, label, section, reason))
+        if subject and document_subject is None and columns == initial_columns and "full name" in labels and "dob" in labels:
+            subject["role"] = "reported_subject"
+            document_subject = subject
+        role = normalize_label(section)
+        if subject and document_subject and role in {"associates", "possible associates", "known associates", "relatives", "family members"}:
+            is_spouse = any(
+                cell.strip().casefold() in {"true", "yes", "1"}
+                for key, cell in zip(labels, cells) if key == "is spouse"
+            )
+            family = is_spouse or role in {"relatives", "family members"}
+            association_role = "Spouse" if is_spouse else section
+            records.append(relation(page, document_subject, subject, "family" if family else "associate",
+                                    association_role, section, basis="listed_report_section"))
+        if address_history and "address line 1" in address_parts:
+            ordered_parts = sorted(address_parts.values())
+            start, end = ordered_parts[0][0][0], ordered_parts[-1][0][1]
+            value = ", ".join(v.strip() for _, v in ordered_parts)
+            item = page.item("address", value, start, end, "Address history", section)
+            item["components"] = [{"value": v, "locator": page.locator(*span)} for span, v in ordered_parts]
+            if date_range is not None:
+                reported_range(page, *date_range, item)
+            bind(item, document_subject)
+            row_fields.append(item)
         for item in row_fields:
-            bind(item, subject if subject and not search_address else None)
+            if item is not subject and "association" not in item and not search_address and subject:
+                if normalize_label(item.get("label", "")) not in {"city", "state", "zip", "county", "location"}:
+                    bind(item, subject)
         records.extend(row_fields)
         if subject and search_address:
             subject["role"] = "candidate_resident"
@@ -571,5 +748,7 @@ def extract(source):
     elif source["loader"] in {"text", "markdown", "pdf", "html"}:
         state = {}
         for page in pages:
+            if source["loader"] == "pdf":
+                property_report(page, records)
             text_fields(page, records, unresolved, state)
     return {"records": records, "unresolved": unresolved, "tables": tables}
