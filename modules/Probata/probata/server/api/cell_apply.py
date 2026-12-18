@@ -641,15 +641,60 @@ def _verify_package_placement(ws: Any, plan: dict, relocation: dict, package_id:
                 members.append({"source_id": source_ids[pin], "version_id": pin[1], "b2_key": key} | published)
     except CellBucketError as exc:
         raise HTTPException(502, str(exc)) from exc
+    return _package_placement_receipt(ws, plan, relocation, package_id, placed, members, pack_path,
+                                      str(plan["membership_revision"]))
+
+
+def _package_placement_receipt(ws, plan, relocation, package_id, placed, members, pack_path, revision):
     from propria_containerkit.placement import PlacementStore
 
     pins = {(m["key"], m["b2_version"], m["destination"]) for m in placed if m["key"] != m["destination"]}
     removed = {(r["key"], r["source_version"], r["destination"])
                for r in PlacementStore(ws).source_removals(plan["plan_id"])}
-    return {"package_id": package_id, "cell_id": cell_id, "pack_path": pack_path,
+    return {"package_id": package_id, "cell_id": plan["container_id"], "pack_path": pack_path,
             "source_count": len(pins), "sources_removed": len(pins & removed),
-            "membership_revision": str(plan["membership_revision"]), "plan_digest": plan["plan_digest"],
+            "membership_revision": revision, "plan_digest": plan["plan_digest"],
             "receipt_id": relocation["unit_id"], "members": members, "placed_at": relocation["relocated_at"]}
+
+
+def _verify_vault_package_placement(ws, store, vault, plan, relocation, package_id, placed, source_ids,
+                                    folder):
+    """Read the committed vault originals after Studio has sealed the Package move."""
+    from propria_containerkit.metadata_paths import PACKAGE_METADATA, package_metadata_prefix
+    from server.studio.placement import vault_location
+    from server.studio.vault_delivery import verify_head
+    from server.studio.workspace_snapshot import read_workspace_catalog
+
+    if {member["package_folder"] for member in placed} != {folder}:
+        raise HTTPException(409, "Published placement differs from the current Package folder")
+    revision = str(vault.revision)
+    selection = (ws, store, package_id, revision, plan["plan_id"])
+    snapshot = read_workspace_catalog(*selection, vault=vault)
+    move = snapshot["_move"]
+    operations = [item["operation"] for item in move["members"]
+                  if item["association_ids"] or item["path"].endswith(f"/{PACKAGE_METADATA}/package.yaml")]
+    asyncio.run(verify_head(move, operations))
+    if snapshot != read_workspace_catalog(*selection):
+        raise HTTPException(409, "Studio placement changed during Package verification")
+
+    by_association = {aid: vault_location(move, item) for item in move["members"]
+                      for aid in item["association_ids"]}
+    members = []
+    for row in placed:
+        locations = [by_association.get(aid) for aid in row["association_ids"]]
+        if not locations or not locations[0] or any(value != locations[0] for value in locations):
+            raise HTTPException(409, "The vault receipt differs from the published Package member")
+        location = locations[0]
+        uri = f"seafile://{location['bucket']}/{quote(location['key'], safe='/')}"
+        for source in row["source_refs"]:
+            pin = (source["source_occurrence_id"], source["source_version_id"])
+            members.append({"source_id": source_ids[pin], "version_id": pin[1], "b2_key": row["destination"],
+                            "storage_uri": uri, "storage_scheme": location["storage_scheme"],
+                            "bucket": location["bucket"], "key": location["key"], "version": location["version"],
+                            "destination_version": location["version"], "size": location["size"],
+                            "sha256": location["sha256"]})
+    pack_path = plan["home"] + package_metadata_prefix(package_id, folder)
+    return _package_placement_receipt(ws, plan, relocation, package_id, placed, members, pack_path, revision)
 
 
 def _package_operation(ws: Any, package_id: str) -> str | None:
@@ -687,6 +732,13 @@ def package_receipt(ws: Any, cell_id: str, home: str, package_id: str, definitio
     if not placed or published != saved:
         return None
     source_ids = {(m["occurrence_id"], m["version_id"]): m["source_id"] for m in members}
+    if os.environ.get("PROPRIA_CELL_RECEIPTS"):
+        from server.studio.cell_vault import CellVault
+
+        vault = CellVault(ws, cell_id)
+        if (vault.moves.get(package_id) or {}).get("event") == "completed move":
+            return _verify_vault_package_placement(ws, store, vault, plan, relocation, package_id, placed,
+                                                   source_ids, folder)
     return _verify_package_placement(ws, plan, relocation, package_id, placed, source_ids)
 
 

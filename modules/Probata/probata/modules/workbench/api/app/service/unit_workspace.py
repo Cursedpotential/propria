@@ -30,9 +30,11 @@ async def authorize_workspace_source(reader, unit_id: str, revision: str, receip
         snapshot = await reader.workspace_snapshot(unit_id, revision, receipt_id)
     except HTTPException as error:
         raise SourceInspectionError(error.status_code, error.detail) from None
+    plan_id = snapshot.get("studio_receipt_ref")
+    relocation_id = snapshot.get("unit_metadata", {}).get("relocation_receipt_id")
     if (
         snapshot.get("unit_id") != unit_id or snapshot.get("revision") != revision
-        or snapshot.get("studio_receipt_ref") != receipt_id
+        or not plan_id or receipt_id not in (plan_id, relocation_id)
         or snapshot.get("authority_kind") != STUDIO_AUTHORITY or not snapshot.get("members")
     ):
         raise SourceInspectionError(409, "Studio no longer confirms the selected workspace")
@@ -66,13 +68,14 @@ async def _open_workspace(reader, subject: str, unit_id: str, revision: str, rec
     if not subject or len(subject) > 512 or any(ord(c) < 32 for c in subject):
         raise SourceInspectionError(401, "Authenticated workspace subject is unavailable")
     snapshot = await authorize_workspace_source(reader, unit_id, revision, receipt_id)
-    data = await intake_workspace(subject, unit_id, revision, receipt_id, snapshot, publish=publish)
+    plan_id = snapshot["studio_receipt_ref"]
+    data = await intake_workspace(subject, unit_id, revision, plan_id, snapshot, publish=publish)
     manifest = data.get("manifest", {})
     if (
         data.get("status") != "verified"
         or manifest.get("unit_id") != unit_id
         or manifest.get("revision") != revision
-        or manifest.get("studio_receipt_ref") != receipt_id
+        or manifest.get("studio_receipt_ref") != plan_id
         or not isinstance(data.get("members"), list)
     ):
         raise SourceInspectionError(502, "Workspace response did not confirm the exact selection")

@@ -3,7 +3,7 @@
 from fastapi import HTTPException
 
 
-def read_workspace_catalog(workspace, store, package_id: str, revision: str, receipt_id: str) -> dict:
+def read_workspace_catalog(workspace, store, package_id: str, revision: str, receipt_id: str, *, vault=None) -> dict:
     """Read the current adopted package, frozen plan and both placement audits without moving a source."""
     from propria_containerkit.membership import fingerprint
     from propria_containerkit.pins import primary_uri
@@ -18,7 +18,15 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
         raise HTTPException(409, "Studio package exceeds the complete workspace member limit")
     container_id = package["owner_container_id"]
     container = workspace.container_document(container_id)
-    plan = store.get(receipt_id)
+    # The public PackageReceipt names the relocation audit, while saved workspaces use its plan.
+    audit = workspace._read("cs_audit", receipt_id)
+    plan_id = receipt_id
+    if audit and audit.get("kind") == "placement_relocation" and audit.get("unit_id") == receipt_id:
+        linked_plan = audit.get("plan_id")
+        if not isinstance(linked_plan, str) or not linked_plan:
+            raise HTTPException(409, "Studio relocation receipt has no placement plan")
+        plan_id = linked_plan
+    plan = store.get(plan_id)
     if (
         not container
         or str(container["container"]["membership_revision"]) != revision
@@ -54,13 +62,14 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
             raise HTTPException(409, "Package files changed after placement. Review its current placement.")
 
     publication = plan["publication"]
-    relocation = store.relocation(receipt_id)
+    relocation = store.relocation(plan_id)
     if (
         not publication
         or publication.get("contract") != "container-studio.placement-publication/v1"
         or not relocation
         or relocation.get("kind") != "placement_relocation"
-        or relocation.get("plan_id") != receipt_id
+        or relocation.get("plan_id") != plan_id
+        or receipt_id not in (plan_id, relocation.get("unit_id"))
         or relocation.get("container_id") != container_id
         or package_id not in relocation.get("package_ids", [])
         or plan["status"].get("relocation_receipt_id") != relocation.get("unit_id")
@@ -72,7 +81,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
     if len(relocated) != len(publication["members"]) or len(relocated) != len(relocation["members"]):
         raise HTTPException(409, "Studio relocation does not cover its published receipt")
     current = {(member.get("uri"), member.get("version_id")) for member in package["members"]}
-    moves, _ = _completed_packages(workspace, container_id, int(revision), package_id)
+    moves, _ = _completed_packages(workspace, container_id, int(revision), package_id, vault=vault)
     if package_id not in moves:
         raise HTTPException(409, "Cell move incomplete")
     move = moves[package_id]
@@ -141,7 +150,7 @@ def read_workspace_catalog(workspace, store, package_id: str, revision: str, rec
         "content_version": plan["manifest_digest"],
         "acceptance_state": "accepted",
         "authority_kind": "container_studio_placement_receipt",
-        "studio_receipt_ref": receipt_id,
+        "studio_receipt_ref": plan_id,
         "unit_metadata": {
             "container_id": container_id,
             "membership_revision_id": plan["membership_revision_id"],
