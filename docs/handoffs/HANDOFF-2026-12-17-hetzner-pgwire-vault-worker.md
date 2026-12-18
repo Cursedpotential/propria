@@ -259,6 +259,18 @@ The interrupted writes overlapped unrelated API replacements. After startup, the
 - For the planned outage, verify the writer hold and Coolify queue, quiesce Seafile, verify a consistent database backup and a matching copy of shared state, then switch to the attached volume. Keep the old database stopped and the previous state available for rollback. Preserve the library ID and check all three schema inventories, live Branch, existing search target, current head, reader and worker visibility and the same signed revision hash and timing. Check both readers before any mount change. If validation fails, leave the writer stopped.
 - Only after the storage checks pass should the transfer owner reconcile all 18 open intents against the exact current destination and source pins and start a fresh writer. Measure new writes at that point. No processing until all six moves verify. Then release the scoped API during a quiet window, normalize only the 13 missing parents and compare all 948 paths and hashes in both Workbench views.
 
+### Seafile moved to Hetzner · Dec 17, 9:47 PM Eastern
+
+This supersedes the database maintenance hold. Matt approved the move and requested one backup. Operation `seafile-locality-20261218T0224Z` is recorded in the private operations ledger on Hetzner block storage. The database, Seafile configuration and commit and filesystem indexes now share that volume. The file blocks still use the native Drive gateway. Elasticsearch stays on Linode.
+
+- Coolify applied `256e3bc2e` to Linode in `1zirhkeqejoq4djnrytdmw9i` and Hetzner in `l9whsapnt60xruek8ghjewmo`. The old database service is scaled to zero. Its files remain in place for rollback. Its relay is inactive and disabled. Search was restarted by the Linode deployment and returned green with all four indexes open. The SMS reader briefly retried its startup check while Seafile was down.
+- One verified SQL backup covered the three schemas. The transfer matched 576 stopped database files byte for byte. All 2,260 original rows were accounted for. Counts and checksums matched in 184 tables. All 117 original rows of the two remaining statistics tables matched by value and Seafile had added three rows. All 37 shared files and 2,755 metadata objects matched before cutover.
+- Seafile creates some private files with mode 0600. `e596d751c` adds a read-only view of the same files for worker UID 10001. The worker's Compose settings now use `/mnt/propria-seafile-metadata-ro`. The writer retains `/mnt/propria-seafile-metadata`. The worker matched 2,756 hashes after login, then 2,791 after new writes. Both paths share the same underlying files. Mount persistence across host startup remains untested.
+- After login, the same query from Seafile measured 0.2 ms median versus 99.7 ms across hosts. The December 6 manifest reopened through the worker in 1.65 seconds versus 5.88 before maintenance with the same digest. The revision link portion took 49 ms versus 3.03 seconds.
+- The storage owner terminated both suspended processes without resuming them. One fresh writer began November 2 after verifying the original and 18 absent destinations. The first 18 retained parts passed, advancing 90 to 108. The transfer POST took 51.6 seconds. Journal recording took about seven seconds for that group. Use current receipts for remaining progress.
+
+The original database is a snapshot of the switch. Once new writes occur, reconcile everything since that snapshot before any rollback. A direct switch to the old database would discard later revisions. Keep the Platform deployment on hold until the six moves and an idle window are confirmed. Include `880e2bbed` and `4d51fcfce` in the next coordinated Platform release.
+
 ## UNCOMMITTED
 
 Only explicit paths from the current remote main were staged through a separate Git index. The shared Windows checkout remains behind main with existing local modifications. Leave unrelated files and the user's index intact.
@@ -266,8 +278,6 @@ Only explicit paths from the current remote main were staged through a separate 
 Nine Workbench files are staged outside the shared checkout and index in `.git/vault-sms-1217/modules/workbench/web/src/`. The private patch `.git/vault-sms-1217/workbench.patch` is relative to 587311eed. It includes pending queue controls, a move recheck, sender labels, the saved-message title and attachment links, bounded text reads and the Cell file browser. It is uncompiled and unpublished. The saved patch hash is `1f3e346302ebba0a44004fa28d5bec1b4e78f1fd`. Review the live filesystem fields before release. Keep the existing image pin paired with its matching web inputs until a coordinated build is available.
 
 ## BLOCKED ON OWNER
-
-Confirmation is pending for a brief Seafile interruption and the move of its MariaDB and shared state to the existing Hetzner block volume. Preserve the current search service on Linode. The previous approval covered file traffic.
 
 The Hetzner build plan requires 3,000 MiB available to compile the web inputs with the existing 2 GiB cap. The capacity check at 20:09 UTC showed 1,923 MiB available. A question about pausing LiteLLM and ContextForge is pending. Both remained online. Check current capacity and deployment activity first. The existing builder can run when its headroom has returned without a service interruption.
 
