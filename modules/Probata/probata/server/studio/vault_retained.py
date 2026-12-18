@@ -46,39 +46,80 @@ def retained_plan(data, library):
     return original, expected
 
 
-async def publish_part(vault, data, reader, fields, record):
-    op = fields["operation"]
-    prior = data["latest"].get(op)
-    if prior and (prior["library"] != vault.library or any(prior[k] != v for k, v in fields.items())):
-        raise ValueError("Changed retained attachment identity")
-    target = vault._path(fields["path"])
+async def payload_chunks(payload, fields):
     size = fields["size"]
+    if isinstance(payload, bytes):
+        yield payload
+        return
     digest = hashlib.sha256()
-
-    async def chunks():
-        remaining = size
-        while remaining:
-            chunk = await reader.readexactly(min(remaining, 65536))
-            remaining -= len(chunk)
-            digest.update(chunk)
-            yield chunk
-
-    if not prior or prior["event"] == "failed":
-        await record("transfer intent", **fields)
-    elif prior["event"] not in ("transfer intent", "verified copy"):
-        raise ValueError("Invalid retained attachment state")
-    if op in data["verified"] or await vault.prepare(target):
-        async for _ in chunks():
-            pass
-    else:
-        await vault.upload(target, chunks(), size)
+    remaining = size
+    while remaining:
+        chunk = await payload.readexactly(min(remaining, 65536))
+        remaining -= len(chunk)
+        digest.update(chunk)
+        yield chunk
     if digest.hexdigest() != fields["sha256"]:
         raise ValueError("Attachment stream digest mismatch")
-    if op not in data["verified"]:
-        commit = (await vault.api())["head_commit_id"]
-        if await vault.checksum(target, commit) != (fields["sha256"], size):
+
+
+async def publish_parts(vault, data, frames, record, concurrency):
+    """One directory listing and one commit lookup per group. Journal every path."""
+    active = []
+    for fields, payload in frames:
+        op = fields["operation"]
+        prior = data["latest"].get(op)
+        if prior and (prior["library"] != vault.library or any(prior[k] != v for k, v in fields.items())):
+            raise ValueError("Changed retained attachment identity")
+        if op in data["verified"]:
+            async for _ in payload_chunks(payload, fields):
+                pass
+            continue
+        if prior and prior["event"] not in ("transfer intent", "failed"):
+            raise ValueError("Invalid retained attachment state")
+        active.append((vault._path(fields["path"]), fields, payload))
+    if not active:
+        return
+
+    async def intent(fields):
+        prior = data["latest"].get(fields["operation"])
+        if not prior or prior["event"] == "failed":
+            await record("transfer intent", **fields)
+
+    async def per_file(action):
+        for offset in range(0, len(active), concurrency):
+            async with asyncio.TaskGroup() as tasks:
+                for _, fields, _ in active[offset:offset + concurrency]:
+                    tasks.create_task(action(fields))
+
+    await per_file(intent)
+    groups = {}
+    for item in active:
+        groups.setdefault(item[0].parent, []).append(item)
+    for entries in groups.values():
+        await upload_directory(vault, entries)
+    commit = (await vault.api())["head_commit_id"]
+
+    async def verify(fields):
+        if await vault.checksum(fields["path"], commit) != (fields["sha256"], fields["size"]):
             raise ValueError("Attachment revision mismatch")
         await record("verified copy", commit=commit, **fields)
+
+    await per_file(verify)
+    print("Retained attachments verified", len(active), flush=True)
+
+
+async def upload_directory(vault, active):
+    names = await vault.directory_names(active[0][0])
+    uploads = []
+    for target, fields, payload in active:
+        chunks = payload_chunks(payload, fields)
+        if target.name in names:
+            async for _ in chunks:
+                pass
+        else:
+            uploads.append((target, chunks, fields["size"]))
+    if uploads:
+        await vault.upload_many(uploads)
 
 
 async def recover(vault, data, record, concurrency):
@@ -113,15 +154,16 @@ async def recover(vault, data, record, concurrency):
         finally:
             process.stdin.close()
 
-    async def receive(group):
+    async def receive():
         pending = dict(expected)
-        slots = asyncio.Semaphore(concurrency)
+        batch = []
+        buffered = 0
 
-        async def publish(fields, payload):
-            try:
-                await publish_part(vault, data, payload, fields, record)
-            finally:
-                slots.release()
+        async def flush():
+            if batch:
+                await publish_parts(vault, data, batch, record, concurrency)
+                batch.clear()
+
         while True:
             frame = json.loads(await process.stdout.readline())
             if frame["kind"] == "summary":
@@ -131,16 +173,19 @@ async def recover(vault, data, record, concurrency):
             fields = pending.pop(f'{frame["seq"]}:{frame["slot"]}')
             if (frame["bytes"], frame["sha256"]) != (fields["size"], fields["sha256"]):
                 raise ValueError("Unexpected retained part")
-            await slots.acquire()
-            if fields["size"] > window or concurrency == 1:
-                # Large frames stay on the pipe. Finish them before reading another header.
-                await publish(fields, process.stdout)
+            if buffered + fields["size"] > window:
+                await flush()
+                buffered = 0
+            if fields["size"] > window:
+                await publish_parts(vault, data, [(fields, process.stdout)], record, concurrency)
             else:
-                payload = asyncio.StreamReader()
-                payload.feed_data(await process.stdout.readexactly(fields["size"]))
-                payload.feed_eof()
-                group.create_task(publish(fields, payload))
+                payload = await process.stdout.readexactly(fields["size"])
+                if hashlib.sha256(payload).hexdigest() != fields["sha256"]:
+                    raise ValueError("Attachment stream digest mismatch")
+                batch.append((fields, payload))
+                buffered += len(payload)
                 del payload
+        await flush()
         count = sum(len(r["parts"]) for r in records.values())
         if (pending or frame["matched"] != len(records) or frame["decoded"] != len(expected)
                 or frame["empty"] != count - len(expected)
@@ -151,7 +196,7 @@ async def recover(vault, data, record, concurrency):
     try:
         async with asyncio.TaskGroup() as group:
             group.create_task(send())
-            group.create_task(receive(group))
+            group.create_task(receive())
         if await process.wait():
             raise ValueError("SBV retained extraction failed")
     finally:

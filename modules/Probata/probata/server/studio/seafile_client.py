@@ -48,29 +48,47 @@ class Library:
             self.directories.add(parent)
 
     async def prepare(self, path):
+        return path.name in await self.directory_names(path)
+
+    async def directory_names(self, path):
         async with self._mkdir_lock:
             await self._parents(path)
-        return any(f["name"] == path.name for f in await self.api("dir/", p=str(path.parent)))
+        return {f["name"] for f in await self.api("dir/", p=str(path.parent))}
 
     async def upload(self, path, source, size, *, replace=False):
-        link = await self.api("upload-link/", p=str(path.parent))
+        await self.upload_many([(path, source, size)], replace=replace)
+
+    async def upload_many(self, files, *, replace=False):
+        """Use one Seafile multipart request for files sharing a parent directory."""
+        parent, = {path.parent for path, _, _ in files}
+        if len({path.name for path, _, _ in files}) != len(files):
+            raise ValueError("Duplicate upload target")
+        link = await self.api("upload-link/", p=str(parent))
         boundary = secrets.token_hex(24)
-        start = (f'--{boundary}\r\nContent-Disposition: form-data; name="parent_dir"\r\n\r\n{path.parent}\r\n'
-                 f'--{boundary}\r\nContent-Disposition: form-data; name="replace"\r\n\r\n{int(replace)}\r\n'
-                 f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
-                 'Content-Type: application/octet-stream\r\n\r\n').encode()
-        end = f"\r\n--{boundary}--\r\n".encode()
+        start = (f'--{boundary}\r\nContent-Disposition: form-data; name="parent_dir"\r\n\r\n{parent}\r\n'
+                 f'--{boundary}\r\nContent-Disposition: form-data; name="replace"\r\n\r\n{int(replace)}\r\n').encode()
+        headers = [(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
+                    'Content-Type: application/octet-stream\r\n\r\n').encode() for path, _, _ in files]
+        end = f"--{boundary}--\r\n".encode()
 
         async def body():
             yield start
-            async for part in source:
-                yield part
+            for header, (_, source, size) in zip(headers, files):
+                yield header
+                count = 0
+                async for part in source:
+                    count += len(part)
+                    yield part
+                if count != size:
+                    raise ValueError("Upload source length mismatch")
+                yield b"\r\n"
             yield end
 
+        length = len(start) + len(end) + sum(len(h) + f[2] + 2 for h, f in zip(headers, files))
         response = await self.client.post(
             self.transfer(link), content=body(),
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
-                     "Content-Length": str(len(start) + size + len(end))})
+                     "Content-Length": str(length)})
         if not response.is_success:
             raise ValueError(f"Upload returned {response.status_code}")
 
