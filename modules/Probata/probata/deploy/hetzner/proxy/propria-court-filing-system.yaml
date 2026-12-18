@@ -18,11 +18,15 @@ http:
       rule: "Host(`coolify-proxy`) && Path(`/court-filing-system/mcp`)"
       entryPoints: [http]
       service: court-filing-system
-      middlewares: [court-filing-system-local-peer, court-filing-system-local-path]
+      middlewares: [court-filing-system-local-peer, court-filing-system-local-path, court-filing-system-local-host]
   middlewares:
     court-filing-system-local-peer:
       ipAllowList:
         sourceRange: [__COURT_FILING_GATEWAY_CONTAINER_IPV4__]
+    court-filing-system-local-host:
+      headers:
+        customRequestHeaders:
+          Host: "__COURT_FILING_LIBRARY_HOST__"
     court-filing-system-local-path:
       replacePath:
         path: /mcp
