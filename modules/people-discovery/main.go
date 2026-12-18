@@ -53,7 +53,7 @@ func (s *workspace) call(ctx context.Context, op string, args any) (json.RawMess
 	return reply.Result, nil
 }
 
-func (s *workspace) ingest(ctx context.Context, source LoadedSource) error {
+func sourceArguments(source LoadedSource) map[string]any {
 	args := map[string]any{
 		"path": source.Path, "sha256": source.SHA256, "size": source.Size,
 		"loader": source.Loader, "pages": source.Pages,
@@ -64,7 +64,11 @@ func (s *workspace) ingest(ctx context.Context, source LoadedSource) error {
 	if len(source.CSVHeaders) > 0 {
 		args["metadata"] = map[string]any{"headers": source.CSVHeaders}
 	}
-	raw, err := s.call(ctx, "ingest", args)
+	return args
+}
+
+func (s *workspace) ingest(ctx context.Context, source LoadedSource) error {
+	raw, err := s.call(ctx, "ingest", sourceArguments(source))
 	if err != nil {
 		return err
 	}

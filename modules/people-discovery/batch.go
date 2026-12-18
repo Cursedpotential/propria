@@ -216,9 +216,7 @@ func loadBatchFile(ctx context.Context, root *os.Root, relative string) (source 
 		return source, errors.New("source exceeds the 128 MiB decode limit")
 	}
 	ext := strings.ToLower(path.Ext(relative))
-	switch ext {
-	case ".txt", ".md", ".markdown", ".pdf", ".html", ".htm", ".csv", ".png", ".jpg", ".jpeg":
-	default:
+	if !supportsBatchExtension(ext) {
 		return source, errors.New("unsupported document format")
 	}
 	// Limit the read to the observed length so growth cannot allocate beyond
@@ -243,6 +241,15 @@ func loadBatchFile(ctx context.Context, root *os.Root, relative string) (source 
 	}
 	err = decodeBatchSource(ctx, &source, ext, data)
 	return source, err
+}
+
+func supportsBatchExtension(ext string) bool {
+	switch ext {
+	case ".txt", ".md", ".markdown", ".pdf", ".html", ".htm", ".csv", ".png", ".jpg", ".jpeg":
+		return true
+	default:
+		return false
+	}
 }
 
 func sameBatchFile(first, second fs.FileInfo) bool {
