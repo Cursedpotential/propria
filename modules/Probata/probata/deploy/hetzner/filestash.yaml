@@ -2,7 +2,7 @@
 # This release reuses the verified on-host image and existing storage identity.
 services:
   filestash:
-    image: propria-filestash:native94
+    image: propria-filestash:source-preview-ceebbde520f1
     pull_policy: never
     restart: unless-stopped
     init: true
@@ -36,6 +36,7 @@ services:
         bind:
           create_host_path: false
       - type: bind
+        # The mounted config disables features.s3.enable so only the managed vault gateway handles signed S3.
         source: /data/probata/config/filestash-direct
         target: /app/data/state/config
         bind:
