@@ -63,3 +63,78 @@ Defer the platform-wide atomic tool catalog until the Think and Family Court rew
 
 - [x] TASK-291 [SurrealDB review and variants, Gemini readback, Think launcher and Coolify runtime](handoffs/HANDOFF-2026-12-17-contextforge-coolify-runtime.md). Verified gateway and portal runtime secrets, Dragonfly sessions, bind mounts and an image-only Ubuntu source update.
 - [ ] TASK-291 Continue the remaining custom server review with client-specific access checks and the gateway 1.1.3 patch reconciliation.
+
+## After the ten hosted MCP workflows and People import verification
+
+Owner requested a separate follow-up on 2026-12-17. Check installed Filestash components first, fill gaps through the managed release, then verify each viewer or function on original files.
+
+- [ ] Verify and install `plg_application_adobe` if missing.
+- [ ] Verify and install `plg_application_creative` if missing.
+- [ ] Verify and install `plg_application_dev` if missing.
+- [ ] Verify and install `plg_application_engineering` if missing.
+- [ ] Verify and install `plg_application_gis` if missing.
+- [ ] Verify and install `plg_application_htmlframe` if missing.
+- [ ] Verify and install `plg_application_musician` if missing.
+- [ ] Verify and install `plg_application_office` if missing.
+- [ ] Verify and install `plg_application_pgp` if missing.
+- [ ] Verify and install `plg_application_photography` if missing.
+- [ ] Verify and install `plg_application_science` if missing.
+- [ ] Verify and install `plg_application_xslt` if missing.
+
+### Filestash installation order continued
+
+These are installation tasks. Repeated gateway names refer to the same installation. Verify installed binaries and live activation separately. Test version history and restoration on each applicable backend. Resolve upstream names including Samba, handler_mcp and middleware_versioning.
+
+- [ ] Install and verify `plg_backend_git`.
+- [ ] Install and verify `plg_backend_ipfs`.
+- [ ] Install and verify `plg_backend_local`.
+- [ ] Install and verify `plg_backend_mysql`.
+- [ ] Install and verify `plg_backend_nfs`.
+- [ ] Install and verify `plg_backend_nfs4`.
+- [ ] Install and verify `plg_backend_psql`.
+- [ ] Install and verify `plg_backend_smb`.
+- [ ] Install and verify `plg_backend_sftp`.
+- [ ] Install and verify `plg_backend_syncthing`.
+- [ ] Install and verify `plg_backend_tmp`.
+- [ ] Install and verify `plg_backend_url`.
+- [ ] Install and verify `plg_backend_webdav`.
+- [ ] Install and verify `plg_starter_web`.
+- [ ] Install and verify `plg_starter_https`.
+- [ ] Install and verify `plg_starter_httpsfs`.
+- [ ] Install and verify `plg_starter_http2`.
+- [ ] Install and verify `plg_gateway_mcp`.
+- [ ] Install and verify `plg_gateway_sftp`.
+- [ ] Install and verify `plg_gateway_s3`.
+- [ ] Install and verify `plg_gateway_nfs`.
+- [ ] Install and verify `plg_config_log`.
+- [ ] Install and verify `plg_search_es`.
+- [ ] Install and verify `plg_search_semantic`.
+- [ ] Install and verify `plg_search_stateless`.
+- [ ] Install and verify `plg_image_c`.
+- [ ] Install and verify `plg_video_thumbnail`.
+- [ ] Install and verify `plg_image_transcode`.
+- [ ] Install and verify `plg_video_transcoder`.
+- [ ] Install and verify `plg_image_ascii`.
+- [ ] Install and verify `plg_workflow_base`.
+- [ ] Install and verify `plg_application_shares`.
+- [ ] Install and verify `plg_backend_versioning`.
+- [ ] Install and verify `plg_middleware_bin`.
+- [ ] Install and verify `plg_handler_site`.
+- [ ] Install and verify `plg_application_signature`.
+- [ ] Install and verify `plg_handler_console`.
+- [ ] Install and verify `plg_middleware_transfer`.
+- [ ] Install and verify `plg_widget_chat`.
+- [ ] Install and verify `plg_widget_description`.
+- [ ] Install and verify `plg_widget_favourite`.
+- [ ] Install and verify `plg_widget_lock`.
+- [ ] Install and verify `plg_widget_metadata`.
+- [ ] Install and verify `plg_widget_outlook`.
+- [ ] Install and verify `plg_widget_recent`.
+- [ ] Install and verify `plg_theme_gdrive`.
+- [ ] Find, install and verify a ZIP handler.
+
+### Filestash follow-up after existing work
+
+- [ ] Install and verify [fdrive](https://github.com/mickael-kerjean/fdrive) on the owner's local Windows workstation.
+- [ ] Determine where [go-smb2](https://github.com/mickael-kerjean/go-smb2) fits the SMB serving requirement. Placement is undecided. Verify client and server capabilities first.
+- [ ] Install and verify [webpty](https://github.com/mickael-kerjean/webpty) with the Filestash console. Keep all prior plugin installation tasks in scope.
