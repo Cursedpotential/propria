@@ -153,7 +153,7 @@ def member_rows_sync(members: dict[str, Any]) -> list[dict[str, Any]]:
     """Catalog rows (search row shape plus ``file_id``, ``container_id``) for the placed members, from Unity.
 
     Synchronous: callers run it in a thread. Reads the local cache when built, else a filtered read of the Delta
-    table on B2. Every copy whose location or sha1 matches is returned. Raises RuntimeError naming the step.
+    table in the registered catalog. Every copy whose location or sha1 matches is returned. Raises RuntimeError naming the step.
     """
     label = "platform scope"
     locations, hashes = sorted(members["locations"]), sorted(members["sha1"])
