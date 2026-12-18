@@ -1,3 +1,5 @@
+**NO HARDCODING.** All deployment-, environment-, tenant-, namespace-, database-, endpoint-, and credential-specific values must resolve from one authoritative runtime configuration; never embed fixed targets, duplicate configuration, or restrict reusable tools/plugins to a hard-coded scope in code, schemas, or generated artifacts. The existing anti-hardcoding checks and real multi-target runtime tests must pass before release.
+
 # Backend scaffold instructions
 
 This is inert integration material, not the runtime. The owner authorized scaffold and handoff, not production execution. Existing root/module instructions still govern.
