@@ -13,7 +13,7 @@ from server.analysis.message_sentiment import (
 )
 from server.core.llm import LLMError, chat, decide
 
-DISCOURSE_RECIPE = "initial-message-discourse/v2"
+DISCOURSE_RECIPE = "initial-message-discourse/v3"
 TARGET_TURNS = 12
 OVERLAP_TURNS = 4
 
@@ -41,7 +41,7 @@ READ_CONVERSATION = (
 SEGMENT_PROMPT = (
     READ_CONVERSATION + " Divide the target into consecutive stretches with a coherent topic, purpose, or exchange. "
     "Keep an immediate question and answer or offer and response together where possible. "
-    "Split when the flow changes enough to merit a different reading. "
+    "Each stretch covers at least two messages. Split only when the flow merits a different reading. "
     "Return only a JSON object with a segments list. Each item must have an integer end and a brief description. "
     "The description is one factual sentence about the exchange, without quotations, names or contact details. "
     "Choose strictly increasing ends from allowed_ends, ending at target_end. Cover the entire target once."
@@ -84,7 +84,7 @@ class ClassifiedWindow(Window):
 
 class DiscourseReceipt(BaseModel):
     run_id: str
-    recipe: Literal["initial-message-discourse/v2"]
+    recipe: Literal["initial-message-discourse/v2", "initial-message-discourse/v3"]
     model: str
     thread_id: str
     cutoff: str
@@ -121,13 +121,17 @@ def plan_message_discourse(pin: dict) -> dict:
     """Give each turn one target window and supply prior turns as overlap."""
     rows = _read_pinned(pin)
     ends = [0, *_turn_ends(rows)]
+    turn_count = len(ends) - 1
+    window_count = (turn_count + TARGET_TURNS - 1) // TARGET_TURNS
+    # Split the turn count evenly so a lone tail does not become its own target.
+    boundaries = [i * turn_count // window_count for i in range(window_count + 1)]
     windows = [
         Window(
-            window_start=ends[max(0, offset - OVERLAP_TURNS)] + 1,
-            target_start=ends[offset] + 1,
-            target_end=ends[min(offset + TARGET_TURNS, len(ends) - 1)],
+            window_start=ends[max(0, first - OVERLAP_TURNS)] + 1,
+            target_start=ends[first] + 1,
+            target_end=ends[last],
         ).model_dump()
-        for offset in range(0, len(ends) - 1, TARGET_TURNS)
+        for first, last in zip(boundaries, boundaries[1:])
     ]
     return {
         "receipt": {
@@ -182,7 +186,14 @@ def segment_message_discourse(params: dict) -> dict:
     pin = params["pin"]
     window = Window.model_validate(params["window"])
     rows = _read_pinned(pin)
-    allowed = [end for end in _turn_ends(rows) if window.target_start <= end <= window.target_end]
+    # Every pair of offered boundaries leaves at least two native messages between them.
+    allowed = []
+    previous = window.target_start - 1
+    for end in _turn_ends(rows):
+        if end >= previous + 2 and end <= window.target_end - 2:
+            allowed.append(end)
+            previous = end
+    allowed.append(window.target_end)
     result = _model_output(
         pin["model"], SEGMENT_PROMPT,
         {"messages": _window_messages(rows, window), "allowed_ends": allowed, **window.model_dump()},
@@ -199,8 +210,8 @@ def segment_message_discourse(params: dict) -> dict:
 QUESTION_TYPES = {
     "polarity": (Polarity, "Choose the overall direction of expressed sentiment. Mixed requires meaningful positive and negative tone. Neutral is routine or affectively flat. Unclear is insufficient evidence."),
     "tone": (ExpressedTone, "Choose the main tone expressed in the words. A feeling reported about a third party is distinct from the speaker's expression."),
-    "conversation_type": (ConversationType, "Choose the main action the speakers take with their words. An argument involves active conflict, while a practical disagreement can remain ordinary coordination."),
-    "outcome": (Outcome, "Choose the last clear status of an option, proposal, or request in this stretch. Choose no decision for a stretch with no such issue."),
+    "conversation_type": (ConversationType, "Choose the main action the speakers take. An argument involves active conflict. A boundary states a clear limit or requirement for interaction, rather than an ordinary logistical preference."),
+    "outcome": (Outcome, "Choose the last clear status of an option, proposal, or request. A denial, emotional response, or objection alone does not counter a proposal. Choose no decision when there is no such issue."),
 }
 
 
