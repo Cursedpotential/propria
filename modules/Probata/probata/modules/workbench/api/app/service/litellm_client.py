@@ -15,6 +15,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
@@ -171,14 +172,13 @@ async def open_stream(
 ) -> tuple[httpx.Response, httpx.AsyncClient | None]:
     """Open a streaming chat completion and return ``(response, owned_client)``; the caller closes both.
 
-    Inputs: chat messages and an optional LiteLLM model name (the proxy's default route when absent).
+    Inputs: chat messages and an optional LiteLLM model name. Omitted selections use Agent Chat's model.
     Output: the open SSE response (already checked for a 2xx status) and the client this call created, or None
     when the caller supplied one. Raises LlmError before any body is sent when the proxy is missing, unreachable
     or rejects the request, so the route can answer with a real status.
     """
-    payload: dict[str, Any] = {"messages": messages, "stream": True}
-    if model:
-        payload["model"] = model
+    model = model or os.getenv("AGENT_CHAT_MODEL") or "default"
+    payload: dict[str, Any] = {"model": model, "messages": messages, "stream": True}
     url = f"{base_url()}/chat/completions"
     request_headers = headers(stream=True)
     owned = client is None
