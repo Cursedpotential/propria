@@ -1,3 +1,5 @@
+Historical 1.0.0 / 1.0.1 evidence. **The two legacy databases have been removed.** See the 1.0.2 integration receipt and hosted-102.log for current access. Do not use the superseded deployment names.
+
 # Geospatial Intelligence private release • 2026-12-18
 
 Session: 01a287a6-c408-7780-a61f-87f3ef77c417

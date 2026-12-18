@@ -155,5 +155,7 @@ These are installation tasks. Repeated gateway names refer to the same installat
 ### Geospatial Intelligence • TASK-341 • 2026-12-18
 
 - [x] Review the current Engram plugin discussions before private release. Use hosted Code Mode, the MCP workspace and one private client binding.
-- [x] List existing Geo deployment profiles and enable the two verified read-only catalog connections.
+- [x] Replace the catalog adapter with write-capable Geo Code Mode. Verify committed template writes and transaction rollback on the fresh target.
+- [x] Reparse the matching original. Check and remove both legacy databases after isolated recovery and verify the new account has no legacy binding.
+- [ ] Replace the retired Propria API source and report bindings as part of application work. Both old routes return 500 after the approved retirement.
 - [ ] Verify Dawarich with approved API authentication. Confirm execution in Claude after the connector's OAuth and tool discovery pass.

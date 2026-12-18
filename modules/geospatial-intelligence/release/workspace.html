@@ -256,12 +256,47 @@ async function connectDeployment(deployment) {
     const result = response.result;
     const summary = by('connection-summary');
     summary.append(node('h3',result.label || result.name),node('p',[result.engine,result.version].filter(Boolean).join(' · '),'sub'));
-    if (result.fields?.length) {
-      const tables = node('ul');
-      for (const table of result.fields) tables.append(node('li',table));
-      summary.append(node('h3','Catalog fields · '+result.rows+' rows'),tables);
+    if (result.operations?.includes('query')) {
+      summary.append(node('p',result.tables.length+' tables · Changes run against '+result.label+'. Writes persist.','sub'));
+      const choices = node('details');
+      choices.append(node('summary','Database tables'),node('pre',result.tables.join('\n')||'No tables yet'));
+      const title = node('label','SurrealQL');
+      const editor = node('textarea');
+      editor.id='sql-editor';
+      title.htmlFor=editor.id;
+      editor.spellcheck=false;
+      editor.value='RETURN [session::ns(), session::db()];';
+      const params = node('textarea');
+      params.id = 'sql-params';
+      params.value='{}';
+      const paramLabel=node('label','Bound parameters (JSON)');
+      paramLabel.htmlFor=params.id;
+      const runSql=node('button','Run query','primary');
+      const verify=node('button','Verify writes and roll back');
+      const state=node('p','','status');
+      state.setAttribute('role','status');
+      const output=node('pre');
+      const controls=node('div',undefined,'row');
+      controls.append(runSql,verify);
+      summary.append(choices,title,editor,paramLabel,params,controls,state,output);
+      async function invoke(check) {
+        runSql.disabled=verify.disabled=true;
+        state.textContent='Running on '+result.label+'…';
+        output.textContent='';
+        try {
+          const request = check ? {operation:'verify_writes',arguments:{name:deployment.name}}
+             : {operation:'query',arguments:{name:deployment.name,query:editor.value,parameters:jsonObject('sql-params')}};
+          const reply=await execute(request);
+          if (!reply.ok) throw Error(typeof reply.details==='string' ? reply.details : pretty(reply));
+          state.textContent=check?'Create, readback, update and delete verified. Transaction rolled back.':'Query completed on '+result.label;
+          output.textContent=pretty(reply.result);
+        } catch(e) {state.textContent=e.message;}
+        finally {runSql.disabled=verify.disabled=false;}
+      }
+      runSql.onclick=()=>invoke(false);
+      verify.onclick=()=>invoke(true);
     }
-    feedback('deployments-status','Connected');
+    feedback('deployments-status',result.status);
   } catch (error) {
     if (sequence === connectionSequence) feedback('deployments-status',error.message,true);
   }

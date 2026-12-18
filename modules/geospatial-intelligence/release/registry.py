@@ -62,7 +62,7 @@ def operation(example, *deps, maturity="tested"):
                 extras=sorted({EXTRAS[d] for d in deps}),
                 python=platform.python_version(),
                 requires_python=">=3.12,<3.14",
-                release="1.0.0",
+                release="1.0.2",
             ),
         )
         return fn

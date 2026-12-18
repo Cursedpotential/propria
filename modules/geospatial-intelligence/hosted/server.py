@@ -6,8 +6,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT.parent / "lib"), str(ROOT)]
 os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
-from geo import server
 import adapter  # noqa: F401
+from geo import server
 from starlette.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from mcp.server.transport_security import TransportSecuritySettings
@@ -17,7 +17,7 @@ if len(key) < 32:
     raise RuntimeError("Missing private gateway binding")
 CARD = {
     "name": "Geospatial Intelligence",
-    "version": "1.0.0",
+    "version": "1.0.2",
     "description": "Historical observation quality, cartography and spatial data operations",
     "capabilities": {
         "tools": {},

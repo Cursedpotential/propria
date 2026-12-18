@@ -11,7 +11,7 @@ from mcp.types import ToolAnnotations
 from typing import Literal
 
 server = MCPServer(
-    "geospatial-intelligence", version="1.0.0", extensions=[SkillsExtension()]
+    "geospatial-intelligence", version="1.0.2", extensions=[SkillsExtension()]
 )
 
 
@@ -19,13 +19,13 @@ URI = "ui://geo/workspace.html"
 UI = {"visibility": ["app", "model"]}
 
 
-def hints(title):
+def hints(title, writes=False):
     return ToolAnnotations(
         title=title,
-        readOnlyHint=True,
-        destructiveHint=False,
-        idempotentHint=True,
-        openWorldHint=False,
+        readOnlyHint=not writes,
+        destructiveHint=writes,
+        idempotentHint=not writes,
+        openWorldHint=writes,
     )
 
 
@@ -68,7 +68,7 @@ def geo_code_search(
 )
 def geo_open_workspace() -> dict[str, Any]:
     """Open the interactive geospatial data quality workspace, Code Mode editor and skill library."""
-    return {"operation": "episodes", "skills": sorted(SKILLS), "version": "1.0.0"}
+    return {"operation": "episodes", "skills": sorted(SKILLS), "version": "1.0.2"}
 
 
 @server.resource(
@@ -179,14 +179,14 @@ def program(code, bindings, invoke):
     return read(nodes[-1].value)
 
 
-@server.tool(meta={"ui": UI}, annotations=hints("Run geospatial Code Mode"))
+@server.tool(meta={"ui": UI}, annotations=hints("Run geospatial Code Mode", writes="query" in OPS))
 def geo_code_execute(
     operation: str | None = None,
     arguments: dict[str, Any] | None = None,
     code: str | None = None,
     vars: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Execute an exact operation or compose calls, e.g. r=geo.ndvi(red=vars.r,nir=0.6) followed by a newline and r.ndvi."""
+    """Execute operations including writes where supported. Earlier writes may persist if a later step fails. Compose calls, e.g. r=geo.ndvi(red=vars.r,nir=0.6) followed by a newline and r.ndvi."""
     trace = []
 
     def invoke(name, data):
@@ -204,7 +204,7 @@ def geo_code_execute(
         trace.append(
             dict(
                 operation=name,
-                settings=args.model_dump(mode="json"),
+                settings=({"name": args.name} if name == "query" else args.model_dump(mode="json")),
                 versions=spec["versions"],
                 release=spec["release"],
             )
@@ -222,7 +222,7 @@ def geo_code_execute(
             raise ValueError("Choose operation with arguments or code with vars")
         if len(json.dumps([value, trace], allow_nan=False)) > 52000:
             raise ValueError(
-                "Narrow your projection or batch to fit the structured response"
+                "Result too large. Writes may already have committed. Check the database before retrying. Narrow the projection."
             )
         return dict(ok=True, result=value, steps=trace)
     except ValidationError as err:

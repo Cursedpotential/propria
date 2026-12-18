@@ -1,3 +1,7 @@
+Historical 1.0.0 / 1.0.1 evidence. **The two legacy databases have been removed.** See the 1.0.2 integration receipt and hosted-102.log for current access. Do not use the superseded deployment names.
+
+Current release tests are in [write-release.log](write-release.log), [accept-102.log](accept-102.log) and [hosted-102.log](hosted-102.log). Earlier baseline findings follow.
+
 # Validation register • 2026-12-18
 
 Open this folder next to the extracted portable package named release. All historical algorithm inputs below are synthetic. Test scripts that exercise original code need the preserved archives separately. No case records, executable extension, application patch or private schema dump is supplied.

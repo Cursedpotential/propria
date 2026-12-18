@@ -1,0 +1,70 @@
+initialize 200 application/json 519
+caps {'completions': {}, 'logging': {}, 'prompts': {'listChanged': False}, 'resources': {'listChanged': False, 'subscribe': False}, 'tools': {'listChanged': False}, 'extensions': {'io.modelcontextprotocol/skills': {}}}
+skills/list 200 application/json 2622
+skills 6
+skills/get 200 application/json 563
+resources/read 200 application/json 1068
+digest match geomaster
+skills/get 200 application/json 619
+resources/read 200 application/json 1219
+digest match geospatial-intelligence
+skills/get 200 application/json 622
+resources/read 200 application/json 1095
+digest match spatiotemporal-analysis
+skills/get 200 application/json 640
+resources/read 200 application/json 1434
+digest match spatial-database-engineering
+skills/get 200 application/json 607
+resources/read 200 application/json 1094
+digest match geospatial-data-pipeline
+skills/get 200 application/json 588
+resources/read 200 application/json 1039
+digest match geospatial-visualization
+tools/list 200 application/json 2532
+tools [('geo_code_search', True), ('geo_open_workspace', True), ('geo_code_execute', False)]
+tools/call 200 application/json 100080
+ops 19
+tools/call 200 application/json 1064
+clock True True
+tools/call 200 application/json 1050
+kinematics True True
+tools/call 200 application/json 1473
+return_pattern True True
+tools/call 200 application/json 2447
+episodes True True
+tools/call 200 application/json 1334
+coverage True True
+tools/call 200 application/json 1034
+inspect_json True True
+tools/call 200 application/json 2915
+reconcile True True
+tools/call 200 application/json 3182
+load_demo True True
+tools/call 200 application/json 1117
+project True True
+tools/call 200 application/json 781
+validate True True
+tools/call 200 application/json 1571
+simplify True True
+tools/call 200 application/json 711
+ndvi True True
+tools/call 200 application/json 4284
+explain_demo True True
+tools/call 200 application/json 1286
+deployments True True
+tools/call 200 application/json 1413
+connect True True
+tools/call 200 application/json 1012
+query True True
+tools/call 200 application/json 833
+verify_writes True True
+tools/call 200 application/json 2691
+read True True
+tools/call 200 application/json 2956
+skill True True
+tools/call 200 application/json 624
+retired rejected geo True
+tools/call 200 application/json 624
+retired rejected geo2 True
+tools/call 200 application/json 914
+template count [5]

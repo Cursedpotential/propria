@@ -23,3 +23,7 @@ The interpreter supports named calls, assignment, simple literals, lists, dictio
 ## Reproduce
 
 Run `uv run --frozen --all-extras python -m pytest -v`. Generate the current catalog with `uv run --frozen --all-extras python geo.py --catalog`. Examples use synthetic data. Preserve original bytes independently. See [contracts](references/contracts.md), [quality](references/behavioral-pattern-analytics.md), [database](references/database.md), [display](references/geojson-optimization.md), [science](references/science.md) and [provenance](NOTICE.md).
+
+## Hosted database work
+
+Open Private deployments and load the deployment list. Choose the database to see its tables and run SurrealQL with bound parameters. The hosted `query` operation can change data and schema. Transactions and result size matter. Include a RETURN projection for large mutations and read back the result. A later error does not undo earlier statements. Use `verify_writes` to exercise create, readback, update and delete in a transaction that rolls back and checks cleanup. The portable server has no hosted credentials.

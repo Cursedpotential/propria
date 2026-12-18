@@ -1,3 +1,5 @@
+Historical 1.0.0 / 1.0.1 evidence. **The two legacy databases have been removed.** See the 1.0.2 integration receipt and hosted-102.log for current access. Do not use the superseded deployment names.
+
 # Private installation receipt • 2026-12-18
 
 * [Open the workspace](https://chatgpt.com/mcp-app/asdk_app_6b24ccffb7188191baa5d5695132eb28/geo_open_workspace) or [inspect the private plugin](https://chatgpt.com/plugins/plugin_asdk_app_6b24ccffb7188191baa5d5695132eb28).
