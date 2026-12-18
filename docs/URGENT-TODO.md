@@ -151,3 +151,9 @@ These are installation tasks. Repeated gateway names refer to the same installat
 ### Standalone People Discovery access — last
 
 - [ ] After every other requested task, provide standalone access to the same People Discovery plugin, using its existing identity, storage and workflows. Verify file and folder selection, independent upload, source readback, watched folders and Studio access outside ChatGPT. No implementation selected yet.
+
+### Geospatial Intelligence • TASK-341 • 2026-12-18
+
+- [x] Review the current Engram plugin discussions before private release. Use hosted Code Mode, the MCP workspace and one private client binding.
+- [x] List existing Geo deployment profiles and enable the two verified read-only catalog connections.
+- [ ] Verify Dawarich with approved API authentication. Confirm execution in Claude after the connector's OAuth and tool discovery pass.

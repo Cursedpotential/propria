@@ -1,0 +1,7 @@
+   Compiling geo v0.28.0
+   Compiling dbscan-baseline v0.0.0 (<validation-root>/rustwork/native)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 5.33s
+     Running `target/debug/dbscan-baseline`
+gap fixture: StayCluster { cluster_id: 1, center_lon: 0.0, center_lat: 0.0, radius_m: 0.0, point_count: 6, start_ts_s: 0, end_ts_s: 86520, duration_s: 86520, member_indices: [0, 1, 2, 3, 4, 5] }; summed spans of supplied episodes=240s
+disconnected and duplicate fixture: [StayCluster { cluster_id: 1, center_lon: 0.0, center_lat: 0.0, radius_m: 0.0, point_count: 3, start_ts_s: 0, end_ts_s: 120, duration_s: 120, member_indices: [0, 1, 2] }, StayCluster { cluster_id: 2, center_lon: 1.0, center_lat: 0.0, radius_m: 0.0, point_count: 3, start_ts_s: 0, end_ts_s: 120, duration_s: 120, member_indices: [3, 4, 5] }]
+reversal and exact distance boundary assertions passed

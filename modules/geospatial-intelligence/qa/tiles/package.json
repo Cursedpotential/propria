@@ -1,0 +1,21 @@
+{
+  "name": "tilework",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "test": "node verify.mjs baseline_tiles corrected repeated"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "@mapbox/vector-tile": "3.0.0",
+    "geojson-vt": "4.0.3",
+    "maplibre-gl": "6.22.0",
+    "pbf": "5.2.1",
+    "playwright": "1.66.1",
+    "tsx": "4.23.16",
+    "vt-pbf": "3.1.3"
+  }
+}

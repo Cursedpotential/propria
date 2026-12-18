@@ -1,0 +1,6 @@
+{"type":"FeatureCollection","features":[
+{"type":"Feature","id":"equator-line","properties":{},"geometry":{"type":"LineString","coordinates":[[-30,12],[30,12]]}},
+{"type":"Feature","id":"date-line","properties":{},"geometry":{"type":"MultiLineString","coordinates":[[[170,10],[180,10]],[[-180,10],[-170,10]]]}},
+{"type":"Feature","id":"survey-area","properties":{},"geometry":{"type":"Polygon","coordinates":[[[-10,2],[10,2],[10,8],[-10,8],[-10,2]]]}},
+{"type":"Feature","id":"survey-point","properties":{},"geometry":{"type":"Point","coordinates":[5,17]}}
+]}

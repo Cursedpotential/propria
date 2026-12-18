@@ -1,0 +1,19 @@
+Downloading matplotlib (9.4MiB)
+Downloading pandas (11.5MiB)
+Downloading pillow (6.8MiB)
+Downloading pyogrio (31.8MiB)
+Downloading fonttools (6.4MiB)
+Downloading kiwisolver (1.4MiB)
+ Downloaded kiwisolver
+ Downloaded pillow
+ Downloaded fonttools
+ Downloaded matplotlib
+ Downloaded pandas
+ Downloaded pyogrio
+Installed 20 packages in 950ms
+/tmp/geo341-review/uvcache/archive-v0/SQvo9ZIQUgZ9MJ7BeBCoq/lib/python3.12/site-packages/movingpandas/__init__.py:41: UserWarning: Missing optional dependencies. To use the trajectory smoother classes please install Stone Soup (see https://stonesoup.readthedocs.io/en/latest/#installation).
+  warnings.warn(e.msg, UserWarning)
+0.23.0 1.2.1 3.1.2
+[0, 60, 120, 86400, 86460, 86520] qualifying spans in seconds [86520.0]
+[0, 60, 120] qualifying spans in seconds []
+[86400, 86460, 86520] qualifying spans in seconds []

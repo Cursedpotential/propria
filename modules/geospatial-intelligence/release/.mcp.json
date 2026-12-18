@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "geospatial-intelligence": {
+      "type": "stdio",
+      "command": "uv",
+      "args": [
+        "run",
+        "--project",
+        "${PLUGIN_ROOT}",
+        "--frozen",
+        "--extra",
+        "spatial",
+        "--extra",
+        "analysis",
+        "--extra",
+        "batch",
+        "--extra",
+        "database",
+        "python",
+        "${PLUGIN_ROOT}/geo.py"
+      ]
+    }
+  }
+}

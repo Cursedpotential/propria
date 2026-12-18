@@ -1,0 +1,12 @@
+{
+  "name": "geospatial-intelligence",
+  "version": "1.0.0",
+  "description": "Audit historical geospatial observations, transform geometry, inspect spatial plans and prepare traceable map layers.",
+  "skills": "./skills/",
+  "mcpServers": "./.mcp.json",
+  "interface": {
+    "displayName": "Geospatial Intelligence",
+    "shortDescription": "GIS processing, historical data quality and cartography",
+    "category": "Developer Tools"
+  }
+}

@@ -1,0 +1,10 @@
+......................F...                                               [100%]
+=================================== FAILURES ===================================
+__________________________ test_example[explain_demo] __________________________
+tests/test_registry.py:10: in test_example
+    assert r['ok'],r
+E   AssertionError: {'ok': False, 'error': 'UnsupportedEngineError', 'details': "Unsupported protocol in URL: mem://. Use 'ws://', 'wss://...ip install surrealdb[embedded]", 'hint': 'Inspect geo_code_search and verify CRS, field names, units and dependencies'}
+E   assert False
+=========================== short test summary info ============================
+FAILED tests/test_registry.py::test_example[explain_demo] - AssertionError: {...
+1 failed, 25 passed in 9.84s

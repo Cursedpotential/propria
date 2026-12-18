@@ -1,0 +1,30 @@
+embedded engine surrealdb-4.0.0
+Studio 00 [None, None, None, None, None, None, {'events': {}, 'fields': {}, 'indexes': {'idx_geo_source_subject': 'DEFINE INDEX idx_geo_source_subject ON geo_source FIELDS subject'}, 'lives': {}, 'tables': {}}, {'events': {}, 'fields': {}, 'indexes': {'idx_geo_visit_src_loc': 'DEFINE INDEX idx_geo_visit_src_loc ON geo_visit FIELDS source, location SPATIAL'}, 'lives': {}, 'tables': {}}]
+Studio 02 ValidationError Parse error: Unexpected token `an identifier` expected delimiter `)`
+ --> [9:18]
+  |
+9 | count(DISTINCT date_local) AS distinct_dates,
+  |                ^^^^^^^^^^
+ --> [9:8]
+  |
+9 | count(DISTINCT date_local) AS distinct_dates,
+  |      ^ expected this delimiter to close
+
+Studio 04 InternalError Invalid query: Nested aggregate functions are not supported
+Studio 06 ValidationError Parse error: Unexpected token `an identifier`, expected Eof
+  --> [27:1]
+   |
+27 | HAVING span_min >= ($min_stay_min ?? 5)
+   | ^^^^^^
+
+Studio 10 ValidationError Parse error: Unexpected token `an identifier` expected delimiter `)`
+  --> [10:18]
+   |
+10 | count(DISTINCT date_local) AS distinct_days,
+   |                ^^^^^^^^^^
+  --> [10:8]
+   |
+10 | count(DISTINCT date_local) AS distinct_days,
+   |      ^ expected this delimiter to close
+
+Tab 06 span calculation, isolated with full fixture [[{'samples': 6, 'span_min': 1442.0}]]

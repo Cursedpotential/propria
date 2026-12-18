@@ -1,0 +1,7 @@
+# Display and tile acceptance
+
+Choose a symbol map for individual sample positions and an area-normalized choropleth for area-based rates. Heatmap weights must state whether they count rows, unique source events or supported seconds. Use a perceptually ordered palette and show gaps separately from zero. A comparable table may be clearer for exact comparisons.
+
+Keep original geometries. Work on a linked copy and remove unneeded properties before transport. Use simplify for a single line. The tolerance is in degrees and changes its ground effect with latitude. Split date-line crossings before drawing. Inspect edge seams, labels, overdraw, contrast and mobile zoom. Validate source_ref on selection. For multiple zooms prefer precomputed levels of detail and verify geometry after clipping.
+
+The separate TypeScript example produces a GeoJSON directory with XYZ paths, clipped features and source references. Load selected tiles as GeoJSON. It expects date-line cuts in advance. A directory of FeatureCollections is distinct from MVT binary encoding, MBTiles SQLite storage and PMTiles ranged archives. If delivery requires MVT, select a maintained encoder, validate decoded tile coordinates and attributes and benchmark the actual client. Record source size, zoom, visible features, transfer bytes, cache state, hardware, rendering time and failures. Never use a quantized display feature to calculate original distance.

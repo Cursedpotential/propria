@@ -1,0 +1,44 @@
+============================= test session starts ==============================
+platform linux -- Python 3.12.3, pytest-9.2.0, pluggy-1.7.0 -- /tmp/geo-341-20261218/release/.venv/bin/python3
+cachedir: .pytest_cache
+rootdir: /tmp/geo-341-20261218/release
+configfile: pyproject.toml
+plugins: anyio-4.16.0
+collecting ... collected 34 items
+
+tests/test_quality.py::test_episodes PASSED                              [  2%]
+tests/test_quality.py::test_return PASSED                                [  5%]
+tests/test_quality.py::test_speed[1-25-0-incompatible] PASSED            [  8%]
+tests/test_quality.py::test_speed[0-25-0-unassessable] PASSED            [ 11%]
+tests/test_quality.py::test_speed[-1-25-0-unassessable] PASSED           [ 14%]
+tests/test_quality.py::test_speed[1-None-0-unassessable] PASSED          [ 17%]
+tests/test_quality.py::test_speed[1-25-1-ambiguous] PASSED               [ 20%]
+tests/test_quality.py::test_speed[30-25-0-compatible] PASSED             [ 23%]
+tests/test_quality.py::test_bins PASSED                                  [ 26%]
+tests/test_quality.py::test_union PASSED                                 [ 29%]
+tests/test_registry.py::test_example[clock] PASSED                       [ 32%]
+tests/test_registry.py::test_example[kinematics] PASSED                  [ 35%]
+tests/test_registry.py::test_example[return_pattern] PASSED              [ 38%]
+tests/test_registry.py::test_example[episodes] PASSED                    [ 41%]
+tests/test_registry.py::test_example[coverage] PASSED                    [ 44%]
+tests/test_registry.py::test_example[inspect_json] PASSED                [ 47%]
+tests/test_registry.py::test_example[reconcile] PASSED                   [ 50%]
+tests/test_registry.py::test_example[load_demo] PASSED                   [ 52%]
+tests/test_registry.py::test_example[project] PASSED                     [ 55%]
+tests/test_registry.py::test_example[validate] PASSED                    [ 58%]
+tests/test_registry.py::test_example[simplify] PASSED                    [ 61%]
+tests/test_registry.py::test_example[ndvi] PASSED                        [ 64%]
+tests/test_registry.py::test_example[explain_demo] PASSED                [ 67%]
+tests/test_registry.py::test_example[read] PASSED                        [ 70%]
+tests/test_registry.py::test_example[skill] PASSED                       [ 73%]
+tests/test_registry.py::test_lineage PASSED                              [ 76%]
+tests/test_registry.py::test_composition PASSED                          [ 79%]
+tests/test_registry.py::test_geometry PASSED                             [ 82%]
+tests/test_routes.py::test_route[geospatial-intelligence] PASSED         [ 85%]
+tests/test_routes.py::test_route[geospatial-data-pipeline] PASSED        [ 88%]
+tests/test_routes.py::test_route[spatial-database-engineering] PASSED    [ 91%]
+tests/test_routes.py::test_route[spatiotemporal-analysis] PASSED         [ 94%]
+tests/test_routes.py::test_route[geospatial-visualization] PASSED        [ 97%]
+tests/test_routes.py::test_route[geomaster] PASSED                       [100%]
+
+============================== 34 passed in 6.48s ==============================

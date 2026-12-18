@@ -1,0 +1,402 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Geospatial Intelligence</title>
+<style>
+:root{color-scheme:light;--ink:#14251f;--muted:#4f6259;--line:#d9e1da;--surface:#fff;--field:#f5f7f3;--bg:#edf2eb;--green:#145a43;--dark:#153325;--warm:#a45c22;font:15px/1.55 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink)}button,input,textarea,select{font:inherit}button,select{cursor:pointer}button,textarea,select,input{border:1px solid var(--line);border-radius:8px}button{background:white;color:var(--dark);padding:.55rem .85rem;font-weight:650}button:hover{border-color:var(--green)}button:focus-visible,textarea:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #68a693;outline-offset:2px}button[disabled]{cursor:wait;opacity:.6}p{margin:.35rem 0 .85rem}h1,h2,h3{margin:0;line-height:1.2}h1{font-size:clamp(1.85rem,5vw,3rem);letter-spacing:-.065em}h2{font-size:1.3rem;letter-spacing:-.035em}h3{font-size:1rem}.hero{background:var(--dark);color:#fbfff9;padding:1.6rem 1.5rem 1.25rem}.hero p{color:#d7e8dc;margin:.35rem 0 0}.wrap{max-width:1260px;margin:auto}.nav{display:flex;gap:.4rem;flex-wrap:wrap;padding:1rem 0}.nav button{background:transparent;border-color:transparent}.nav button[aria-pressed=true]{background:white;border-color:var(--line)}main{padding:0 1.25rem 1.5rem}.grid{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1.16fr);gap:1rem;align-items:start}.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:1.15rem;min-width:0}.sub,.status{color:var(--muted)}.status{min-height:1.55em}.error{color:#9f3327}.row{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap;margin-top:.8rem}.primary{color:white;background:var(--green);border-color:var(--green)}label{display:block;font-weight:650;margin:.85rem 0 .3rem}textarea,select,input{width:100%;padding:.65rem .8rem;background:var(--field);color:var(--ink)}textarea,pre,code{font:13px/1.55 ui-monospace,Consolas,monospace}textarea{min-height:15rem;resize:vertical;tab-size:2}#bindings{min-height:7rem}pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.5rem 0;padding:.85rem;background:var(--field);border-radius:8px;max-height:34rem;overflow-y:auto}summary{cursor:pointer;color:var(--green);font-weight:650;margin-top:.7rem}.metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.5rem;margin:.8rem 0}.metric{padding:.65rem;border-radius:8px;background:var(--field)}.metric b{display:block;font-size:1.15rem}.metric small{color:var(--muted)}.cluster{border-top:1px solid var(--line);margin-top:1rem;padding-top:1rem}.track{position:relative;height:32px;margin:.7rem 4px .15rem;border-bottom:2px dashed #bd854e}.coverage{position:absolute;bottom:-2px;height:5px;background:var(--green);border-radius:2px}.dot{position:absolute;bottom:-5px;width:8px;height:8px;transform:translateX(-50%);border-radius:50%;background:var(--green)}.ends{display:flex;justify-content:space-between;color:var(--muted);font-size:.85rem}.legend{font-size:.85rem;color:var(--muted)}.legend strong{color:var(--green)}.legend em{color:var(--warm);font-style:normal}.results-heading{margin-bottom:.65rem}.list{display:grid;gap:.5rem;max-height:34rem;overflow:auto;margin-top:.75rem}.list button{text-align:left;overflow-wrap:anywhere}.list button[aria-current=true]{border-color:var(--green);background:#eaf3ec}.list small{display:block;font-weight:450}#deployments-card{margin-bottom:1rem}#connection-summary{margin-top:.75rem}.knowledge-block{margin-top:.9rem}[hidden]{display:none!important}
+@media(max-width:780px){.grid{grid-template-columns:1fr}main{padding-left:.8rem;padding-right:.8rem}.hero{padding-left:1rem;padding-right:1rem}.card{padding:.85rem}}
+</style>
+</head>
+<body>
+<header class="hero"><div class="wrap"><h1>Geospatial Intelligence</h1><p>Inspect observations, measure spatial relationships, and explore the methods.</p></div></header>
+<main class="wrap">
+<nav class="nav" aria-label="Workspace views">
+<button data-view="operations" aria-pressed="true">Operations</button>
+<button data-view="code" aria-pressed="false">Code Mode</button>
+<button data-view="knowledge" aria-pressed="false">Skills &amp; references</button>
+</nav>
+<section id="deployments-card" class="card" hidden>
+<h2>Private deployments</h2>
+<div class="row"><button id="load-deployments">Load deployments</button></div>
+<div id="deployments-list" class="list"></div>
+<div id="deployments-status" class="status" role="status"></div>
+<div id="connection-summary"></div>
+</section>
+<div id="analysis" class="grid">
+<section class="card">
+<div id="operation-panel">
+<h2>Operation</h2>
+<label for="operation">Select an operation</label><select id="operation" disabled><option>Loading catalog…</option></select>
+<p id="operation-description" class="sub"></p>
+<label for="arguments">Arguments (JSON)</label><textarea id="arguments" spellcheck="false"></textarea>
+<div class="row"><button id="run-operation" class="primary" disabled>Run operation</button><button id="reset">Load example</button></div>
+<details><summary>Input and output schemas</summary><pre id="schemas"></pre></details>
+</div>
+<div id="code-panel" hidden>
+<h2>Code Mode</h2>
+<p class="sub">Compose registered operations with assignments, named arguments, and a final expression.</p>
+<label for="program">Program</label><textarea id="program" spellcheck="false">r = geo.episodes(points=vars.points, gap_s=vars.gap_s)
+r</textarea>
+<label for="bindings">Variables (JSON)</label><textarea id="bindings" spellcheck="false">{}</textarea>
+<div class="row"><button id="run-code" class="primary">Run program</button></div>
+</div>
+</section>
+<section class="card" aria-labelledby="result-title">
+<h2 id="result-title" class="results-heading">Results</h2>
+<div id="run-status" class="status" role="status"></div>
+<div id="summary"></div>
+<details id="raw" hidden><summary>Result JSON</summary><pre id="result-json"></pre></details>
+<details id="trace" hidden><summary>Execution settings and versions</summary><pre id="trace-json"></pre></details>
+</section>
+</div>
+<div id="knowledge" class="grid" hidden>
+<section class="card">
+<h2>Skills &amp; references</h2>
+<label for="knowledge-query">Filter by title or path</label><input id="knowledge-query" type="search" placeholder="Find a skill or reference">
+<p id="knowledge-status" class="status" role="status"></p>
+<div class="knowledge-block"><h3>Skills</h3><div class="list" id="skills"></div></div>
+<div class="knowledge-block"><h3>References and files</h3><div class="list" id="files"></div></div>
+</section>
+<section class="card"><h2 id="document-title">Read a skill or file</h2><p id="document-status" class="status" role="status"></p><pre id="document-text" hidden></pre></section>
+</div>
+</main>
+<script type="module">
+const by = id => document.getElementById(id);
+const pretty = data => JSON.stringify(data, null, 2);
+const node = (tag, text, klass) => {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (klass) element.className = klass;
+  return element;
+};
+const embedded = parent !== window;
+const pending = new Map();
+let nextId = 0;
+let connected = false;
+function send(method, params, id) {
+  parent.postMessage({jsonrpc:'2.0', method, params, ...(id === undefined ? {} : {id})}, '*');
+}
+function rpc(method, params, timeout = 60000) {
+  const id = ++nextId;
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => {
+      pending.delete(id);
+      reject(Error('The host did not respond. Check tool activity before retrying.'));
+    }, timeout);
+    pending.set(id, {resolve,reject,timer});
+    send(method, params, id);
+  });
+}
+addEventListener('message', event => {
+  if (!embedded || event.source !== parent || event.data?.jsonrpc !== '2.0') return;
+  const msg = event.data;
+  const request = pending.get(msg.id);
+  if (!request || msg.method) return;
+  pending.delete(msg.id);
+  clearTimeout(request.timer);
+  if (msg.error) request.reject(Error(msg.error.message));
+  else request.resolve(msg.result);
+});
+const ready = embedded ? rpc('ui/initialize', {
+  appInfo:{name:'Geospatial Intelligence',version:'1.0.0'},
+  appCapabilities:{availableDisplayModes:['inline']},
+  protocolVersion:'2026-01-26'
+},4500).then(() => {
+  connected = true;
+  send('ui/notifications/initialized',{});
+  new ResizeObserver(() => send('ui/notifications/size-changed',{
+    height:Math.ceil(document.body.getBoundingClientRect().height)
+  })).observe(document.body);
+}).catch(() => {}) : Promise.resolve();
+
+function unpack(response) {
+  const value = response?.result && (response.result.structuredContent !== undefined || Array.isArray(response.result.content)) ? response.result : response;
+  const text = value?.content?.filter(item=>item.type==='text').map(item=>item.text).join(String.fromCharCode(10));
+  if (response?.isError || value?.isError) throw Error(text || 'The tool reported an error.');
+  if (value?.structuredContent !== undefined) return value.structuredContent;
+  return text ? JSON.parse(text) : value;
+}
+const preferredNames = new Map();
+async function tool(name, args) {
+  await ready;
+  let call;
+  if (connected) call = toolName => rpc('tools/call',{name:toolName,arguments:args});
+  else if (typeof window.openai?.callTool==='function') call = toolName => window.openai.callTool(toolName,args);
+  else throw Error('Open this workspace from the geospatial MCP tool to connect to the host.');
+  const direct = preferredNames.get(name) || name;
+  try {
+    const value = unpack(await call(direct));
+    preferredNames.set(name,direct);
+    return value;
+  } catch (error) {
+    if (direct !== name || !/unknown tool|tool.+not found|not registered|no such tool/i.test(error.message)) throw error;
+    const prefixed = 'geospatial-intelligence__'+name;
+    const value = unpack(await call(prefixed));
+    preferredNames.set(name,prefixed);
+    return value;
+  }
+}
+const search = (kind, query='') => tool('geo_code_search',{kind,query});
+const execute = data => tool('geo_code_execute',data);
+
+const operations = new Map();
+const operation = by('operation');
+const emptyResults = () => {
+  by('summary').replaceChildren();
+  by('raw').hidden = true;
+  by('trace').hidden = true;
+};
+function feedback(id, text, error=false) {
+  by(id).textContent = text;
+  by(id).classList.toggle('error',error);
+}
+function loadExample() {
+  const spec = operations.get(operation.value);
+  if (!spec) return;
+  by('arguments').value = pretty(spec.example?.arguments ?? {});
+  by('operation-description').textContent = spec.description || '';
+  by('schemas').textContent = pretty({input:spec.input_schema,output:spec.output_schema});
+  by('run-operation').disabled = spec.available === false;
+  if (spec.available === false) by('operation-description').append(' Requires optional dependencies: '+(spec.extras || []).join(', ')+'.');
+}
+operation.onchange = loadExample;
+by('reset').onclick = loadExample;
+function jsonObject(id) {
+  const parsed = JSON.parse(by(id).value);
+  if (!parsed || Array.isArray(parsed) || typeof parsed !== 'object') throw Error('Enter a JSON object.');
+  return parsed;
+}
+const number = new Intl.NumberFormat('en',{maximumFractionDigits:4});
+const fmt = value => number.format(value);
+function metric(parent, value, label) {
+  const cell = node('div',undefined,'metric');
+  cell.append(node('b',value),node('small',label));
+  parent.append(cell);
+}
+function timeline(cluster, settings) {
+  const track = node('div',undefined,'track');
+  track.setAttribute('role','img');
+  track.setAttribute('aria-label','Timeline from '+fmt(cluster.first_s)+' to '+fmt(cluster.last_s)+' seconds. '+fmt(cluster.supported_s)+' supported seconds across '+cluster.episodes+' episodes.');
+  const members = new Set(cluster.indices);
+  const ordered = settings.points.map((sample,index)=>({time:sample[2],index})).sort((a,b)=>a.time-b.time || a.index-b.index);
+  const pct = time => cluster.span_s ? 100*(time-cluster.first_s)/cluster.span_s : 50;
+  for (let i=0; i<ordered.length; i++) {
+    const point = ordered[i];
+    if (!members.has(point.index)) continue;
+    const before = ordered[i-1];
+    if (before && members.has(before.index) && point.time-before.time <= settings.gap_s) {
+      const interval = node('span',undefined,'coverage');
+      interval.style.left = pct(before.time)+'%';
+      interval.style.width = (pct(point.time)-pct(before.time))+'%';
+      track.append(interval);
+    }
+    const dot = node('span',undefined,'dot');
+    dot.style.left = pct(point.time)+'%';
+    dot.title = fmt(point.time)+' s';
+    track.append(dot);
+  }
+  const ends = node('div',undefined,'ends');
+  ends.append(node('span',fmt(cluster.first_s)+' s'),node('span',fmt(cluster.last_s)+' s'));
+  return [track,ends];
+}
+function renderResult(response) {
+  if (response.ok !== true) {
+    by('result-json').textContent = pretty(response);
+    by('raw').hidden = false;
+    throw Error(response.error || 'The operation failed.');
+  }
+  const result = response.result;
+  const steps = response.steps ?? [];
+  const parent = by('summary');
+  const last = steps.at(-1);
+  if (Array.isArray(result?.clusters) && last?.operation==='episodes' && Array.isArray(last.settings?.points)) {
+    parent.append(node('p',result.support_rule,'sub'));
+    if (!result.clusters.length) parent.append(node('p','No clusters met the sample and distance thresholds.'));
+    for (const [index, cluster] of result.clusters.entries()) {
+      const group = node('section',undefined,'cluster');
+      const metrics = node('div',undefined,'metrics');
+      metric(metrics,fmt(cluster.span_s)+' s','First-to-last span');
+      metric(metrics,fmt(cluster.supported_s)+' s','Gap-limited coverage');
+      metric(metrics,fmt(cluster.episodes),'Episodes');
+      metric(metrics,fmt(cluster.sample_count),'Observations');
+      group.append(node('h3','Cluster '+(index+1)),metrics,...timeline(cluster,last.settings));
+      parent.append(group);
+    }
+    const legend = node('p',undefined,'legend');
+    legend.append(node('strong','Solid green'), ' Supported intervals · ',node('em','Dashed line'),' Gaps. Continuous presence is undetermined.');
+    parent.append(legend,node('p',fmt(result.noise_indices?.length ?? 0)+' unclustered observations','sub'));
+  } else if (result && typeof result==='object' && !Array.isArray(result)) {
+    const metrics = node('div',undefined,'metrics');
+    for (const [field,value] of Object.entries(result)) {
+      if (value === null || typeof value==='object') continue;
+      const label = field.replaceAll('_',' ');
+      if (typeof value==='string' && value.length>72) parent.append(node('p',value,'sub'));
+      else metric(metrics,typeof value==='number' ? fmt(value) : String(value),label);
+    }
+    if (metrics.childElementCount) parent.prepend(metrics);
+  }
+  by('result-json').textContent = pretty(result);
+  by('raw').hidden = false;
+  by('raw').open = !parent.childElementCount;
+  by('trace-json').textContent = pretty(steps);
+  by('trace').hidden = !steps.length;
+}
+let connectionSequence = 0;
+async function connectDeployment(deployment) {
+  const sequence = ++connectionSequence;
+  by('connection-summary').replaceChildren();
+  feedback('deployments-status','Connecting…');
+  try {
+    const response = await execute({operation:'connect',arguments:{name:deployment.name}});
+    if (sequence !== connectionSequence) return;
+    if (response.ok !== true) throw Error(response.details || response.error || 'The connection failed.');
+    const result = response.result;
+    const summary = by('connection-summary');
+    summary.append(node('h3',result.label || result.name),node('p',[result.engine,result.version].filter(Boolean).join(' · '),'sub'));
+    if (result.fields?.length) {
+      const tables = node('ul');
+      for (const table of result.fields) tables.append(node('li',table));
+      summary.append(node('h3','Catalog fields · '+result.rows+' rows'),tables);
+    }
+    feedback('deployments-status','Connected');
+  } catch (error) {
+    if (sequence === connectionSequence) feedback('deployments-status',error.message,true);
+  }
+}
+by('load-deployments').onclick = async () => {
+  const button = by('load-deployments');
+  button.disabled = true;
+  feedback('deployments-status','Loading…');
+  try {
+    const response = await execute({operation:'deployments',arguments:{}});
+    if (response.ok !== true || !Array.isArray(response.result?.deployments)) throw Error(response.error || 'The runtime did not return a deployment list.');
+    const buttons = response.result.deployments.map(deployment => {
+      const item = node('button',deployment.label || deployment.name);
+      if (deployment.engine) item.append(node('small',deployment.engine));
+      item.onclick = () => connectDeployment(deployment);
+      return item;
+    });
+    by('deployments-list').replaceChildren(...buttons);
+    feedback('deployments-status',buttons.length ? '' : 'No deployments are configured.');
+  } catch (error) { feedback('deployments-status',error.message,true); }
+  finally { button.disabled = false; }
+};
+let runSequence = 0;
+async function run(getInput, button) {
+  const runId = ++runSequence;
+  button.disabled = true;
+  emptyResults();
+  feedback('run-status','Running…');
+  try {
+    const response = await execute(getInput());
+    if (runId !== runSequence) return;
+    renderResult(response);
+    feedback('run-status','Run completed');
+  } catch (error) {
+    if (runId === runSequence) feedback('run-status',error.message,true);
+  } finally {
+    button.disabled = button.id==='run-operation' && operations.get(operation.value)?.available===false;
+  }
+}
+by('run-operation').onclick = () => run(()=>({operation:operation.value,arguments:jsonObject('arguments')}),by('run-operation'));
+by('run-code').onclick = () => run(()=>({code:by('program').value,vars:jsonObject('bindings')}),by('run-code'));
+
+let skills, files;
+let opened;
+let documentSequence = 0;
+async function readDocument(item, kind, key) {
+  const id = ++documentSequence;
+  opened = key;
+  renderKnowledge();
+  by('document-title').textContent = item.name || item.path;
+  by('document-text').hidden = true;
+  feedback('document-status','Loading…');
+  try {
+    const response = await execute(kind==='skill'
+      ? {operation:'skill',arguments:{name:item.name}}
+      : {operation:'read',arguments:{path:item.path}});
+    if (id !== documentSequence) return;
+    if (response.ok !== true || typeof response.result?.text !== 'string') throw Error(response.error || 'The document could not be read.');
+    feedback('document-status','');
+    by('document-text').textContent = response.result.text;
+    by('document-text').hidden = false;
+  } catch (error) {
+    if (id === documentSequence) feedback('document-status',error.message,true);
+  }
+}
+function renderKnowledge() {
+  const query = by('knowledge-query').value.trim().toLowerCase();
+  const entries = [[skills,'skills','skill'],[files,'files','file']];
+  let matches = 0;
+  for (const [items, target, kind] of entries) {
+    const buttons = [];
+    for (const item of items ?? []) {
+      if (![item.name,item.path,item.description].filter(Boolean).join(' ').toLowerCase().includes(query)) continue;
+      matches++;
+      const key = kind+':'+(item.name || item.path);
+      const button = node('button',item.name || item.path);
+      if (item.description) button.append(node('small',item.description));
+      if (key===opened) button.setAttribute('aria-current','true');
+      button.onclick = () => readDocument(item,kind,key);
+      buttons.push(button);
+    }
+    by(target).replaceChildren(...buttons);
+  }
+  if (skills && files) feedback('knowledge-status',matches ? '' : 'No matching titles or paths.');
+}
+async function loadKnowledge() {
+  if (skills && files) return;
+  feedback('knowledge-status','Loading skills and files…');
+  try {
+    const [skillItems,fileItems] = await Promise.all([search('skills'),search('files')]);
+    skills=skillItems.skills;
+    files=fileItems.files;
+    if (!Array.isArray(skills) || !Array.isArray(files)) throw Error('The catalog response did not include skills and files.');
+    renderKnowledge();
+  } catch (error) {
+    feedback('knowledge-status',error.message,true);
+  }
+}
+by('knowledge-query').oninput = renderKnowledge;
+for (const button of document.querySelectorAll('[data-view]')) {
+  button.onclick = () => {
+    const view = button.dataset.view;
+    for (const peer of document.querySelectorAll('[data-view]')) peer.setAttribute('aria-pressed',String(peer===button));
+    by('analysis').hidden = view==='knowledge';
+    by('knowledge').hidden = view!=='knowledge';
+    by('operation-panel').hidden = view!=='operations';
+    by('code-panel').hidden = view!=='code';
+    if (view==='knowledge') loadKnowledge();
+  };
+}
+try {
+  feedback('run-status','Connecting to the geo runtime…');
+  const catalog = await search('operations');
+  if (!catalog.operations?.length) throw Error('The runtime returned no operations.');
+  for (const spec of catalog.operations) {
+    operations.set(spec.name,spec);
+    const option = node('option',spec.name+(spec.available===false?' (optional dependency required)':''));
+    option.value = spec.name;
+    operation.append(option);
+  }
+  operation.options[0].remove();
+  operation.disabled = false;
+  const example = operations.get('episodes');
+  if (example) {
+    operation.value = 'episodes';
+    by('bindings').value = pretty(example.example.arguments);
+  }
+  loadExample();
+  feedback('run-status','Run the example or edit its arguments.');
+  if (example?.available) by('run-operation').click();
+  const privateCatalog = await tool('geo_code_search',{operation:'deployments'}).catch(()=>null);
+  by('deployments-card').hidden = !privateCatalog?.operations?.some(spec=>spec.name==='deployments');
+} catch (error) {
+  feedback('run-status',error.message,true);
+}
+</script>
+</body>
+</html>
