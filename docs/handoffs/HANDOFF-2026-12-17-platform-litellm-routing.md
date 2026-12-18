@@ -14,6 +14,14 @@ The hosted OpenCode worker uses LiteLLM. The standalone devbox OpenCode profile 
 
 ## RULINGS
 
+> Change. Change default chat in Nematron Ultra. Lightning is more for classification and things. Umm. And yet search is broken right now. That's fine, we're rebuilding stuff.
+
+> Lighting is good for classification, summaries, you know, stuff like that. Actual chat ultra is better.
+
+The [model role settings](../../config/shared-variables.json) now distinguish conversation from classification and short summaries. Both ContextForge provider defaults were read back as Ultra and each answered through the portal's chat endpoint. The hosted OpenCode small model is Lightning. Explicit Platform requests returned Lansing from Ultra chat and Copilot, Geography and neutral from Lightning classification and sentiment, and a short accurate summary from Lightning.
+
+**Release hold.** No Platform API or Workbench replacement during vault migration. Coordinate with the migration and receipt rollout owners in TASK-294 before releasing. Coolify project settings and runtime references are ready. The running Platform still had the previous defaults at verification. Once released, verify the model IDs again without passing explicit selections. Leave search to the rebuild.
+
 See the [engineering standard](../specifications/standards/engineering.md) and [shared inference guide](../../modules/Probata/probata/deploy/litellm-model-gateway/README.md) for the policy, credential refresh procedure and checks.
 
 > No, but there's five different places that there's a light LLM key. We really only need one light LLM key and just give all of the consumers a fucking variable to pull that fucking key.
@@ -32,7 +40,7 @@ None for this routing change.
 
 ## Objective and evidence
 
-Use one application credential and one model policy across deployed Propria functions. The protected Coolify project variable feeds the MCP runtime. The guide explains how to refresh stored consumers on rotation. The agent transport and administrator have separate credentials. The consumer check passed. LiteLLM denied an ordinary paid OpenRouter chat model and the retired coder route with HTTP 403. The free default was chosen for Agent Chat, Copilot and unselected chat streams.
+Use one application credential and one model policy across deployed Propria functions. The protected Coolify project variable feeds the MCP runtime. The guide explains how to refresh stored consumers on rotation. The agent transport and administrator have separate credentials. The consumer check passed. LiteLLM denied an ordinary paid OpenRouter chat model and the retired coder route with HTTP 403.
 
 Platform and Proffer returned 2,048-dimensional embeddings. Both hosted workers answered a public geography question. ContextForge and the Surreal workspace also returned answers. The interactive devbox model list was checked. Independent OpenCode providers, the Windows client, unrelated scripts and every catalog entry were outside the live tests.
 

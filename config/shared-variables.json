@@ -15,6 +15,18 @@
       "description": "Verified proffer-worker runtime image for the build host"
     },
     {
+      "name": "AGENT_CHAT_MODEL",
+      "scope": "project",
+      "value": "nvidia/nemotron-3-ultra-550b-a55b:free",
+      "description": "LiteLLM model for interactive Platform chat, Agent Chat and hosted Copilot"
+    },
+    {
+      "name": "AI_UTILITY_MODEL",
+      "scope": "project",
+      "value": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "description": "LiteLLM model for classification, sentiment and short summaries"
+    },
+    {
       "name": "AI_CONTENT_MODEL",
       "scope": "project",
       "value": "ai-content",
@@ -650,6 +662,11 @@
       "name": "LEGAL_MCP_GATEWAY_TOKEN",
       "scope": "project",
       "description": "Canonical value used by: legal-workspace. Moved from literal app env on 2026-12-02 (TASK-299)."
+    },
+    {
+      "name": "LITELLM_API_KEY",
+      "scope": "project",
+      "description": "Shared Propria inference credential for application consumers"
     },
     {
       "name": "LITELLM_MASTER_KEY",

@@ -22,7 +22,9 @@ The script expects authorized SSH destinations with the same identity and the cu
 
 ## Verify application routing
 
-Platform chat, classification and sentiment use LiteLLM. Agent Chat and Copilot default to `nvidia/nemotron-3.5-lightning:free`. Copilot uses the hosted OpenCode worker with its restricted Propria profile. Check that `/api/copilot/ask` rejects a direct provider selection and that a normal request returns a reply. The standalone devbox OpenCode profile exposes LiteLLM under `propria_litellm` alongside its independent connections.
+Use Nemotron Ultra for conversation and Lightning for classification, sentiment and short summaries. The Platform deployment reads `project.AGENT_CHAT_MODEL` for streaming chat and Agent Chat. Copilot adds the hosted OpenCode provider prefix to that same model ID. Classification and sentiment use `project.AI_UTILITY_MODEL` through the existing `NVIDIA_MODEL_ID` setting. The hosted OpenCode worker sets Lightning as its small model. Explicit selections take precedence. Changing a project setting requires refreshing the consuming deployment.
+
+Check that `/api/copilot/ask` rejects a direct provider selection and that a normal request returns a reply. The standalone devbox OpenCode profile exposes LiteLLM under `propria_litellm` alongside its independent connections.
 
 For search, check both `scope=file_system` and `scope=platform` at `GET /v1/search`. Platform restricts matches to placed files. Compare `kind=vectors` with `kind=both` for the same query. When the catalog is unavailable, both use only vector matches and the response explains the gap in `scope_note`. An empty result in this state cannot establish absence. Filename search needs the catalog. Verify current file paths and copy quality separately before relying on a recorded location.
 
@@ -30,7 +32,7 @@ For search, check both `scope=file_system` and `scope=platform` at `GET /v1/sear
 
 Open [Providers](https://contextforge-ui.int.mitechconsult.com/app/llm/providers) to see the defaults and expand the specialist lists. In [Model testing](https://contextforge-ui.int.mitechconsult.com/app/llm/models?provider=LiteLLM), select LiteLLM for free OpenRouter chat or Nvidia for NIM chat. Both use the private proxy. Choose a model, enter a public question and click **Test model**. Verify the reply and usage.
 
-Applications can read the ContextForge chat list at `GET /v1/llmchat/gateway/models` and send the selected ID as `model` to `POST /v1/chat/completions`. Keep the returned `model` with the result. Use an explicit ID such as `nvidia/nemotron-3.5-lightning-30b-a3b` for attribution. The free default is `nvidia/nemotron-3.5-lightning:free`. Choosing `openrouter/free` returns that router ID and obscures the underlying model. A `latest` name can also change over time.
+Applications can read the ContextForge chat list at `GET /v1/llmchat/gateway/models` and send the selected ID as `model` to `POST /v1/chat/completions`. Keep the returned `model` with the result. The LiteLLM provider defaults to `nvidia/nemotron-3-ultra-550b-a55b:free` and Nvidia defaults to `nvidia/nemotron-3-ultra-550b-a55b`. Choosing `openrouter/free` returns that router ID and obscures the underlying model. A `latest` name can also change over time.
 
 The shared key permits free OpenRouter chat selections and the approved decision catalog. Choose a free decision first. Paid decisions require explicit selection. There is no automatic promotion to a paid decision. Existing compatibility names remain outside the picker, including the registered asymmetric embedding route for Platform search. Keep both search query and passage operations in the same vector space.
 
