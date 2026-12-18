@@ -78,10 +78,23 @@ async def stage(args, vault, client):
         check_tree(vault.library, (await vault.api())["head_commit_id"], metadata)
     stores = {}
 
-    async def record(event, **fields):
-        body = dict(cell=args.cell, package=args.package, membership_revision=revision,
+    def receipt(event, fields):
+        return dict(cell=args.cell, package=args.package, membership_revision=revision,
                     time=utcnow(), actor=args.actor, library=vault.library, event=event, **fields)
-        response = await client.post(url, headers=headers, json=body)
+
+    async def record_parts(event, parts):
+        events = [receipt(event, fields) for fields in parts]
+        response = await client.post(url + "/batch", headers=headers, json={"events": events})
+        response.raise_for_status()
+        result = response.json()
+        if (result["recorded"] is not True or len(result["results"]) != len(events)
+                or any(saved["recorded"] is not True or saved["event"] != event
+                       or saved["operation"] != sent["operation"]
+                       for sent, saved in zip(events, result["results"]))):
+            raise ValueError("Unconfirmed retained media journal batch")
+
+    async def record(event, **fields):
+        response = await client.post(url, headers=headers, json=receipt(event, fields))
         response.raise_for_status()
         if not response.json()["recorded"]:
             raise ValueError("Unconfirmed journal write")
@@ -176,7 +189,7 @@ async def stage(args, vault, client):
     if args.retained_sms:
         if final["retained_sms"] != data["retained_sms"]:
             raise ValueError("Retained selection changed during transfer")
-        await recover(vault, final, record, args.concurrency)
+        await recover(vault, final, record_parts, args.concurrency)
         checked = await inventory()
         if any(checked[k] != final[k] for k in ("home", "membership_revision", "items", "retained_sms")):
             raise ValueError("Retained selection changed during recovery")

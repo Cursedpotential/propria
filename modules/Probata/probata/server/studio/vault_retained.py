@@ -80,18 +80,10 @@ async def publish_parts(vault, data, frames, record, concurrency):
     if not active:
         return
 
-    async def intent(fields):
-        prior = data["latest"].get(fields["operation"])
-        if not prior or prior["event"] == "failed":
-            await record("transfer intent", **fields)
-
-    async def per_file(action):
-        for offset in range(0, len(active), concurrency):
-            async with asyncio.TaskGroup() as tasks:
-                for _, fields, _ in active[offset:offset + concurrency]:
-                    tasks.create_task(action(fields))
-
-    await per_file(intent)
+    intents = [fields for _, fields, _ in active
+               if data["latest"].get(fields["operation"], {}).get("event") != "transfer intent"]
+    if intents:
+        await record("transfer intent", intents)
     groups = {}
     for item in active:
         groups.setdefault(item[0].parent, []).append(item)
@@ -102,9 +94,12 @@ async def publish_parts(vault, data, frames, record, concurrency):
     async def verify(fields):
         if await vault.checksum(fields["path"], commit) != (fields["sha256"], fields["size"]):
             raise ValueError("Attachment revision mismatch")
-        await record("verified copy", commit=commit, **fields)
 
-    await per_file(verify)
+    for offset in range(0, len(active), concurrency):
+        async with asyncio.TaskGroup() as tasks:
+            for _, fields, _ in active[offset:offset + concurrency]:
+                tasks.create_task(verify(fields))
+    await record("verified copy", [dict(fields, commit=commit) for _, fields, _ in active])
     print("Retained attachments verified", len(active), flush=True)
 
 
