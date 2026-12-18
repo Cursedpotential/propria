@@ -120,8 +120,8 @@ services:
         target: /run/secrets/search-litellm-key
         read_only: true
       - type: bind
-        source: ${OPENCODE_AUTH_SOURCE:?Set the existing OpenCode worker password file}
-        target: &opencode_auth ${OPENCODE_PASSWORD_FILE:?Set the read-only worker credential path}
+        source: &opencode_auth /data/probata/volumes/devbox/home/.local/share/opencode-worker/server-password
+        target: *opencode_auth
         read_only: true
         bind:
           create_host_path: false
