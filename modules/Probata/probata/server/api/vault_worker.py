@@ -9,6 +9,11 @@ from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
 
+class RetainedEvents(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    events: list[dict] = Field(min_length=1)
+
+
 class RetainedRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     operation: str = Field(min_length=1)
@@ -136,6 +141,13 @@ def register_vault_worker(app: FastAPI) -> None:
         folder, = folders
         associations = {row["association_id"]: row["path"] for row in files}
         return await run_in_threadpool(append, service.workspace, cell_id, package_id, body, revision, folder, associations)
+
+    @app.post(route + "/batch", tags=["studio"], summary="Record one group of retained SMS attachment receipts")
+    async def record_parts(cell_id: str, package_id: str, request: Request, body: RetainedEvents) -> dict:
+        from server.studio.retained_journal import append_parts
+
+        require_worker(request)
+        return await append_parts(placement(request), cell_id, package_id, body.events)
 
     @app.get("/v1/studio/cells/{cell_id}/packages/{package_id}/completed-move",
              tags=["studio"], summary="Current verified Package move for a file worker")

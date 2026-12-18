@@ -66,13 +66,14 @@ def vault_location(move, item):
             "size": item["size"], "sha256": item["sha256"], "operation": item["operation"]}
 
 
-def _completed_packages(workspace, cell_id, revision, package_id):
+def _completed_packages(workspace, cell_id, revision, package_id, vault=None):
     """Resolve completed moves independently of processing worker availability."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
 
-    vault = CellVault(workspace, cell_id)
-    if vault.revision != revision:
+    if vault is None:
+        vault = CellVault(workspace, cell_id)
+    if vault.cell != cell_id or vault.revision != revision:
         raise HTTPException(409, "Cell membership changed during placement lookup")
     moves, stale = {}, set()
     for pid in vault.moves:
@@ -249,7 +250,8 @@ class PlacementService:
         return stored_home_folder(row, container_id)
 
     async def placement_status(self, *, container_id: str | None = None, package_id: str | None = None,
-                               verify: str = "none", after: str = "", limit: int = 200, vault_only: bool = False) -> dict:
+                               verify: str = "none", after: str = "", limit: int = 200, vault_only: bool = False,
+                               _journal_vault=None) -> dict:
         """Resolve completed moves. Internal transfer inventory can also include historical placements.
 
         Public placement status uses vault_only. A head check verifies the current Seafile tree
@@ -292,7 +294,7 @@ class PlacementService:
         header = await asyncio.to_thread(listing.store._revision, container_id)
         revision = header["revision"]
         moves, stale = await asyncio.to_thread(
-            _completed_packages, self.workspace, container_id, revision, package_id)
+            _completed_packages, self.workspace, container_id, revision, package_id, _journal_vault)
         members = {(pid, aid): item for pid, move in moves.items()
                    for item in move["members"] for aid in item["association_ids"]}
         definitions = {pid: item.get("definition") or {} for pid, item in json.loads(header["packages_json"]).items()}
