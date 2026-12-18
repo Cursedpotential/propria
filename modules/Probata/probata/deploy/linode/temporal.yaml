@@ -3,7 +3,6 @@
     "temporal": {
       "image": "temporalio/auto-setup:1.29.7",
       "pull_policy": "never",
-      "container_name": "propria-temporal",
       "env_file": [
         {
           "path": "/data/probata/secrets/linode-core/temporal.env",
@@ -24,7 +23,8 @@
       "networks": {
         "probata": {
           "aliases": [
-            "temporal"
+            "temporal",
+            "propria-temporal"
           ]
         }
       },
