@@ -158,6 +158,12 @@ def create_app() -> FastAPI:
     register_search_routes(app)
     from app.assembly import WorkbenchStaticFiles, register_workbench
 
+    from server.api.legal_records_routes import register_legal_records_routes
+    from server.api.raw_preview_callbacks import router as raw_preview_callbacks
+
+    register_legal_records_routes(app)
+    app.include_router(raw_preview_callbacks)
+
     sbv_static = Path(__file__).resolve().parents[2] / "sbv-static"
     if sbv_static.is_dir():
         app.mount("/sbv", WorkbenchStaticFiles(directory=sbv_static, html=True), name="sbv")
@@ -172,7 +178,11 @@ def create_app() -> FastAPI:
     app.state.schema_table_reader = inspect_table
     from server.decider import needs_identity
 
-    register_workbench(app, open_prefixes=("/v1/", *INTAKE_OPEN_PREFIXES), identity_required=needs_identity)
+    register_workbench(
+        app,
+        open_prefixes=("/v1/", raw_preview_callbacks.prefix + "/", *INTAKE_OPEN_PREFIXES),
+        identity_required=needs_identity,
+    )
     return app
 
 

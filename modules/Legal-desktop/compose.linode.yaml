@@ -16,6 +16,8 @@ services:
       MODEL_GATEWAY_SERVICE: model-gateway
       EVIDENCE_PLATFORM_BASE_URL: http://contextforge:4444
       PROBATA_RECORDS_MODE: LIVE
+      PROBATA_RECORDS_BASE_URL: "${PROBATA_RECORDS_BASE_URL:?Set PROBATA_RECORDS_BASE_URL in Coolify}"
+      PROBATA_RECORDS_TOKEN_FILE: "${PROBATA_RECORDS_TOKEN_FILE:?Set PROBATA_RECORDS_TOKEN_FILE in Coolify}"
       MODEL_GATEWAY_BASE_URL: http://model-gateway:4000
       LEGAL_RENDERER_BASE_URL: http://legal-renderer:3000
       OFFICE_EDITOR_PUBLIC_URL: https://${LEGAL_WORKSPACE_NATIVE_HOST:?Set the existing Legal native host}/office
@@ -41,6 +43,8 @@ services:
       FAMILY_COURT_TOOLKIT_STORE_USER: ${FAMILY_COURT_TOOLKIT_STORE_USER:-}
       FAMILY_COURT_TOOLKIT_STORE_PASS: ${FAMILY_COURT_TOOLKIT_STORE_PASS:-}
       TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE: ${TOOLKIT_LIBRARY_SYNC_ACCOUNT_SCOPE:-}
+    secrets:
+      - legal-records-token
     volumes:
       - type: bind
         source: /var/lib/legal-workspace/workspace
@@ -124,3 +128,6 @@ networks:
   probata:
     external: true
     name: probata
+secrets:
+  legal-records-token:
+    environment: PROPRIA_LEGAL_RECORDS_SERVICE_TOKEN

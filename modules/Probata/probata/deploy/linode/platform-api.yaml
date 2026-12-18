@@ -147,7 +147,11 @@ services:
           - workbench
     mem_limit: 1536m
     restart: unless-stopped
+    secrets:
+      - legal-records-token
     environment:
+      LEGAL_RECORDS_TOKEN_FILE: "${LEGAL_RECORDS_TOKEN_FILE:?Set LEGAL_RECORDS_TOKEN_FILE in Coolify}"
+      PROFFER_SOURCE_PREVIEW_WORKER_HOST: "${PROFFER_SOURCE_PREVIEW_WORKER_HOST:?Set PROFFER_SOURCE_PREVIEW_WORKER_HOST in Coolify}"
       PROPRIA_CELL_VAULT: *cell_vault
       PROPRIA_CELL_RECEIPTS: *cell_receipts
       PROPRIA_VAULT_WORKER_TOKEN_FILE: *vault_worker_token
@@ -184,3 +188,6 @@ networks:
   probata:
     external: true
     name: probata
+secrets:
+  legal-records-token:
+    environment: PROPRIA_LEGAL_RECORDS_SERVICE_TOKEN

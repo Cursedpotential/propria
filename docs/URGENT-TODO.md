@@ -153,3 +153,5 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [ ] After every other requested task, provide standalone access to the same People Discovery plugin, using its existing identity, storage and workflows. Verify file and folder selection, independent upload, source readback, watched folders and Studio access outside ChatGPT. No implementation selected yet.
 
 - [ ] TASK-330. Begin carrying the existing index and catalog into Marmot after the Platform API and Spacedrive repairs. The owner confirmed that the current data is split between SurrealDB and PostgreSQL. Identify the authoritative records in both stores and verify an actual Marmot read with an exact source link.
+
+- [ ] TASK-330. Extend the platform-wide Elasticsearch search across approved platform sources with full text, BM25 and semantic ranking. Start with the December 17 Google Drive export the owner supplied. Its manifest reports 372,055 index rows and all 55 export parts are present. Preserve Drive file/version identities and verify exact reopen.
