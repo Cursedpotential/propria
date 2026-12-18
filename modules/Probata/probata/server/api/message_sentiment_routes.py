@@ -58,7 +58,7 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
         rows = await run_in_threadpool(read_selection, body)
     except SelectionError as exc:
         raise HTTPException(422, str(exc)) from None
-    pin = pin_run(rows, model)
+    pin = pin_run(rows, f"reasoning/nvidia/{model}")
     run_id = pin["run_id"]
     client = await temporal_bridge.connect()
     try:
