@@ -13,7 +13,7 @@ import json
 from collections.abc import Callable
 from uuid import uuid4
 
-from server.analysis.ai_context import ContextInvalid
+from server.analysis.document_context_support import ContextInvalid
 
 
 class ProviderOutcomeUnknown(ContextInvalid):

@@ -6,7 +6,7 @@ import json
 import duckdb
 import pytest
 
-from server.analysis.ai_context_native import NativeDecodeInvalid, iter_chatgpt_mapping
+from server.studio.chat_decoders import NativeDecodeInvalid, iter_chatgpt_mapping
 
 SOURCE = {
     key: f"synthetic-{key}"

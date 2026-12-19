@@ -1,7 +1,10 @@
 SR=$(docker ps --format '{{.Names}}' | grep '^surreal-analysis' | head -1)
 ENVS=$(docker inspect "$SR" --format '{{range .Config.Env}}{{println .}}{{end}}')
 SU=$(printf '%s\n' "$ENVS" | sed -n 's/^SURREAL_USER=//p'); SP=$(printf '%s\n' "$ENVS" | sed -n 's/^SURREAL_PASS=//p')
-sql() { curl -sS -m 120 -u "$SU:$SP" -H 'surreal-ns: analysis' -H 'surreal-db: geo' -H 'Accept: application/json' --data-binary @- http://100.91.190.107:8479/sql; }
+: "${SURREAL_URL:?Set SURREAL_URL}"
+: "${SURREAL_NS:?Set SURREAL_NS}"
+: "${SURREAL_DB:?Set SURREAL_DB}"
+sql() { curl -sS -m 120 -u "$SU:$SP" -H "surreal-ns: $SURREAL_NS" -H "surreal-db: $SURREAL_DB" -H 'Accept: application/json' --data-binary @- "$SURREAL_URL"; }
 echo 'INFO FOR DB; SELECT record::id(id) AS id, value, description FROM geo_parameter ORDER BY id;' | sql > /tmp/geomig/info.json
 python3 - <<'PY'
 import json,re,subprocess

@@ -18,8 +18,6 @@ from server.review.journal import PostgresDecisionJournal
 from server.review.models import CandidateDecision, content_sha256
 from server.temporal import package_chunk_plan_activities as plans
 from server.temporal.package_analysis_mapping import load_mapping
-from server.temporal.package_brain_activities import BrainClient
-from server.temporal.package_brain_commit import COMMITTED, commit_client, commit_reviewed
 
 ACTIVITY_NAME = "package_commit_candidates_activity"
 
@@ -121,6 +119,9 @@ def _read_inputs(record: dict, request: dict[str, str], row: dict, decision: Can
     and Brain outcome), the per-candidate holds ``[(candidate_id, run_id, reason)]``, the count left held and the mapping
     version. A document-level mismatch refuses S5; a per-candidate gap holds that candidate with its reason.
     """
+    raise RuntimeError(
+        "INITE Brain was retired 2026-12-02; S5 candidate publication awaits the direct Analysis writer."
+    )
     from server.temporal.package_analysis_projection import _prepare as prepare_item, corrections_by_id
 
     store = env.get("PLATFORM_STORE", "").strip()

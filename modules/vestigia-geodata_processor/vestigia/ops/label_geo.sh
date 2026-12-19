@@ -18,9 +18,12 @@ SR=$(docker ps --format '{{.Names}}' | grep '^surreal-analysis' | head -1)
 ENVS=$(docker inspect "$SR" --format '{{range .Config.Env}}{{println .}}{{end}}')
 SU=$(printf '%s\n' "$ENVS" | sed -n 's/^SURREAL_USER=//p')
 SP=$(printf '%s\n' "$ENVS" | sed -n 's/^SURREAL_PASS=//p')
+: "${SURREAL_URL:?Set SURREAL_URL}"
+: "${SURREAL_NS:?Set SURREAL_NS}"
+: "${SURREAL_DB:?Set SURREAL_DB}"
 sql() {
-  curl -sS -u "$SU:$SP" -H 'surreal-ns: analysis' -H 'surreal-db: geo' -H 'Accept: application/json' \
-       --data-binary @- http://100.91.190.107:8479/sql
+  curl -sS -u "$SU:$SP" -H "surreal-ns: $SURREAL_NS" -H "surreal-db: $SURREAL_DB" -H 'Accept: application/json' \
+       --data-binary @- "$SURREAL_URL"
 }
 last() { python3 -c 'import json,sys; r=json.load(sys.stdin); bad=[x for x in r if x.get("status")!="OK"]; print(json.dumps(bad[:2] if bad else r[-1]["result"]))'; }
 echo "start $(date -Is)"

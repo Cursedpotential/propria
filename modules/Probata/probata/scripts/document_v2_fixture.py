@@ -24,7 +24,7 @@ def install(root: Path):
     process-local injection and synthetic file writes only. Real Activities,
     source/receipt validation, Chonkie and journals stay intact.
     """
-    from server.analysis import ai_context_segments
+    from server.analysis import chat_segments as ai_context_segments
     from server.analysis import document_context as context
 
     root = root.resolve()

@@ -221,7 +221,7 @@ class PortableAITests(unittest.TestCase):
     def test_existing_sentence_pipeline_maps_partial_blocks_and_prefix_context_exactly(
         self,
     ):
-        from server.analysis.ai_context_segments import segment_chunks
+        from server.analysis.chat_segments import segment_chunks
 
         body = "😀 Sentence with exact source support. " * 400 + "COMPLETE TAIL"
         self.units[0]["content"][0]["text"] = body

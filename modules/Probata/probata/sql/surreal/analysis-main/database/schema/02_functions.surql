@@ -10,7 +10,7 @@ DEFINE FUNCTION OVERWRITE fn::refresh_names($rows: array<record>) -> int { FOR $
 LET $s = fn::alias_display($r.sender, $r.occurred_at);
 LET $to = ($r.recipients ?? []).map(|$i: any| fn::alias_display($i, $r.occurred_at)) ?? [];
 UPDATE $row SET sender_person = $s.person, sender_name = $s.name, recipient_person = array::distinct($to.filter(|$d: any| ($d.person != NONE)).map(|$d: any| ($d.person))), recipient_name = array::join($to.map(|$d: any| ($d.name ?? '')), ', ') RETURN NONE;
-}; }; RETURN array::len($rows); } PERMISSIONS FULL;
+}; }; RETURN array::len($rows); } COMMENT 'Calls only: message stores no denormalized name fields and resolves names from person (ADR 2026-12-03).' PERMISSIONS FULL;
 
 DEFINE FUNCTION OVERWRITE fn::resolve_alias($kind: string, $value: string, $at: none | datetime) -> object { RETURN fn::resolve_identifier(type::record('identifier', [$kind, fn::alias_norm($kind, $value)]), $at) } PERMISSIONS FULL;
 

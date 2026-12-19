@@ -18,7 +18,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 import httpx
 
-from server.analysis.ai_context import ContextInvalid, _bound, _object_schemes, _read_context_source
+from server.analysis.document_context_support import ContextInvalid, _bound, _object_schemes, _read_context_source
 
 VERSION = "document-context-v1"
 MAX_SOURCE_BYTES = 33554432
@@ -206,7 +206,7 @@ def _generation(params, *, create=False, allow_unretained=False):
         return directory, {**expected, "chunker_id": _chunker_id()}
     if ref or not create:
         raise ContextInvalid("document generation is not retained; use the original retention receipt")
-    from server.analysis.ai_context_segments import segment_base_url, segment_model_id
+    from server.analysis.chat_segments import segment_base_url, segment_model_id
 
     manifest = {
         **expected,
@@ -526,7 +526,7 @@ def scan_tag(params, *, segmenter=None, beat=lambda _: None):
     Missing/failed labels remain unavailable metadata; complete context text stays
     readable and may proceed to split/chunk without an admission gate.
     """
-    from server.analysis.ai_context_segments import default_segmenter, segment_base_url, segment_model_id
+    from server.analysis.chat_segments import default_segmenter, segment_base_url, segment_model_id
     from server.analysis import document_context_segments as segments
     from server.analysis.document_context_journal import ProviderOutcomeUnknown
 

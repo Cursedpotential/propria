@@ -253,7 +253,7 @@ async def _ai_stage(request: dict, stage: str) -> dict:
             return _receipt(request, stage, request["parsed_ref"], status="skipped")
         key = _key(request, stage)
         if key not in value["artifacts"]:
-            from server.analysis.ai_context_segments import scan_tag_records, split_records
+            from server.analysis.chat_segments import scan_tag_records, split_records
 
             parsed = _artifact(value, request["parsed_ref"])
             records = ai_records(parsed)
@@ -332,7 +332,7 @@ async def dataset_chunk_activity(request: dict) -> dict:
             activity.heartbeat("chunking")
             maximum = min(request.get("max_chunks") or 4096, 4096)
             if row["source"]["source_kind"] == "ai_conversation":
-                from server.analysis.ai_context_segments import chunk_split_records
+                from server.analysis.chat_segments import chunk_split_records
 
                 splits = _artifact(value, request["split_ref"])
                 generated, index = await asyncio.to_thread(chunk_split_records, splits)

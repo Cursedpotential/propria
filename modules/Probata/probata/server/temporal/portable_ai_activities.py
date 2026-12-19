@@ -44,7 +44,7 @@ def _run(stage: str, params: PortableAIParams) -> dict[str, Any]:
     Effects: bounded reads/tagging or local chunking plus one retained stage file.
     Choose at each Activity boundary.
     """
-    from server.analysis import ai_context
+    raise RuntimeError("Legacy server.analysis.ai_context portable pipeline was retired in 18f167af.")
 
     try:
         with _heartbeats():

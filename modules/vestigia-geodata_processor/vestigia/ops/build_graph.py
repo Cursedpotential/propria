@@ -24,7 +24,7 @@ import time
 import urllib.request
 import uuid
 
-URL = os.environ.get("SURREAL_URL", "http://100.91.190.107:8479/sql")
+URL = os.environ["SURREAL_URL"]
 AUTH = base64.b64encode(f"{os.environ['SURREAL_USER']}:{os.environ['SURREAL_PASS']}".encode()).decode()
 OLD_SRC = "6df477c7f0eb951c6b9b6ddd3668d0dfca08aada8c6aed2adcdcbfbb6a5c7374"
 PERSON = "person:katrina_kinzel"

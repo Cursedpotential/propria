@@ -25,14 +25,16 @@ import os
 import sys
 import urllib.request
 
-URL = os.environ.get("SURREAL_URL", "http://100.91.190.107:8479/sql")
+URL = os.environ["SURREAL_URL"]
+NS = os.environ["SURREAL_NS"]
+DB = os.environ["SURREAL_DB"]
 AUTH = base64.b64encode(f"{os.environ['SURREAL_USER']}:{os.environ['SURREAL_PASS']}".encode()).decode()
 
 
 def sql(q: str) -> list:
-    """Run SurrealQL in analysis/geo and return the per-statement results; raises on any statement error."""
+    """Run SurrealQL in configured SURREAL_NS/SURREAL_DB and return the per-statement results; raises on any error."""
     req = urllib.request.Request(URL, data=q.encode(), headers={
-        "Authorization": f"Basic {AUTH}", "surreal-ns": "analysis", "surreal-db": "geo", "Accept": "application/json"})
+        "Authorization": f"Basic {AUTH}", "surreal-ns": NS, "surreal-db": DB, "Accept": "application/json"})
     with urllib.request.urlopen(req, timeout=900) as r:
         out = json.load(r)
     for x in out:

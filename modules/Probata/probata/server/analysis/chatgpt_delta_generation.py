@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 from typing import Any, BinaryIO
 
-from server.analysis.ai_context_native import NativeDecodeInvalid, iter_chatgpt_mapping
+from server.studio.chat_decoders import NativeDecodeInvalid, iter_chatgpt_mapping
 
 _SOURCE_COLUMNS = """
     source_occurrence_id VARCHAR, source_version_id VARCHAR, source_uri VARCHAR,

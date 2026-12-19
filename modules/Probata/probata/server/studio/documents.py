@@ -35,7 +35,7 @@ def decode_conversation(conversation: dict[str, Any], pin: dict[str, Any], max_r
     (UUIDv5 of URI + pointer) on that absolute pointer, and ``conversation_index`` set from the export position.
     Effects: none. Raises ``ContentInvalid`` (a ValueError) when the decoder refuses the conversation.
     """
-    from server.analysis.ai_content import decode_native_conversations
+    from server.studio.chat_decoders import decode_native_conversations
 
     records = decode_native_conversations(conversation, pin, max_records)
     base = pin["export_json_pointer"]
@@ -49,7 +49,7 @@ def decode_conversation(conversation: dict[str, Any], pin: dict[str, Any], max_r
 
 
 decode_conversation.decoder_name = (  # type: ignore[attr-defined]
-    "server.analysis.ai_content.decode_native_conversations (ai-content-native-v3)"
+    "server.studio.chat_decoders.decode_native_conversations (ai-content-native-v3)"
 )
 
 

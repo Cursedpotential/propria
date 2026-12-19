@@ -15,7 +15,7 @@ from types import SimpleNamespace
 import pytest
 
 from server.analysis import ai_context as context
-from server.analysis.ai_context_native import NativeDecodeInvalid, project_records
+from server.studio.chat_decoders import NativeDecodeInvalid, project_records
 
 
 def _source(tmp_path, monkeypatch, native, source_format="chatgpt"):

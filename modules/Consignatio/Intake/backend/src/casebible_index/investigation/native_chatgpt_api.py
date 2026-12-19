@@ -389,7 +389,7 @@ async def open_native_chatgpt_original(
 
         def read_value():
             """Resolve one JSON pointer against the pinned original object."""
-            from server.analysis.ai_context_native import NativeDecodeInvalid, _array_documents
+            from server.studio.chat_decoders import NativeDecodeInvalid, _array_documents
 
             with closing(response["Body"]) as body:
                 tokens = pointer.split("/")

@@ -12,7 +12,7 @@ import json
 import re
 from itertools import pairwise
 
-from server.analysis.ai_context import ContextInvalid
+from server.analysis.document_context_support import ContextInvalid
 
 WINDOW_PARAGRAPHS = 40
 EXCERPT_CHARS = 600
@@ -129,7 +129,7 @@ def chunks(text: str, segments: list[dict], maximum: int) -> list[dict]:
     adjacent Unicode spans. Effects: local Chonkie computation, no neural model
     or provider. Keep narrative/document parser identity and source attribution.
     """
-    from server.analysis.ai_context_segments import _sentence_spans
+    from server.analysis.chat_segments import _sentence_spans
 
     verified_segments(text, segments)
     result: list[dict] = []

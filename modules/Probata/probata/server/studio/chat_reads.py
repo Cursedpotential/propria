@@ -12,7 +12,7 @@ from fastapi import APIRouter, HTTPException, Query
 from pydantic import BaseModel
 from temporalio.exceptions import ApplicationError
 
-from server.analysis.ai_content import claude_text_fields
+from server.studio.chat_decoders import claude_text_fields
 from server.studio.cell_bucket import CellBucket, CellBucketError
 from server.studio.chat_documents import _bucket_client, _bucket_url, chat_export_folder
 from server.studio.processing_input import ProcessingInput

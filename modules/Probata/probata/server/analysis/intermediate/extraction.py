@@ -117,7 +117,7 @@ def recover_tangible_works(turns: list[SourceTurn], context: ExtractionContext) 
     work and immutable revision candidates plus exact spans. Effects: none; no
     source byte writes or grouping of separately sourced drafts by similarity.
     """
-    from server.analysis.ai_content import full_work_product_spans
+    from server.analysis.intermediate.work_product_spans import full_work_product_spans
 
     records, spans = [], []
     for turn in turns:
