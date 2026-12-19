@@ -28,7 +28,7 @@ type Profile struct {
 }
 
 type grant struct {
-	SourceRoot string `json:"root_folder_id"`
+	SourceRoot   string `json:"root_folder_id"`
 	ClientID     string `json:"client_id"`
 	ClientSecret string `json:"client_secret"`
 	Refresh      string `json:"refresh_token"`
@@ -257,13 +257,17 @@ func (d *driveRoot) open(f *drive.File) (io.ReadCloser, error) {
 	}
 	return r.Body, nil
 }
-func (d *driveRoot) Mkdir(p string) error             { return d.Save(p, nil) }
-func (d *driveRoot) Touch(p string) error             { return d.Save(p, strings.NewReader("")) }
+func (d *driveRoot) Mkdir(p string) error { return d.Save(p, nil) }
+func (d *driveRoot) Touch(p string) error { return d.Save(p, strings.NewReader("")) }
 func (d *driveRoot) Save(p string, r io.Reader) error {
 	_, err := d.put(p, r)
 	return err
 }
 func (d *driveRoot) put(p string, r io.Reader) (os.FileInfo, error) {
+	return d.putWithParents(p, r, nil)
+}
+
+func (d *driveRoot) putWithParents(p string, r io.Reader, createParents func() error) (os.FileInfo, error) {
 	p = path.Clean(p)
 	if p == "/" || p == "." {
 		return nil, fs.ErrInvalid
@@ -273,6 +277,12 @@ func (d *driveRoot) put(p string, r io.Reader) (os.FileInfo, error) {
 	}
 	defer d.writing.Delete(p)
 	parent, e := d.find(path.Dir(p))
+	if missing(e) && createParents != nil {
+		if e = createParents(); e != nil {
+			return nil, e
+		}
+		parent, e = d.find(path.Dir(p))
+	}
 	if e != nil {
 		return nil, e
 	}
