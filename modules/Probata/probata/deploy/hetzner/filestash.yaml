@@ -2,7 +2,7 @@
 # This release reuses the verified on-host image and existing storage identity.
 services:
   filestash:
-    image: propria-filestash:storage-write-status-b47be170184b
+    image: ${FILESTASH_IMAGE:?Set the verified Filestash image}
     pull_policy: never
     restart: unless-stopped
     init: true
