@@ -1,0 +1,11 @@
+DEFINE TABLE OVERWRITE ontology_class TYPE NORMAL SCHEMAFULL COMMENT 'Lightweight additive ontology class registry (no OWL / RDF / external ontology framework). References existing behavior_definition, lexicon_pack and the six intermediate artifact tables.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE class_id ON ontology_class TYPE string;
+DEFINE FIELD OVERWRITE name ON ontology_class TYPE string;
+DEFINE FIELD OVERWRITE description ON ontology_class TYPE none | string;
+DEFINE FIELD OVERWRITE kind ON ontology_class TYPE none | 'action' | 'contradiction' | 'claim' | 'event' | 'person' | 'behavior_observation' | 'pattern_hypothesis' | 'intermediate_artifact' | 'link';
+DEFINE FIELD OVERWRITE domain ON ontology_class TYPE none | string;
+DEFINE FIELD OVERWRITE references ON ontology_class TYPE array<string> DEFAULT [] COMMENT 'Referenced existing schema artifacts (behavior_definition, lexicon_pack, intermediate artifact tables).';
+DEFINE FIELD OVERWRITE references.* ON ontology_class TYPE string;
+DEFINE FIELD OVERWRITE temporal_axes ON ontology_class TYPE array<string> DEFAULT [] COMMENT 'Tri-temporal axes: occurred/occurred_stated, said_at, discovered_at.';
+DEFINE FIELD OVERWRITE temporal_axes.* ON ontology_class TYPE string;
+DEFINE INDEX OVERWRITE ontology_class_id ON ontology_class FIELDS class_id UNIQUE;

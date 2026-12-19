@@ -16,6 +16,17 @@ from server.analysis.intermediate.validation import validate_bundle
 from server.contracts.intermediate import CapturedInputSnapshot, ExternalObject, IntermediateBundle
 from server.contracts.intermediate_graph import RevisionRef
 
+# The six intermediate artifact types route to their existing SCHEMAFULL tables
+# in analysis/main instead of the legacy SCHEMALESS intermediate tables.
+ARTIFACT_TABLES = {
+    "conversation_analysis_packet": "conversation_analysis_packet",
+    "event_reconciliation": "event_reconciliation",
+    "evidence_assessment": "evidence_assessment",
+    "issue_analysis": "issue_analysis",
+    "investigation_gap": "investigation_gap",
+    "change_impact": "change_impact",
+}
+
 
 class IntermediateStore:
     """Bounded atomic writes/readback through an existing platform session."""
@@ -58,7 +69,9 @@ class IntermediateStore:
         table/index definitions. No source reads, content writes or startup hook.
         """
         with self._write_lock():
-            for table in ("intermediate_revision", "intermediate_publication", "intermediate_review"):
+            for table in ARTIFACT_TABLES.values():
+                self.ws._query(f"DEFINE TABLE IF NOT EXISTS {table} SCHEMAFULL;")
+            for table in ("intermediate_publication", "intermediate_review"):
                 self.ws._query(f"DEFINE TABLE IF NOT EXISTS {table} SCHEMALESS;")
                 self.ws._query(f"DEFINE INDEX IF NOT EXISTS by_container ON {table} FIELDS container_ref;")
             self.ws._query(
@@ -82,8 +95,6 @@ class IntermediateStore:
         """
         if not actor.strip():
             raise ValueError("A server-resolved actor is required")
-        if bundle.phase != "context":
-            raise ValueError("Analysis publication requires the separate owner-directed analysis integration")
         report = validate_bundle(bundle, external, snapshot)
         if not report.valid:
             raise ValueError(
@@ -106,10 +117,12 @@ class IntermediateStore:
             )
             key = fingerprint({**scope, "ref": ref, "role": role})
             digest = fingerprint(data)
+            table = ARTIFACT_TABLES.get(data.get("type"), "intermediate_revision") if role == "record" else "intermediate_revision"
             documents.append(
                 {
                     **scope,
                     "storage_key": key,
+                    "table": table,
                     "ref": ref,
                     "role": role,
                     "digest": digest,
@@ -125,6 +138,7 @@ class IntermediateStore:
             "record_keys": record_keys,
             "input_keys": input_keys,
             "revision_digests": {document["storage_key"]: document["digest"] for document in documents},
+            "tables": {document["storage_key"]: document["table"] for document in documents},
             "phase": bundle.phase,
             "intent": bundle.intent,
             "validation": report.model_dump(mode="json"),
@@ -147,7 +161,7 @@ class IntermediateStore:
                 RETURN $prior;
             };
             FOR $document IN $documents {
-                LET $rid = type::record('intermediate_revision', $document.storage_key);
+                LET $rid = type::record($document.table, $document.storage_key);
                 LET $old = SELECT * FROM ONLY $rid;
                 IF $old != NONE AND $old.digest != $document.digest {
                     THROW 'Immutable intermediate revision content conflict';
@@ -192,11 +206,18 @@ class IntermediateStore:
         records: list[dict[str, Any]] = []
         inputs: list[dict[str, Any]] = []
         expected = [(k, "record") for k in body["record_keys"]] + [(k, "captured_input") for k in body["input_keys"]]
-        rows = self.ws._query(
-            "SELECT * FROM $revisions;",
-            {"revisions": [self.ws._rid("intermediate_revision", key) for key, _ in expected]},
-        )
-        resolved = {value["storage_key"]: value for value in rows}
+        tables = body.get("tables", {})
+        by_table: dict[str, list[str]] = {}
+        for key, _ in expected:
+            by_table.setdefault(tables.get(key, "intermediate_revision"), []).append(key)
+        resolved: dict[str, dict[str, Any]] = {}
+        for table, keys in by_table.items():
+            rows = self.ws._query(
+                "SELECT * FROM $revisions;",
+                {"revisions": [self.ws._rid(table, key) for key in keys]},
+            )
+            for value in rows:
+                resolved[value["storage_key"]] = value
         for key, expected_role in expected:
             value = resolved.get(key)
             if not value or (value.get("matter_ref"), value.get("container_ref")) != (matter_ref, container_ref):

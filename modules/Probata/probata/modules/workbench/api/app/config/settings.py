@@ -126,6 +126,11 @@ class Settings(BaseSettings):
     holdings_api_url: str = ""
     holdings_workbench_token_file: str = ""
     search_cache_dir: str = ""  # local DuckDB copy of the Unity catalog tables (a rebuildable cache)
+    # Hybrid search master switch: resolved from runtime config (env/compose), never hardcoded.
+    # When enabled, /v1/search kind "hybrid" fuses Elasticsearch BM25, SurrealDB message_body BM25
+    # and the 2048-d HNSW vector indexes (chat_passage.embedding, file.embedding). Off by default
+    # until live 2048-d HNSW verification against analysis/main completes.
+    search_vectors_configured: bool = False
     # Off (2026-11-13): an in-process cache build is the likely cause of platform-api dying on ovh-app; the owner is
     # choosing where the cache gets built. Off means name/copies/path lookups read the Delta tables directly.
     search_cache_build: bool = False

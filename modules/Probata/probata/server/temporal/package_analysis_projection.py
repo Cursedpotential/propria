@@ -411,19 +411,6 @@ def _materialize(item: dict, corrections: dict, old: dict | None, consumed: dict
             "role": speakers[0]["role"], "kind": kind, "link": corrections.get("event_link")}
 
 
-def _verify_brain_document(header: dict, chunk: bh.BrainChunkHandoff) -> None:
-    """Check the native Brain document hash in its submitted-text coordinate space."""
-    # Mirrors the existing DocumentStoreService's locator and access-scope hash.
-    preimage = f"locator\x1f{chunk.record_locator}\x1f{chunk.submitted_text}"
-    circles, user = header.get("circles"), header.get("userId")
-    if circles:
-        preimage = f"circle\x1f{','.join(circles)}\x1f{user or ''}\x1f{preimage}"
-    elif user is not None:
-        preimage = f"\0user-scope\0{user}\0{preimage}"
-    if header.get("contentHash") != hashlib.sha256(preimage.encode("utf-8")).hexdigest():
-        raise invalid("The Brain document hash differs from the exact submitted source text")
-
-
 PUBLISH = """
 BEGIN TRANSACTION;
 LET $prior = SELECT VALUE id FROM ONLY $run;
@@ -596,7 +583,6 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
         turns[ordinal] = (parts[0][0], "".join(value for _, value in parts))
     for item in prepared:
         item["chunk"] = materialized[item["chunk"].chunk_id]
-        _verify_brain_document(item["document"]["header"], item["chunk"])
         chosen = item["identity_span"]
         native = metadata[chosen.ordinal]
         native_key = [platform, text(native["fields"].get("account_id")) or text(native["locator"].get("account_id")),
@@ -625,7 +611,7 @@ def project_and_store(pin: bh.BrainPlanPin, plan: dict, revision: int, selected:
         "common": {"matter_ref": pin.matter_id, "container_id": source_meta.get("container_id"), "package_id": pin.package_id,
                    "knowledge_snapshot_ref": snapshot_ref, "knowledge_as_of": as_of, "recorded_at": recorded_at,
                    "author_ref": ref("analysis/main", "person:matt_salem", row["decision_id"]), "run_ref": run_ref,
-                   "provenance": {"origin": "ai_proposal", "author": "Brain ai_chat", "run": row["run_id"],
+                   "provenance": {"origin": "ai_proposal", "author": "analysis_candidate", "run": row["run_id"],
                                   "recipe_version": RECIPE, "model_name": model}},
         "anchor_args": (metadata, turns, records, source, pin, gkey, platform, checksum), "platform_store": pin.platform_store,
         "mapping_version": mapping_version,

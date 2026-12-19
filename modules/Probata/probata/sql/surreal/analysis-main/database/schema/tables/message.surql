@@ -22,3 +22,8 @@ DEFINE FIELD OVERWRITE thread ON message TYPE record<thread> REFERENCE ON DELETE
 DEFINE INDEX OVERWRITE message_body ON message FIELDS body FULLTEXT ANALYZER case_text BM25(1.2,0.75);
 DEFINE INDEX OVERWRITE message_sender_time ON message FIELDS sender, date;
 DEFINE INDEX OVERWRITE message_thread_time ON message FIELDS thread, date;
+DEFINE FIELD OVERWRITE screenshot_pkg_kind ON message TYPE none | 'third_party_comms' | 'matt_katrina_comms' | 'non_comms_evidence' COMMENT 'Kind of screenshot evidence package the message was captured in.' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE acquisition_basis ON message TYPE none | string COMMENT 'Factual acquisition basis only (e.g. other_party_outside_discovery).' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE sentiment_pass1 ON message TYPE none | object FLEXIBLE COMMENT 'Pass 1 sentiment/conduct on both good and bad messages.' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE tz_inferred ON message TYPE none | bool COMMENT 'Inferred device timezone.' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE block_status ON message TYPE none | string COMMENT 'Message block/status.' PERMISSIONS FULL;

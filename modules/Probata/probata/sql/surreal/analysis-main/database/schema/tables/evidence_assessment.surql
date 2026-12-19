@@ -88,6 +88,8 @@ DEFINE FIELD OVERWRITE uncertainties ON evidence_assessment TYPE array<string> D
 DEFINE FIELD OVERWRITE uncertainties.* ON evidence_assessment TYPE string PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE unresolved_time ON evidence_assessment TYPE array<string> DEFAULT [] PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE unresolved_time.* ON evidence_assessment TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE acquisition_basis ON evidence_assessment TYPE none | string COMMENT 'Factual acquisition basis only (e.g. other_party_outside_discovery).' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE corroboration_flag ON evidence_assessment TYPE none | object FLEXIBLE COMMENT 'Retirement path from legacy PG analysis.corroboration_flag.' PERMISSIONS FULL;
 DEFINE INDEX OVERWRITE evidence_assessment_anchor_src ON evidence_assessment FIELDS anchor_sources.*;
 DEFINE INDEX OVERWRITE evidence_assessment_context_conv ON evidence_assessment FIELDS context_anchors.*.conversation;
 DEFINE INDEX OVERWRITE evidence_assessment_discovered ON evidence_assessment FIELDS discovered_at;

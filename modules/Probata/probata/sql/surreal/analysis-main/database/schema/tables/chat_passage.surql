@@ -17,3 +17,4 @@ DEFINE FIELD OVERWRITE embedding ON chat_passage TYPE array<float> ASSERT array:
 DEFINE INDEX OVERWRITE chat_passage_plan ON chat_passage FIELDS package_id, plan_ref, plan_digest, embedding_space;
 DEFINE INDEX OVERWRITE chat_passage_text ON chat_passage FIELDS content FULLTEXT ANALYZER platform_text BM25(1.2,0.75);
 DEFINE INDEX OVERWRITE chat_passage_vector ON chat_passage FIELDS embedding HNSW DIMENSION 2048 DIST COSINE TYPE F32;
+DEFINE FIELD OVERWRITE full_turn_ref ON chat_passage TYPE none | string COMMENT 'Lossless link to the full verbatim native turn; no 300-char cap.';
