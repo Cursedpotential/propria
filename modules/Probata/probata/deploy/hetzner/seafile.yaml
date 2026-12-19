@@ -41,6 +41,10 @@ services:
       SEAFILE_MYSQL_DB_PORT: "3306"
       SEAFILE_ES_HOST: ${SEAFILE_ES_HOST:?Set the private search host}
       SEAFILE_ES_PORT: ${SEAFILE_ES_PORT:?Set the private search port}
+      SEAFILE_ES_SCHEME: ${SEAFILE_ES_SCHEME:-}
+      SEAFILE_ES_USERNAME: ${SEAFILE_ES_USERNAME:-}
+      SEAFILE_ES_PASSWORD: ${SEAFILE_ES_PASSWORD:-}
+      SEAFILE_ES_CA_B64: ${SEAFILE_ES_CA_B64:-}
       CACHE_PROVIDER: redis
       REDIS_HOST: ${SEAFILE_CACHE_HOST:?Set the shared Dragonfly alias}
       ENABLE_SEAFDAV: "true"
