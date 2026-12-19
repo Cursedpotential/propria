@@ -249,19 +249,25 @@ async def search_endpoint(
         raise HTTPException(422, "Atomic-unit and file-type filters are not supported yet")
     if mode is not None:
         kind = _MODE_TO_KIND[mode]
-    if scope == "external":
-        if parent:
-            raise HTTPException(422, "External search accepts a cursor instead of a folder filter")
-        try:
-            return await holdings_search.search(
-                subject=getattr(request.state, "subject_uid", ""),
-                query=q, kind=kind, limit=limit, quality=quality, cursor=cursor,
-            )
-        except holdings_search.HoldingsSearchError as error:
-            raise HTTPException(error.status, {"code": error.code}) from None
-    if parent or cursor:
-        raise HTTPException(422, "Folder filters and cursors are not supported yet; grep mode will scope by folder")
-    return await search_stage(q, kind, limit, scope, quality)
+    if parent or (cursor and scope != "external"):
+        raise HTTPException(422, "Folder filters are unavailable; only external search accepts a cursor")
+    return await search_for_request(request, q, kind, limit, scope, quality=quality, cursor=cursor)
+
+
+async def search_for_request(request: Request, q: str, kind: str, limit: int, scope: str, *,
+                             quality: str = "good", cursor: str | None = None) -> dict:
+    """Search from Workbench or the mounted Studio with the same caller identity."""
+    if not q.strip():
+        raise HTTPException(422, "Enter a search term")
+    if scope != "external":
+        return await search_stage(q, kind, limit, scope, quality)
+    try:
+        return await holdings_search.search(
+            subject=getattr(request.state, "subject_uid", ""),
+            query=q, kind=kind, limit=limit, quality=quality, cursor=cursor,
+        )
+    except holdings_search.HoldingsSearchError as error:
+        raise HTTPException(error.status, {"code": error.code}) from None
 
 
 async def search_stage(q: str, kind: str, limit: int, scope: str, quality: str = "good") -> dict:

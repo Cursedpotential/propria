@@ -19,6 +19,13 @@ from propria_containerkit.locations import primary_storage_bucket
 from propria_containerkit.quality import QUALITY_FIELDS
 
 
+def search_from_studio(request, query: str, kind: str, limit: int, scope: str) -> dict:
+    """Use the Platform search on its event loop from Studio's synchronous route."""
+    from app.runtime.intake_discovery import search_for_request
+
+    return from_thread.run(search_for_request, request, query, kind, limit, scope)
+
+
 class InProcessSearchClient(WorkbenchSearchClient):
     """Search client for Studio mounted inside the Platform API."""
 
