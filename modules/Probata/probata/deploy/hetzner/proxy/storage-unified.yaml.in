@@ -1,0 +1,53 @@
+# STORAGE-UNIFIED — staged ContextForge proxy template for the unified storage
+# endpoint consolidating native Filestash (storage-read/storage-write) and
+# Holdings catalog (holdings-read/holdings-write) capabilities (TASK-346 P3).
+#
+# Staged build only — NO runtime cutover. This template is added alongside the
+# legacy storage/holdings proxy templates; legacy files are preserved (Rule 8)
+# and keep serving existing traffic until the owner approves cutover.
+#
+# Render at deploy:
+#   ${MCP_HOST}           public MCP host (e.g. mcp.mitechconsult.com)
+#   ${STORAGE_UNIFIED_SERVER_ID}   ContextForge virtual server id for unified storage
+#                                   (set by the owner at cutover; no default — do not
+#                                   guess a target server id here).
+#   ${STORAGE_UNIFIED_GATEWAY_ID}  optional ContextForge gateway id for the X header.
+#
+http:
+  routers:
+    storage-unified:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`${MCP_HOST}`) && PathRegexp(`^/storage/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - storage-unified-path
+      - storage-unified-identity
+      tls: {}
+    storage-unified-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource/storage(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - storage-unified-file
+      - named-metadata-type@file
+      tls: {}
+  middlewares:
+    storage-unified-path:
+      replacePath:
+        path: /servers/${STORAGE_UNIFIED_SERVER_ID}/mcp
+    storage-unified-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://${MCP_HOST}/storage/mcp
+          X-Context-Forge-Gateway-Id: ${STORAGE_UNIFIED_GATEWAY_ID:-}
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://${MCP_HOST}/.well-known/oauth-protected-resource/storage/mcp"
+    storage-unified-file:
+      replacePath:
+        path: /storage-named-resource.json

@@ -22,7 +22,7 @@ services:
     depends_on:
       - filestash
     ports:
-      - '100.72.169.40:3023:4180'
+      - '${FILESTASH_AUTH_BIND}:3023:4180'
     volumes:
       - /data/probata/secrets/filestash-auth/oauth2-proxy.cfg:/run/secrets/filestash-oauth.cfg:ro
       - /data/probata/secrets/filestash-auth/allowed-emails:/run/secrets/filestash-allowed-emails:ro

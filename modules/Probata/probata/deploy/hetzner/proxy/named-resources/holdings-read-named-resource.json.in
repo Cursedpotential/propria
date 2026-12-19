@@ -2,7 +2,7 @@
   "authorization_servers": [
     "https://${LOGIN_HOST}/oidc"
   ],
-  "resource": "https://holdings-read.${MCP_HOST}/mcp",
+  "resource": "https://${MCP_HOST}/holdings/mcp",
   "scopes_supported": [
     "openid",
     "profile",

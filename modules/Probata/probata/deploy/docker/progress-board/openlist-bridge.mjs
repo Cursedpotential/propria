@@ -1,3 +1,7 @@
+// DEPRECATED — OpenList bridge pivoted to the Filestash native gateway (2026-12-14, TASK-346 P3).
+// See docs/DEAD-PIVOTED.md and docs/CONNECTIONS.md (storage-read / storage-write = native Filestash).
+// Preserved per Rule 8 — do not delete; server.mjs (progress board) still imports this file and is
+// intentionally left working until owner cutover approval.
 // Byline: Codex · 2026-09-12; write operations + resilient listing added by Claude Code · Sonnet 5 · 2026-09-14.
 // Fixed-upstream OpenList adapter for the existing Xplorer UI. Owner direction 2026-09-14: this is
 // pre-evidence-space file management -- explicit user/agent-directed move, rename, copy, delete and

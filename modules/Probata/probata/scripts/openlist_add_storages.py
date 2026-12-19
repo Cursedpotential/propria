@@ -3,6 +3,10 @@
 # requires-python = ">=3.11"
 # dependencies = ["httpx>=0.27"]
 # ///
+
+# DEPRECATED — OpenList storage registration pivoted to the Filestash native gateway (2026-12-14, TASK-346 P3).
+# See docs/DEAD-PIVOTED.md and docs/CONNECTIONS.md (storage-read / storage-write = native Filestash).
+# Preserved per Rule 8 — do not delete; no new traffic should be routed here until owner cutover approval.
 """Register the platform's storages in OpenList (owner 2026-09-07 18:18 / 21:22 "go storages"):
 R2 buckets (S3 driver), the B2 bucket (S3 driver), and the two local mounts baked into deploy/openlist.yaml.
 Credentials are read from ~/.secrets/*.env by tolerant regex (never `source`d, never printed); nothing

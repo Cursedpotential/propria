@@ -5,8 +5,8 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - "100.91.190.107:9494:9494"
-      - "100.91.190.107:9495:9495"
+      - "${DUCKDB_ELT_BIND_ADDRESS}:${DUCKDB_ELT_PORT:-9494}:9494"
+      - "${DUCKDB_ELT_BIND_ADDRESS}:${DUCKDB_ELT_HEALTH_PORT:-9495}:9495"
     environment:
       DUCKDB_ELT_TOKEN_FILE: /run/secrets/duckdb-elt-token
       DUCKDB_ELT_ROOT: /data/duckdb-elt
