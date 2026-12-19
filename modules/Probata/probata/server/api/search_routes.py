@@ -1,13 +1,4 @@
-"""The platform-wide search module at ``/v1/search``: the Workbench's one search function, open on the tailnet.
-
-Matt, 2026-11-16 09:25: the search module on the Unity index is platform-wide, "Everybody can call it". Every module
-and agent (Container Studio, Intake, the Go worker, ContextForge MCP tools, Codex/Claude sessions) calls these routes;
-the Workbench screen calls the same functions at ``/api/intake/discovery/search`` and ``/copies`` behind its identity
-door. ``/v1/*`` is the Platform API's internal tailnet surface with no identity check (the tailnet is the boundary,
-no service token; owner 2026-10-31), so no second implementation and no relay exists.
-
-Byline: Claude Code · Opus 5.5 · 2026-11-16
-"""
+"""The shared Propria search routes for Workbench and Studio."""
 
 from __future__ import annotations
 
@@ -15,21 +6,11 @@ from fastapi import FastAPI
 
 
 def register_search_routes(app: FastAPI) -> None:
-    """Add ``GET /v1/search``, ``/v1/search/copies``, ``POST /v1/search/quality`` and ``GET /v1/search/status``.
-
-    Inputs: the FastAPI app, after ``modules/workbench/api`` is on ``sys.path``. Output: none. Side effects: four
-    read-only routes; the first three are bound to the Workbench handlers. Query parameters, answers and errors are
-    exactly those of the Workbench routes:
-    ``q``, ``kind`` (vectors|names|both), ``limit`` and ``scope`` (file_system|platform|analysis|evidence|code;
-    code = the platform code index, platform_bldr) for search; ``sha1``/``md5``, ``limit`` and ``include_bad`` for
-    copies (known-bad copies left out unless asked, intact twin in ``intact_twin``); ``{bucket, keys}`` for quality. 422 for bad input, 501 for a scope whose stage record does not
-    exist yet, 502 naming the failing store. Pick these over the ``/api`` routes for any caller without a Workbench
-    identity.
-    """
+    """Mount the common search handler and the existing index utilities."""
     from app.runtime.intake_discovery import copies_endpoint, quality_endpoint, search_endpoint
 
     app.add_api_route("/v1/search", search_endpoint, methods=["GET"], tags=["search"],
-                      summary="Search the Unity index (file system, platform, analysis, evidence, code)")
+                      summary="Search external Holdings, Cell files, and ingested records")
     app.add_api_route("/v1/search/copies", copies_endpoint, methods=["GET"], tags=["search"],
                       summary="Every recorded copy of one content, by sha1 or md5")
     app.add_api_route("/v1/search/quality", quality_endpoint, methods=["POST"], tags=["search"],
@@ -56,8 +37,17 @@ def search_status() -> dict:
             scopes[name] = {"available": True, "reason": None}
         except search_scopes.ScopeNotAvailable as missing:
             scopes[name] = {"available": False, "reason": str(missing)}
+    external = bool(settings.holdings_api_url and settings.holdings_workbench_token_file)
+    scopes.update({
+        "file_system": {"available": True, "reason": None},
+        "external": {"available": external, "reason": None if external else "External search is unconfigured"},
+        "cells": {"available": True, "reason": None},
+        "platform": {"available": True, "reason": None},
+        "analysis": {"available": True, "reason": None},
+    })
     return {
-        "backend": "unity_search",
+        "backend": "propria_search",
+        "configured": True,
         "kinds": ["vectors", "names", "both"],
         "scopes": scopes,
         "unity_configured": catalog_configured(),

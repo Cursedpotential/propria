@@ -687,14 +687,14 @@ def create_app(
             client = search_client()
             caps = client.capabilities()
             return {
-                "configured": bool(caps.get("unity_configured")),
-                "backend": caps.get("backend", "unity_search"),
+                "configured": bool(caps.get("configured", caps.get("unity_configured"))),
+                "backend": caps.get("backend", "propria_search"),
                 "modes": {kind: True for kind in caps.get("kinds", [])},
                 "scopes": caps.get("scopes", {}),
                 "source": "platform_api_v1_search",
             }
         except Exception as exc:
-            return {"configured": False, "backend": "unity_search", "error": str(exc),
+            return {"configured": False, "backend": "propria_search", "error": str(exc),
                     "source": "platform_api_v1_search"}
 
     @app.get("/api/search")
