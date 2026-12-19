@@ -86,12 +86,15 @@ class Library:
         boundary = secrets.token_hex(24)
         start = (f'--{boundary}\r\nContent-Disposition: form-data; name="parent_dir"\r\n\r\n{parent}\r\n'
                  f'--{boundary}\r\nContent-Disposition: form-data; name="replace"\r\n\r\n{int(replace)}\r\n').encode()
-        headers = [(f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
-                    'Content-Type: application/octet-stream\r\n\r\n').encode() for path, _, _ in files]
-        end = f"--{boundary}--\r\n".encode()
+        headers = [(start if i == 0 else b"\r\n") +
+                   (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="{path.name}"\r\n'
+                    'Content-Type: application/octet-stream\r\n\r\n').encode()
+                   for i, (path, _, _) in enumerate(files)]
+        end = f"\r\n--{boundary}--\r\n".encode()
 
         async def body():
-            yield start
+            # Send each separator together with its boundary. Older Seafile
+            # multipart parsers can consume an isolated CRLF as file data.
             for header, (_, source, size) in zip(headers, files):
                 yield header
                 count = 0
@@ -100,16 +103,20 @@ class Library:
                     yield part
                 if count != size:
                     raise ValueError("Upload source length mismatch")
-                yield b"\r\n"
             yield end
 
-        length = len(start) + len(end) + sum(len(h) + f[2] + 2 for h, f in zip(headers, files))
+        length = len(end) + sum(len(h) + f[2] for h, f in zip(headers, files))
         response = await self.client.post(
             self.transfer(link), content=body(),
             headers={"Content-Type": f"multipart/form-data; boundary={boundary}",
                      "Content-Length": str(length)})
         if not response.is_success:
-            raise ValueError(f"Upload returned {response.status_code}")
+            detail = response.text.strip() if len(response.content) <= 96 else ""
+            known = ("Invalid argument replace.", "Parent dir doesn't exist.", "Invalid parent dir.",
+                     "Upload offset is invalid.", "Invalid relative path.", "No file uploaded.",
+                     "Bad request.", "Bad request", "Malformed multipart request.")
+            cause = f" ({detail})" if detail in known else f" ({len(response.content)} response bytes)"
+            raise ValueError(f"Upload returned {response.status_code}{cause}")
 
     @staticmethod
     def _path(value):
