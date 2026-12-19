@@ -266,6 +266,9 @@ async def main():
             root = await vault.api("dir/", p="/")
             require(isinstance(root, list), "Invalid library")
             return {"directories": sum(item["type"] == "dir" for item in root)}
+    if action == "search":
+        async with VaultClient.from_env() as vault:
+            return await vault.search(req["query"], req["limit"], names=req.get("names", False))
     if action == "cached":
         from server.api.sms_preview import cached_sources
         return sorted(cached_sources(os.environ["SMSRAW_CACHE_ROOT"]))

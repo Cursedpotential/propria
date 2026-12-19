@@ -46,6 +46,9 @@ type VaultPin struct {
 type vaultRequest struct {
 	Action   string    `json:"action"`
 	Members  []string  `json:"members,omitempty"`
+	Query    string    `json:"query,omitempty"`
+	Limit    int       `json:"limit,omitempty"`
+	Names    bool      `json:"names,omitempty"`
 	Pin      *VaultPin `json:"pin,omitempty"`
 	Relative string    `json:"relative,omitempty"`
 	Size     int64     `json:"size,omitempty"`
@@ -226,7 +229,7 @@ func (s *Service) closeSource() {
 // Only small index results travel through Temporal. File bytes stay on the file host.
 func vaultInfo(ctx context.Context, r vaultRequest) (json.RawMessage, error) {
 	switch r.Action {
-	case "cached", "check":
+	case "cached", "check", "search":
 		r.Pin = nil
 	case "threads.json", "lint.json", "lint", "verify", "attachment", "member", "head", "vault_file":
 		if r.Pin == nil {

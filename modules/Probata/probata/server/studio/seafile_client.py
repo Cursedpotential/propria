@@ -30,6 +30,25 @@ class Library:
         response.raise_for_status()
         return response.json()
 
+    async def search(self, query: str, limit: int, *, names: bool):
+        """Return search candidates from the configured Cell library."""
+        if not query.strip() or len(query) > 4096 or not 1 <= limit <= 100:
+            raise ValueError("Invalid library search")
+        response = await self.client.get(
+            self.base + "/api2/search/", headers=self.headers, timeout=8,
+            params={"q": query, "search_repo": self.library, "per_page": limit,
+                    "search_filename_only": "true" if names else "false"},
+        )
+        response.raise_for_status()
+        page = response.json()
+        files = []
+        for hit in page["results"]:
+            if hit.get("repo_id") != self.library or hit.get("is_dir"):
+                continue
+            path = str(self._path(hit["fullpath"]))
+            files.append({"path": path, "size": hit.get("size")})
+        return {"library": self.library, "files": files, "has_more": bool(page["has_more"])}
+
     def transfer(self, link):
         parts = urlsplit(link)
         if not parts.path.startswith("/seafhttp/"):
