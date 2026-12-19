@@ -266,9 +266,6 @@ func RegisterAll(registrar interface {
 	// Inputs: sealed context refs. Outputs: package pins. Effects: registry only until invoked.
 	registrar.RegisterActivityWithOptions(registrations.ContextPackage.RetainAIContextPackage, activity.RegisterOptions{Name: activities.AIContextPackageActivityName})
 	registrar.RegisterActivityWithOptions(registrations.ContextPackage.CatalogAIContextPackage, activity.RegisterOptions{Name: activities.AIContextCatalogActivityName})
-	// Reuse exact verified AI generations after content-stage failures; no new-source admission.
-	// Byline: Codex / 2026-10-06.
-	registrar.RegisterWorkflowWithOptions(proffer.AIContentResumeWorkflow, workflow.RegisterOptions{Name: proffer.AIContentResumeWorkflowName})
 	if registrations.ContextGraph != nil {
 		registrar.RegisterWorkflowWithOptions(contextgraphflow.ContextGraphWorkflow, workflow.RegisterOptions{Name: contextgraphflow.WorkflowName})
 		activities.RegisterContextGraphActivities(registrar, *registrations.ContextGraph)

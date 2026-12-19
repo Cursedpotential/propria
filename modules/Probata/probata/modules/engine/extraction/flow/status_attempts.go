@@ -46,7 +46,7 @@ func decoratePendingExtractionActivities(progress Progress, pending []*workflowp
 			step = "model"
 		case ReconcileActivity:
 			step = "reconcile"
-		case SemanticaExtractActivity, LangExtractExtractActivity, BeginExternalRunActivity, StageExternalPageActivity, FinishExternalRunActivity:
+		case LangExtractExtractActivity, BeginExternalRunActivity, StageExternalPageActivity, FinishExternalRunActivity:
 			step = "extract"
 		case ResolveConversationsActivity:
 			step = "resolve"

@@ -131,7 +131,7 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 	// original first command and never cross the context-first branch on replay.
 	if in.ContextContract == ContextContractVersion {
 		if workflow.GetVersion(ctx, contextFirstChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-			return contextFirstWorkflow(ctx, in)
+			return WorkflowResult{}, errors.New("context-first AI pipeline was retired in 18f167af")
 		}
 		return WorkflowResult{}, errors.New("context-first import requires the versioned workflow path")
 	}
@@ -284,12 +284,9 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 	// checks the actual source shape and custody pin before producing a bundle.
 	// GetVersion preserves the parser commands of histories recorded earlier.
 	if in.DeclaredFormat == "chatgpt_official_json" && workflow.GetVersion(ctx, aiContentNativeSourceChangeID, workflow.DefaultVersion, 1) != workflow.DefaultVersion {
-		r.aiContent, err = r.execAIContentWithSource(ctx, "", "", activeOriginalRef)
-		if err != nil {
-			r.operation.Reason = err.Error()
-			return r.result(""), err
-		}
-		return r.nativeAIContentResult(), nil
+		err = errors.New("ai_content native workflow was retired in 18f167af")
+		r.operation.Reason = err.Error()
+		return r.result(""), err
 	}
 	structuredELTRoute := workflow.GetVersion(ctx, structuredELTRouteChangeID, workflow.DefaultVersion, structuredELTRouteVersion)
 	activeFormat := in.DeclaredFormat
@@ -766,11 +763,9 @@ func ProfferWorkflow(ctx workflow.Context, in WorkflowInput) (result WorkflowRes
 	// Byline: Codex · GPT-6 · 2026-10-06.
 	aiContentOn := aiChatSource && workflow.GetVersion(ctx, aiContentChangeID, workflow.DefaultVersion, aiContentVersion) != workflow.DefaultVersion
 	if aiContentOn {
-		r.aiContent, err = r.execAIContent(ctx, normalizedGenerationRef, normalizedVerificationRef)
-		if err != nil {
-			r.operation.Reason = err.Error()
-			return r.result(""), err
-		}
+		err = errors.New("ai_content workflow was retired in 18f167af")
+		r.operation.Reason = err.Error()
+		return r.result(""), err
 	}
 	// The search-publish stage was removed 2026-10-31 (its store is dead; data belongs in SurrealDB).
 	// The version marker is still read so histories recorded with it keep replaying their marker.
