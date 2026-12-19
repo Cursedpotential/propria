@@ -13,7 +13,7 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError, CancelledError
 
-from server.temporal.ai_content_activities import _heartbeats
+from server.temporal.heartbeats import _heartbeats
 
 
 @dataclass

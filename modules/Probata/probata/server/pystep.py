@@ -63,17 +63,6 @@ STEPS: dict[str, tuple[str, str]] = {
         "server.temporal.package_chunk_plan_activities",
         "package_chunk_plan_activity",
     ),
-    # S3c and S4 of the package run: the approved AI-chat plan to the Brain, held, and the held batch for P3
-    # (packageprocess.BrainDocumentsActivityName / HeldCandidatesActivityName; task brainwire, Claude Code · Opus 5.5 ·
-    # 2026-11-22). S5 publishes from the applied P3 decision.
-    "package_brain_documents_activity": (
-        "server.temporal.package_brain_activities",
-        "package_brain_documents_activity",
-    ),
-    "package_extract_held_activity": (
-        "server.temporal.package_brain_activities",
-        "package_extract_held_activity",
-    ),
     "package_commit_candidates_activity": (
         "server.temporal.package_analysis_publish",
         "package_commit_candidates_activity",
@@ -86,20 +75,6 @@ STEPS: dict[str, tuple[str, str]] = {
     # 2026-11-29). Each keeps its Activity name; the two ``_step`` names are called by a Go Activity of the same
     # worker that sends the real Temporal identity in the request's ``temporal`` object.
     **{
-        name: ("server.temporal.ai_content_activities", name)
-        for name in (
-            "ai_prepare_content_activity",
-            "ai_extract_work_products_activity",
-            "ai_extract_candidates_activity",
-            "ai_embed_content_activity",
-            "ai_context_decode_activity",
-            "ai_context_prepare_activity",
-            "ai_context_extract_work_products_activity",
-            "ai_context_extract_candidates_activity",
-            "ai_context_embed_activity",
-        )
-    },
-    **{
         name: ("server.temporal.document_context_activities", name)
         for name in (
             "document_context_retain_activity",
@@ -107,24 +82,15 @@ STEPS: dict[str, tuple[str, str]] = {
             "document_context_scan_tag_activity",
             "document_context_split_activity",
             "document_context_chunk_activity",
-            "document_context_embed_activity",
         )
     },
     **{
         name: ("server.temporal.portable_ai_activities", name)
         for name in ("portable_ai_scan_tag_activity", "portable_ai_split_activity", "portable_ai_chunk_activity")
     },
-    "extract_entities_events_semantica_activity": (
-        "server.temporal.entity_event_activities",
-        "extract_entities_events_semantica_activity",
-    ),
     "extract_entities_events_langextract_activity": (
         "server.temporal.entity_event_activities",
         "extract_entities_events_langextract_activity",
-    ),
-    "extract_retained_semantica_activity": (
-        "server.temporal.entity_event_activities",
-        "extract_retained_semantica_activity",
     ),
     "initial_message_sentiment": ("server.analysis.message_sentiment", "initial_message_sentiment"),
     "plan_message_discourse": ("server.analysis.message_discourse", "plan_message_discourse"),
@@ -143,10 +109,6 @@ STEPS: dict[str, tuple[str, str]] = {
     ),
     "score_discovery_batch_activity": ("server.temporal.discovery_activities", "score_discovery_batch_activity"),
     "chunk_context_human_source_step": ("server.temporal.native_human_chunks", "chunk_context_human_source_step"),
-    "ai_prepare_context_graph_step": (
-        "server.temporal.ai_context_graph_activities",
-        "ai_prepare_context_graph_step",
-    ),
     # Container Studio approvals (S4 option B): the Go Activities execute_container_studio_proposal and
     # remind_container_studio_proposal run these through the runner (studioproposal.Steps; task steps, 2026-11-16).
     "container_studio_proposal_execute_step": ("server.studio.steps", "container_studio_proposal_execute_step"),
@@ -237,14 +199,9 @@ LAZY_IMPORTS = (
     "httpx",
     "server.temporal.package_chunk_plan_activities",
     # The platform steps' stage modules (task simplify item 2).
-    "server.analysis.ai_content",
-    "server.analysis.ai_context",
     "server.analysis.document_context",
-    "server.analysis.ai_context_graph",
-    "server.analysis.retained_extraction",
     "server.context_chunks.native_human",
     "server.timeline.generation",
-    "server.tools.extractors.entity_events.semantica_extractor",
     "server.tools.extractors.entity_events.langextract_extractor",
     # The Container Studio approval steps (task steps, 2026-11-16).
     "propria_containerkit.api",

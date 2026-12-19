@@ -127,14 +127,6 @@ var PythonSteps = []steprunner.Step{
 	{Name: ChunkPlanActivityName, MemoryMB: 1536, MaxParallel: 2, Setup: SchemaSetupStepName,
 		Env:   append([]steprunner.EnvBinding{{Child: ReviewAPIURLEnv}, {Child: "PACKAGE_CHUNK_PLAN_MAX_CHARS"}}, platformStoreEnv...),
 		Fixed: map[string]string{"OMP_NUM_THREADS": "2", "MKL_NUM_THREADS": "2", "TOKENIZERS_PARALLELISM": "false"}},
-	// S3c and S4 (task brainwire, Claude Code · Opus 5.5 · 2026-11-22): the approved AI-chat plan posted to the Brain
-	// held, then the held batch named for P3 (server/temporal/package_brain_activities.py). They read the pinned plan
-	// (store login), the generation rows (Platform API) and call the Brain with the package run's own key. Caps not
-	// measured: S3c holds one generation's slim rows (at most PACKAGE_CHUNK_PLAN_MAX_CHARS of text) and no model; S4
-	// reads the plan only. One S3c per worker at a time: the Brain throttles ingest per key, so parallel files would
-	// only wait on each other's 429s.
-	{Name: BrainDocumentsActivityName, MemoryMB: 1024, MaxParallel: 1, Setup: SchemaSetupStepName, Env: brainStepEnv},
-	{Name: HeldCandidatesActivityName, MemoryMB: 512, MaxParallel: 2, Setup: SchemaSetupStepName, Env: brainStepEnv},
 	{Name: CommitCandidatesActivityName, MemoryMB: 1024, MaxParallel: 1, Env: analysisPublishEnv},
 	// The run clear (clear.go; task runclear, 2026-11-21): SELECTs and one DELETE transaction in the platform store,
 	// one PostgreSQL DELETE of the receipt. Its Setup makes sure the tables it deletes from are defined (a DELETE on an

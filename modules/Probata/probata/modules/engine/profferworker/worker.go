@@ -32,7 +32,6 @@ import (
 	"github.com/Cursedpotential/probata/engine/extraction/libraryvalidation"
 	"github.com/Cursedpotential/probata/engine/extraction/portabletransport"
 	"github.com/Cursedpotential/probata/engine/humancontext"
-	"github.com/Cursedpotential/probata/engine/nativeextraction"
 	"github.com/Cursedpotential/probata/engine/normalize"
 	"github.com/Cursedpotential/probata/engine/objectstores"
 	"github.com/Cursedpotential/probata/engine/packageprocess"
@@ -146,9 +145,6 @@ type Registrations struct {
 	// Inputs are sealed source refs; outputs are verified checkpoints. Registration
 	// alone has no data effects and does not add an intake requirement.
 	ContextGraph *activities.ContextGraphActivities
-	// NativeExtraction enables optional association and independent cold verification.
-	// Inputs: deployment-fixed dependencies. Outputs: named group. Effects: none until invoked.
-	NativeExtraction *nativeextraction.Activities
 	// FirstPartyContext is the first-party context import (D04): propose,
 	// confirm, and the spine and thread commits.
 	// Byline: Claude Code · Opus 5.5 · 2026-10-01
@@ -238,7 +234,6 @@ func RegisterAll(registrar interface {
 	RegisterWorkflowWithOptions(interface{}, workflow.RegisterOptions)
 }, registrations Registrations) {
 	RegisterPortableTransport(registrar, registrations.PortableTransport)
-	RegisterNativeExtraction(registrar, registrations.NativeExtraction)
 	registrar.RegisterWorkflowWithOptions(sourcepreview.Workflow, workflow.RegisterOptions{Name: sourcepreview.WorkflowName})
 	if registrations.SourcePreview != nil {
 		registrar.RegisterActivityWithOptions(registrations.SourcePreview.Read, activity.RegisterOptions{Name: sourcepreview.ActivityName})
@@ -948,11 +943,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 	if err != nil {
 		return Registrations{}, err
 	}
-	nativeExtraction, err := buildNativeExtraction(pool, temporalClient, cfg.TemporalTaskQueue, os.Getenv)
-	if err != nil {
-		skipLane("native extraction (NATIVE_EXTRACTION_*)", err)
-		nativeExtraction = nil
-	}
 	var contextGraph *activities.ContextGraphActivities
 	if strings.TrimSpace(os.Getenv("ANALYSIS_GRAPH_ROOT")) != "" {
 		if group, graphErr := activities.ContextGraphActivitiesFromEnv(); graphErr != nil {
@@ -1032,7 +1022,6 @@ func buildRegistrations(pool *pgxpool.Pool, cfg Config, flowRegistry *platformte
 		Conversation:            conversation,
 		AtomicTool:              atomictool.Activities{Client: toolsClient},
 		ContextGraph:            contextGraph,
-		NativeExtraction:        nativeExtraction,
 		Lifecycle:               activities.NewSourceLifecycleActivities(lifecycleRepo),
 		FilesystemObservation:   activities.NewSourceObservationActivities(filesystemExtractor, nil, observationRepo),
 		InventoryObservation:    activities.NewSourceObservationActivities(nil, memberEnumerator, observationRepo),

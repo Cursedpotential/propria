@@ -7,7 +7,6 @@ schema, grounds in the same messages and stages under a compare-only ``working.e
 extractor. The default extractor (Go + kimi-k3) lives in ``modules/engine/extraction``; these are the alternatives,
 so outputs can be compared side by side.
 
-    semantica    the vendored Semantica pattern extractors (no model call)
     langextract  Google LangExtract over kimi-k3 on NVIDIA NIM
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02

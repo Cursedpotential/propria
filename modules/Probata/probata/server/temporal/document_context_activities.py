@@ -11,7 +11,7 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from server.temporal.ai_content_activities import _heartbeats
+from server.temporal.heartbeats import _heartbeats
 
 
 @dataclass
@@ -100,17 +100,10 @@ def document_context_split_activity(params: DocumentContextParams) -> dict[str, 
     return _run("split", params)
 
 
-@activity.defn(name="document_context_embed_activity")
-def document_context_embed_activity(params: DocumentContextParams) -> dict[str, Any]:
-    """Embed ordered complete passages; input prepared ref, output embedded ref, effects NIM call and bundle write."""
-    return _run("embed", params)
-
-
 DOCUMENT_CONTEXT_ACTIVITIES = (
     document_context_retain_activity,
     document_context_decode_activity,
     document_context_scan_tag_activity,
     document_context_split_activity,
     document_context_chunk_activity,
-    document_context_embed_activity,
 )

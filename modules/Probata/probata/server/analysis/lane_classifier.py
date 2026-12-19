@@ -44,7 +44,7 @@ _KEYWORDS: dict[ChatLane, tuple[str, ...]] = {
         "server",
         "sql",
         "vector",
-        "weaviate",
+        "surrealdb",
     ),
     ChatLane.legal: (
         "affidavit",

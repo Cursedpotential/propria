@@ -14,9 +14,6 @@
 // speaks the same protocol (see answer). Many children run at once: a worker-wide weighted semaphore
 // keeps the SUM of the running children's caps under a memory budget, and each step has its own parallel limit. A call
 // that does not fit waits, heartbeating, instead of failing.
-//
-// Sibling: nativeextraction.PythonProducer (the same exec-with-stdin-JSON pattern, for the native Semantica producer);
-// this package is the reusable form of that pattern with caps, budget, heartbeats and error classification.
 package steprunner
 
 import (

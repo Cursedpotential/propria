@@ -158,10 +158,8 @@ def _open_store(platform_store: str) -> AbstractContextManager[Any]:
 
 
 def _review_brain() -> Any:
-    """The Platform API's Brain reader for P3: BRAIN_BASE_URL and BRAIN_REVIEW_KEY_FILE (brain:read, brain:read_pii)."""
-    from server.temporal.package_brain_activities import BrainClient
-
-    return BrainClient.from_env(key_env="BRAIN_REVIEW_KEY_FILE")
+    """INITE Brain was retired 2026-12-02 (docs/DEAD-PIVOTED.md); fail loudly instead of importing deleted code."""
+    raise RuntimeError("INITE Brain was retired 2026-12-02; review routes must not call BrainClient")
 
 
 def _require_identity(request: Request) -> None:

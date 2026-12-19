@@ -7,7 +7,6 @@ the Go worker (``server/pystep.py``), one call per window of up to 200 messages 
 generation, then hands the reply to a Go Activity that validates it against the default extractor's schema, grounds it
 in the same messages and stages it under a compare-only ``working.extraction_run`` tagged with the extractor.
 
-    extract_entities_events_semantica_activity     semantica    the vendored pattern extractors, no model call
     extract_entities_events_langextract_activity   langextract  Google LangExtract over kimi-k3 on NVIDIA NIM
 
 Same input, same output shape for every extractor (``server.tools.extractors.entity_events.pages``). The Activities
@@ -28,33 +27,7 @@ from typing import Any
 from temporalio import activity
 from temporalio.exceptions import ApplicationError
 
-from server.analysis.retained_extraction_contracts import RetainedPageRequest
-
-SEMANTICA_ACTIVITY = "extract_entities_events_semantica_activity"
 LANGEXTRACT_ACTIVITY = "extract_entities_events_langextract_activity"
-RETAINED_SEMANTICA_ACTIVITY = "extract_retained_semantica_activity"
-
-
-@activity.defn(name=RETAINED_SEMANTICA_ACTIVITY)
-def extract_retained_semantica_activity(params: RetainedPageRequest) -> dict[str, Any]:
-    """Run one retained portable AI selection and return a persisted result reference.
-
-    Inputs: exact master digest/generation, unit IDs and operation identity.
-    Outputs: reference-only receipt with per-tool counts. Effects: bounded file
-    reads, model-free Semantica and immutable derived output; no database writes.
-    Choose over normalized-message Activities for portable AI units. Repeats
-    reconcile committed results before execution; invalid pins do not retry.
-    """
-    from server.analysis.ai_content import ContentInvalid
-    from server.analysis.portable_master.reopen import MasterInvalid
-    from server.analysis.retained_extraction import run_retained_page
-
-    try:
-        return run_retained_page(params)
-    except (ContentInvalid, MasterInvalid):
-        raise ApplicationError(
-            "retained source or operation binding is invalid", type="RetainedExtractionInvalid", non_retryable=True
-        ) from None
 
 
 @dataclass
@@ -97,27 +70,6 @@ def _window(params: ExternalPageParams) -> list[Any]:
     limit = params.limit if 0 < params.limit <= PAGE_MESSAGES else PAGE_MESSAGES
     with read_only_connection() as conn:
         return read_window(conn, params.generation_id.strip(), params.after_ordinal, limit)
-
-
-@activity.defn(name=SEMANTICA_ACTIVITY)
-def extract_entities_events_semantica_activity(params: ExternalPageParams) -> dict[str, Any]:
-    """Run the vendored Semantica pattern extractors over one window of a generation's messages and return the shared page.
-
-    No model call and no write; the reply is the people, places, organizations and dated events the patterns found,
-    each tied to the message it came from. Literal and noisy by nature, so its output is compare-only.
-    """
-    from server.tools.extractors.entity_events import semantica_extractor
-
-    window = _window(params)
-    page = semantica_extractor.extract_page(window, params.after_ordinal)
-    activity.logger.info(
-        "semantica read %d messages after %d: %d people, %d events",
-        len(window),
-        params.after_ordinal,
-        len(page["people"]),
-        len(page["events"]),
-    )
-    return page
 
 
 @activity.defn(name=LANGEXTRACT_ACTIVITY)
