@@ -60,6 +60,7 @@ export function SearchLane(props: {
   const canMore = !!result.data && items.length >= limit && step < LANE_STEPS.length - 1;
   const atCap = !!result.data && items.length >= limit && step === LANE_STEPS.length - 1;
   const title = meaning ? "By content" : "By name or path";
+  const hasDistances = entries.some(({ row }) => row.match === "vector" && row.score !== null);
   const unavailable = Object.entries(result.data?.scope_status ?? {})
     .filter(([, status]) => !status.available)
     .map(([name]) => SEARCH_SCOPES[name as SearchScope] ?? name);
@@ -132,9 +133,9 @@ export function SearchLane(props: {
                     {row.filename || row.path}
                   </span>
                   <span className="shrink-0 text-xs text-pw-text-muted">
-                    {meaning
+                    {row.match === "vector" && row.score !== null
                       ? `distance ${formatDistance(row.score)}${chunks > 1 ? ` · x${chunks} chunks` : ""}`
-                      : `${formatSize(row.size)}${row.media_type ? ` · ${row.media_type}` : ""}`}
+                      : row.source ?? formatSize(row.size)}
                   </span>
                 </div>
                 <div className="truncate text-xs text-pw-text-muted" dir="rtl" title={row.path}>
@@ -145,7 +146,7 @@ export function SearchLane(props: {
           })}
         </ul>
       )}
-      {meaning && entries.length > 0 && (
+      {hasDistances && (
         <p className="px-3 pt-2 text-xs text-pw-text-muted">Distance is the raw value: lower is closer.</p>
       )}
       <footer className="flex items-center justify-between gap-2 px-3 py-2">
