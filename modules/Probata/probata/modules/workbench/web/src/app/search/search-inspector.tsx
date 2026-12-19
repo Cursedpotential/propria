@@ -30,6 +30,11 @@ function OpenActions({ path, row }: { path: string; row: SearchRow }) {
   const target = locatePath(path);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  if (row.open_url && /^\/(?!\/)[^\\]*$/.test(row.open_url)) {
+    return <a className="text-sm underline" href={row.open_url} target="_blank" rel="noopener noreferrer">
+      {row.kind === "record" ? "Open record" : "Open exact file"}
+    </a>;
+  }
   if (!target) return <p className="text-xs text-pw-text-muted">Source location required</p>;
   const go = async (download: boolean) => {
     setBusy(true);
@@ -87,6 +92,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
           <X />
         </Button>
       </div>
+      {row.snippet && <p className="whitespace-pre-wrap text-sm">{row.snippet}</p>}
       <dl className="space-y-2">
         <Field label="Full path">{row.path}</Field>
         <Field label="sha1">{row.sha1 || "not recorded"}</Field>
@@ -94,7 +100,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
         <Field label="Size">{formatSize(row.size)}</Field>
         <Field label="Media type">{row.media_type || "not recorded"}</Field>
         <Field label="Source">{row.source || "not recorded"}</Field>
-        {lane === "vectors" && (
+        {lane === "vectors" && row.match === "vector" && (
           <Field label="Meaning match">
             distance {formatDistance(row.score)} (lower is closer){chunks > 1 ? `, ${chunks} chunks matched` : ""}
           </Field>
