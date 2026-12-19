@@ -704,7 +704,7 @@ def create_app(
         kind: str = Query("both", pattern="^(vectors|names|both)$", description="Search kind"),
         limit: int = Query(20, ge=1, le=100, description="Max results per side"),
         scope: str = Query(
-            "external", pattern="^(file_system|external|platform|analysis|evidence)$", description="Search scope"
+            "external", pattern="^(file_system|external|platform|cells|analysis|evidence)$", description="Search scope"
         ),
     ):
         """Search through the shared Platform stage search.

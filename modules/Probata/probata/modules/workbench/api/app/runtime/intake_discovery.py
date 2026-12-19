@@ -228,7 +228,7 @@ async def search_endpoint(
     cursor: str | None = Query(None, max_length=8192),
     atomic_unit: str | None = None,
     file_type: str | None = None,
-    scope: Literal["file_system", "external", "platform", "analysis", "evidence", "code"] = "file_system",
+    scope: Literal["file_system", "external", "platform", "cells", "analysis", "evidence", "code"] = "file_system",
     quality: Literal["good", "bad", "all"] = Query(
         "good", description="Copy quality: good hides scrambled, zero-filled and empty copies; bad shows only them; all"),
 ):
@@ -259,6 +259,10 @@ async def search_for_request(request: Request, q: str, kind: str, limit: int, sc
     """Search from Workbench or the mounted Studio with the same caller identity."""
     if not q.strip():
         raise HTTPException(422, "Enter a search term")
+    if scope in ("file_system", "platform", "cells", "analysis"):
+        from server.api.unified_search import search
+
+        return await search(request, getattr(request.state, "subject_uid", ""), q, kind, limit, scope, quality)
     if scope != "external":
         return await search_stage(q, kind, limit, scope, quality)
     try:
