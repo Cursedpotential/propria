@@ -14,6 +14,6 @@
     "shortDescription": "Check observation quality, explore spatial data and run geospatial Code Mode."
   },
   "name": "dev-6b24ccffb7188191baa5d5695132eb28",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "skills": "./skills/"
 }
