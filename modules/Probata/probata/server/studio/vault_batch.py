@@ -33,8 +33,17 @@ def load_plan(path):
     return plan
 
 
+async def read_get(client, url, **kwargs):
+    for delay in (1, 2, 4):
+        response = await client.get(url, **kwargs)
+        if response.status_code not in (502, 503, 504):
+            return response
+        await asyncio.sleep(delay)
+    return await client.get(url, **kwargs)
+
+
 async def get_json(client, url, **kwargs):
-    response = await client.get(url, **kwargs)
+    response = await read_get(client, url, **kwargs)
     response.raise_for_status()
     return response.json()
 
@@ -58,8 +67,8 @@ async def verify_package(client, base, cell, revision, package, move):
             for row in [*move["members"], manifest]):
         raise ValueError("Workbench filesystem is missing a verified Package file")
     entry = files[manifest["operation"]]
-    link = await client.get(filesystem + "/content", params={"path": entry["path"],
-                                                            "operation": manifest["operation"]})
+    link = await read_get(client, filesystem + "/content", params={"path": entry["path"],
+                                                                  "operation": manifest["operation"]})
     if link.status_code != 307:
         raise ValueError("Workbench did not resolve the Package manifest")
     # The user-facing redirect is a signed download. Keep its URL out of batch output.
