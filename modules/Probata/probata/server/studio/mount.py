@@ -137,7 +137,7 @@ class StudioMount:
             # each copy-quality lookup went out through the public front door and back). It imports the search module
             # on first use: the Workbench API's package is on sys.path only after this mount. Claude Code · Opus 5.5.
             from propria_containerkit.catalog import use_search_client
-            from server.studio.search_client import InProcessSearchClient
+            from server.studio.search_client import InProcessSearchClient, search_from_studio
 
             use_search_client(InProcessSearchClient)
             config = WorkspaceConfig.load(env)
@@ -155,7 +155,8 @@ class StudioMount:
                              home_writer=home_writer(), volumes=volume_from_environment(env),
                              package_decoder=decode_conversation, source_resolver=selected_source_resolver(env),
                              package_delivery=lambda unit: delivery_for(workspace, unit),
-                             format_registry=env.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY)
+                             format_registry=env.get("CS_FORMAT_REGISTRY_FILE") or FORMAT_REGISTRY,
+                             search_reader=search_from_studio)
             from server.studio.placement import register_placement
 
             placement = register_placement(app, workspace, env)

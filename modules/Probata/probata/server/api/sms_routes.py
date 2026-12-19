@@ -1090,6 +1090,22 @@ def register_sms_routes(app: FastAPI) -> None:
             "next_offset": offset + limit if len(rows) > limit else None,
         }
 
+    @app.get("/v1/sms/tables/message/records/{record_key}", tags=["sms"], summary="Read the exact normalized SMS record")
+    async def message_table_record(record_key: str) -> dict:
+        if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
+            raise HTTPException(404, "Message not found")
+        try:
+            record = base64.urlsafe_b64decode(record_key + "=" * (-len(record_key) % 4)).decode()
+        except ValueError:
+            raise HTTPException(404, "Message not found") from None
+        if not record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+            raise HTTPException(404, "Message not found")
+        page = await _message_timeline(
+            None, 1, filters=[f"id = type::record({json.dumps(record, ensure_ascii=False)})"], offset=None)
+        if not page["items"] or page["items"][0]["id"] != record:
+            raise HTTPException(404, "Message not found")
+        return page["items"][0]
+
     @app.get("/v1/sms/tables/{table}/attachments/{record_key}/{part_index}", tags=["sms"],
              summary="Open a stored attachment from one message")
     async def message_table_attachment(

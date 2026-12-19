@@ -26,6 +26,7 @@ from fastapi import HTTPException, Request
 # /v1 paths that carry a decision (or read Matt's review queue) and so need the caller's identity.
 IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/me$",
+    r"^/v1/search$",
     r"^/v1/review/",
     r"^/v1/extraction/runs(?:/[^/]+)?$",
     r"^/v1/runs/[^/]+/(continue|abort|review-actions)$",
@@ -33,6 +34,7 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/matters/[^/]+/evidence-items/[^/]+/reviews$",
     r"^/v1/sms/thread-decisions$",
     r"^/v1/sms/review$",
+    r"^/v1/sms/tables/message/records/[^/]+$",
     r"^/v1/sms/annotation$",
     r"^/v1/sms/sentiment/runs(?:/[^/]+)?$",
     r"^/v1/sms/packages/[^/]+/process$",

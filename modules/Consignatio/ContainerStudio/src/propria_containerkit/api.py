@@ -392,6 +392,7 @@ def create_app(
     folder_readers=None,
     format_registry=None,
     quality_lookup=None,
+    search_reader=None,
 ) -> FastAPI:
     """Build the Container Studio API.
 
@@ -698,11 +699,12 @@ def create_app(
 
     @app.get("/api/search")
     def search_catalog(
+        request: Request,
         q: str = Query(..., min_length=1, max_length=4096, description="Search query"),
         kind: str = Query("both", pattern="^(vectors|names|both)$", description="Search kind"),
         limit: int = Query(20, ge=1, le=100, description="Max results per side"),
         scope: str = Query(
-            "file_system", pattern="^(file_system|platform|analysis|evidence)$", description="Stage scope"
+            "external", pattern="^(file_system|external|platform|cells|analysis|evidence)$", description="Search scope"
         ),
     ):
         """Search through the shared Platform stage search.
@@ -711,13 +713,12 @@ def create_app(
         search shape {match, score, path, filename, sha1, size, media_type, source, ...}.
         """
         try:
-            client = search_client()
-            rows = client.search(q, kind, limit, scope)
+            if search_reader is not None:
+                return {**search_reader(request, q, kind, limit, scope), "query": q, "kind": kind}
+            rows = search_client().search(q, kind, limit, scope)
             return {"items": rows, "count": len(rows), "query": q, "kind": kind, "scope": scope}
-        except HTTPException as exc:
-            if exc.status_code in (422, 501):
-                raise
-            raise HTTPException(502, "Search module call failed") from None
+        except HTTPException:
+            raise
         except Exception as exc:
             answer = getattr(exc, "response", None)  # an httpx status error keeps the search module's own answer
             if answer is not None and answer.status_code in (422, 501):
