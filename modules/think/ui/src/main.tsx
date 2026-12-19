@@ -6,6 +6,7 @@ import { QueryClient, QueryClientProvider, useQuery, useQueryClient } from "@tan
 import { bridge, connect, listGraphs, tool, unpack } from "./bridge";
 import { attachEntry, entries as graphEntries, mergeGraphPage, relationships as graphRelationships, replaceGraph } from "./collections";
 import { EdgeDetails, EntryButton, NodeDetails, RunStatus, StepList } from "./Details";
+import { Comparison, MethodList } from "./Decision";
 import { GraphEditor } from "./Editors";
 import type { Editor } from "./Editors";
 import { GraphCanvas } from "./GraphCanvas";
@@ -15,7 +16,7 @@ import type {
 } from "./model";
 import "./styles.css";
 
-const views = { graph: "Graph", tree: "Tree", steps: "Steps" } as const;
+const views = { compare: "Compare", graph: "Graph", tree: "Tree", steps: "Notebook" } as const;
 type CanvasView = keyof typeof views;
 type GraphList = { graphs: GraphSummary[] };
 const errorText = (error: unknown) => error instanceof Error ? error.message : String(error);
@@ -29,6 +30,7 @@ function ThinkGraph() {
   const [graph, setGraph] = useState<GraphSummary>();
   const [mode, setMode] = useState<ViewMode>("memory");
   const [view, setView] = useState<CanvasView>("graph");
+  const [library, setLibrary] = useState(false);
   const [methods, setMethods] = useState<Method[]>([]);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<GraphData>();
@@ -106,6 +108,17 @@ function ThinkGraph() {
     setSearching(false);
   }
 
+  async function refreshWorkspace(id: string) {
+    const catalog = listGraphs<GraphList>();
+    const current = openGraph(id, { keepSelection: true });
+    try {
+      const [updated] = await Promise.all([catalog, current]);
+      setGraphs(updated.graphs);
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
   async function openGraph(id: string, options: { switchMode?: boolean; keepSelection?: boolean } = {}) {
     if (!id) return;
     const request = ++graphRequest.current;
@@ -130,9 +143,9 @@ function ThinkGraph() {
       pageOffset.current = 0;
       setSnapshot(result);
       setGraph(result.graph);
-      if (options.switchMode) {
+      if (options.switchMode || switching) {
         setMode(result.graph.storage === "run" ? "reasoning" : "memory");
-        setView(result.graph.mode === "tree-of-thoughts" ? "tree" : result.graph.mode === "sequential-thinking" ? "steps" : "graph");
+        setView(result.graph.mode === "tree-of-thoughts" ? "tree" : result.graph.mode === "sequential-thinking" ? "steps" : result.process?.decision && result.graph.storage === "run" ? "compare" : "graph");
       }
     } catch (error) {
       if (request === graphRequest.current) setError(errorText(error));
@@ -165,7 +178,7 @@ function ThinkGraph() {
       setGraphs(catalog.graphs);
       readyRef.current = true;
       setReady(true);
-      const first = initialGraph.current || catalog.graphs.find((item) => item.storage !== "run")?.id || catalog.graphs[0]?.id;
+      const first = initialGraph.current || catalog.graphs.find((item) => item.storage === "run")?.id || catalog.graphs[0]?.id;
       if (first && !activeGraph.current) void openGraph(first, { switchMode: true });
     }).catch((error: unknown) => setError(errorText(error)));
   }, []);
@@ -282,6 +295,14 @@ function ThinkGraph() {
     }
   }
 
+  async function showMethods() {
+    try {
+      const result = await tool<{ methods: Method[] }>("think_methods", { query: "all" });
+      setMethods(result.methods);
+      setLibrary(true);
+    } catch (error) { setError(errorText(error)); }
+  }
+
   async function newGraph() {
     setError("");
     setEditor({ type: "create" });
@@ -348,7 +369,7 @@ function ThinkGraph() {
     if (!graph) return;
     try {
       const result = await bridge.sendMessage({ role: "user", content: [{ type: "text", text:
-        `Continue my Think reasoning run ${graph.id}. Load the selected method and latest checkpoint, then record shareable hypotheses, actions, source-linked observations, revisions and conclusions as appropriate.`,
+        `Continue my Think reasoning run ${graph.id}. Use Unified Thinking in code mode. Resume this run, read the selected method and current process, then check the next unresolved option before deciding.`,
       }] });
       if (result.isError) throw new Error("The host could not send the reasoning request.");
       setNotice("Reasoning request sent to this chat. Refresh the run to inspect new steps.");
@@ -365,14 +386,21 @@ function ThinkGraph() {
     <header className="topbar">
       <div className="brand"><span className="brand-mark" aria-hidden="true"><i/><i/><i/></span><h1>Think</h1></div>
       <div className="mode-tabs" role="group" aria-label="Workspace mode">
-        <button aria-pressed={mode === "memory"} disabled={!ready || saving} onClick={() => switchMode("memory")}>Graph &amp; memory</button>
-        <button aria-pressed={mode === "reasoning"} disabled={!ready || saving} onClick={() => switchMode("reasoning")}>Reasoning</button>
+        <button aria-pressed={mode === "memory"} disabled={!ready || saving} onClick={() => switchMode("memory")}>Memory</button>
+        <button aria-pressed={mode === "reasoning"} disabled={!ready || saving} onClick={() => switchMode("reasoning")}>Runs</button>
       </div>
+      <button className="methods-toggle" aria-pressed={library} disabled={!ready || saving} onClick={() => library ? setLibrary(false) : void showMethods()}>Methods</button>
       {host.canExpand && <button className="quiet-button expand" onClick={() => void changeDisplay()}>{host.fullscreen ? "Collapse" : "Expand"}</button>}
     </header>
     {error && <div className="banner error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError("")}>×</button></div>}
     {notice && <div className="banner notice" role="status"><span>{notice}</span><button aria-label="Dismiss status" onClick={() => setNotice("")}>×</button></div>}
-    <div className="workspace">
+    {library && <MethodList methods={methods} close={() => setLibrary(false)} choose={method => {
+      setLibrary(false);
+      setMode("reasoning");
+      clearSelection();
+      setEditor({ type: "create", method });
+    }}/>}
+    <div className="workspace" hidden={library} data-inspecting={!!(editor || selected || selectedEdge)}>
       <aside className="navigator" aria-label="Graphs and search">
         <label className="graph-choice">{mode === "memory" ? "Saved graphs" : "Reasoning runs"}
           <select disabled={!ready || saving} value={graphReady ? graph.id : ""} onChange={(event) => void openGraph(event.target.value)}>
@@ -404,7 +432,7 @@ function ThinkGraph() {
           <div className="graph-heading"><h2>{graphReady ? graph.title : mode === "memory" ? "Graph & memory" : "Reasoning"}</h2>
             {graphReady && <span>{entries.length} {entries.length === 1 ? "node" : "nodes"} in view</span>}</div>
           {graphReady && <div className="board-actions">
-            <button disabled={loadingGraph || saving} onClick={() => void openGraph(graph.id, { keepSelection: true })}>Refresh</button>
+            <button disabled={loadingGraph || saving} onClick={() => void refreshWorkspace(graph.id)}>Refresh</button>
             {!reasoning && !legacy && <button onClick={() => setEditor({ type: "relation" })} disabled={saving || entries.length < 2}>Connect</button>}
             {legacy || (reasoning && complete)
               ? <button className="primary" onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>
@@ -417,11 +445,13 @@ function ThinkGraph() {
             <div className="mode-tabs" role="group" aria-label="Reasoning view">{(Object.keys(views) as CanvasView[]).map((choice) =>
               <button key={choice} aria-pressed={view === choice} onClick={() => setView(choice)}>{views[choice]}</button>)}</div>
             {host.canMessage && !complete && <button onClick={() => void continueInChat()}>Continue in chat</button>}
-            <button onClick={() => setEditor({ type: "checkpoint" })} disabled={!currentStep || saving}>Save checkpoint</button>
+            <button onClick={() => setEditor({ type: "checkpoint" })} disabled={!currentStep || saving}>Checkpoint</button>
             {!complete && <button onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>}
           </div>
         </>}
-        <div className={`canvas ${view === "steps" && reasoning ? "sequence" : ""}`}>
+        {graphReady && reasoning && view === "compare" && <Comparison steps={steps} edges={edges}
+          decision={process?.decision} inspect={id => void inspect(id)}/>}
+        <div className={`canvas ${view === "compare" && reasoning ? "overview" : ""} ${view === "steps" && reasoning ? "sequence" : ""}`}>
           {!graphReady || !entries.length ? <div className="empty-state">
             <span className="empty-mark" aria-hidden="true"><i/><i/><i/></span>
             <h3>{loadingGraph ? "Opening graph…" : !ready && !error ? "Connecting to Think…" : graphReady ? "This graph is empty" : mode === "memory" ? "Open a graph" : "Open a reasoning run"}</h3>
@@ -444,7 +474,8 @@ function ThinkGraph() {
         </footer>}
       </section>
       <aside ref={inspector} className="inspector" aria-label="Graph inspector">
-        {editor ? <GraphEditor key={`${mode}/${editor.type}`} editor={editor} mode={mode} entries={entries} graphs={graphs}
+        {!editor && <button className="close-detail" onClick={clearSelection}>Close details</button>}
+        {editor ? <GraphEditor key={`${mode}/${editor.type}/${editor.type === "create" ? editor.method : ""}`} editor={editor} mode={mode} entries={entries} graphs={graphs}
           methods={methods} sourceGraph={graph?.source_graph} process={process} frontier={resume?.frontier.map((entry) => entry.id) ?? (currentStep ? [currentStep.id] : [])}
           busy={saving} onSave={(operation, arguments_) => void save(operation, arguments_)} onCancel={() => setEditor(undefined)}/>
           : loadingEntry ? <p className="muted" role="status">Reading node…</p>

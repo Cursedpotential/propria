@@ -17,6 +17,7 @@ export function StepList({ entries, current, selected, onEntry }: {
         aria-pressed={selected === entry.id} onClick={() => onEntry(entry.id)}>
         <span className="step-stage">{label(entry.kind)}{current === entry.id && " · Current"}</span>
         <strong>{entry.title}</strong>
+        {(entry.text || entry.preview) && <span className="notebook-text">{entry.text || entry.preview}</span>}
         {entry.created && <time dateTime={entry.created}>{new Date(entry.created).toLocaleString()}</time>}
         {entry.source && <span className="step-source">{entry.source}</span>}
       </button>
@@ -46,7 +47,8 @@ export function RunStatus({ graph, latest, resolved, process, checkedAt, syncErr
       {resolved?.checkpoint && <button className="text-button" onClick={() => onEntry(resolved.checkpoint!.id)}>Latest checkpoint</button>}
       {syncError ? <span>Refresh delayed</span> : checkedAt && <time dateTime={checkedAt.toISOString()}>Checked {checkedAt.toLocaleTimeString()}</time>}
     </div>
-    {!!resolved?.frontier.length && <div className="frontier"><span>Saved frontier</span>
+    {process?.decision && process.stage !== "complete" && <p className="next-check">{process.decision.next}</p>}
+    {!!resolved?.frontier.length && <div className="frontier"><span>Active</span>
       {resolved.frontier.map((entry) => <button key={entry.id} className="text-button" onClick={() => onEntry(entry.id)}>{entry.title}</button>)}
     </div>}
     {!!todos.length && <details>

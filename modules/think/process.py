@@ -25,9 +25,71 @@ def estimate(values, previous, sequence):
     return max(sequence, planned if planned is not None else previous)
 
 
+# A decision is a comparison of alternatives, not a property of every graph.
+# Each option has one current tip. Prior evaluations stay in the graph.
+FOLLOW_UP = {
+    "branch": "action", "revision": "action", "action": "observation",
+    "observation": "critique", "critique": "revision",
+}
+GUIDE = {
+    "branch": "Add a distinct way to solve the question, its immediate effect, downstream cost and falsifier.",
+    "action": "Choose a check that could change this option. Perform it before recording the outcome.",
+    "observation": "Report the actual result with evidence IDs or a source. Label simulations hypothetical.",
+    "critique": "Change one assumption. Describe the downstream effect, what stays fixed and whether the option survives.",
+    "revision": "Revise the affected option and retest it. Keep earlier results available.",
+    "merge": "Compare all reviewed options on the original criteria, including interactions and open risks.",
+    "conclusion": "Choose or defer. Explain the tradeoff, what would reverse the decision and the next action.",
+}
+
+
+def decision_choices(decision):
+    options = decision["options"]
+    if decision.get("comparison"):
+        return ["conclusion", "revision", "branch"]
+    if len(options) < 2:
+        return ["branch"]
+    if all(item["stage"] == "critique" for item in options):
+        return ["merge", "revision", "branch"]
+    return list(dict.fromkeys([FOLLOW_UP[item["stage"]] for item in options
+                               if item["stage"] != "critique"] + ["revision", "branch"]))
+
+
+def decide(decision, kind, values, node, parents):
+    options = decision["options"]
+    if kind == "branch":
+        if parents != [decision["root"]]:
+            raise ValueError("branch from the original decision root")
+        title = values["title"].strip()
+        if any(item["title"].casefold() == title.casefold() for item in options):
+            raise ValueError("give each alternative a distinct title")
+        options.append(dict(title=title, branch=node, tip=node, stage=kind))
+        decision.pop("comparison", None)
+    elif kind == "merge":
+        if set(parents) != {item["tip"] for item in options}:
+            raise ValueError("merge every current option critique together")
+        decision["comparison"] = node
+    elif kind == "conclusion":
+        if parents != [decision["comparison"]]:
+            raise ValueError("conclude from the current comparison")
+        decision["result"] = node
+    else:
+        option = next((item for item in options if parents == [item["tip"]]), None)
+        if not option or (kind != "revision" and FOLLOW_UP[option["stage"]] != kind):
+            raise ValueError("use one current option tip and its next step, or revise that tip")
+        if kind == "observation" and not (values.get("evidence") or (values.get("source") or "").strip()):
+            raise ValueError("attach evidence or identify the source, including a named hypothetical if simulated")
+        if kind == "revision":
+            decision.pop("comparison", None)
+        option.update(tip=node, stage=kind)
+    for item in options:
+        item["next"] = FOLLOW_UP[item["stage"]]
+
+
 def allowed(state):
     if state["stage"] == "complete":
         return []
+    if "decision" in state:
+        return decision_choices(state["decision"])
     mode = state["mode"]
     if mode == "react":
         if state.get("pending_action"):
@@ -55,6 +117,8 @@ def start(mode, root, values):
         state.update(assessments={}, pruned=[])
     elif mode == "graph-of-thoughts":
         state["grounded_frontier"] = [root] if values.get("evidence") else []
+        if values.get("method") == "graph-thinking":
+            state["decision"] = dict(root=root, options=[], next=GUIDE["branch"])
     state["allowed"] = allowed(state)
     track(state, values, root)
     return state
@@ -102,6 +166,19 @@ def parents_for(state, values):
     supplied = list(dict.fromkeys(values.get("parents") or []))
     if supplied:
         return supplied
+    if "decision" in state:
+        decision = state["decision"]
+        if kind == "branch":
+            return [decision["root"]]
+        if kind == "merge":
+            return [item["tip"] for item in decision["options"]]
+        if kind == "conclusion":
+            return [decision["comparison"]]
+        tips = [item["tip"] for item in decision["options"]
+                if kind == "revision" or FOLLOW_UP[item["stage"]] == kind]
+        if len(tips) != 1:
+            raise ValueError("choose the current tip of the option you want to advance")
+        return tips
     if state["mode"] == "sequential-thinking" and kind not in {"branch", "revision"}:
         branch = values.get("branch") or "main"
         tip = state["tips"].get(branch)
@@ -193,15 +270,36 @@ def advance(previous, values, node, records):
             state["observed"] = True
         state["frontier"] = [node]
     else:
+        if "decision" in state:
+            decide(state["decision"], kind, values, node, parents)
         if kind == "merge" and len(parents) < 2:
             raise ValueError("merge requires two distinct steps from this run")
         grounded = bool(values.get("evidence")) or any(record.get("grounded") for record in records)
         metadata["grounded"] = grounded
+        if "decision" in state:
+            options = state["decision"]["options"]
+            # Only linked evidence from the current check can support an option.
+            # Initial context, a simulation or a superseded check cannot do so.
+            if kind in {"merge", "conclusion"}:
+                grounded = all(item["grounded"] for item in options)
+            else:
+                item = next(item for item in options if item["tip"] == node)
+                if kind == "observation":
+                    item["grounded"] = bool(values.get("evidence"))
+                elif kind != "critique":
+                    item["grounded"] = False
+                grounded = item["grounded"]
+            metadata["grounded"] = grounded
         state["frontier"] = [entry for entry in state["frontier"] if entry not in parents] + [node]
         state["grounded_frontier"] = [entry for entry in state["grounded_frontier"] if entry not in parents]
         if grounded:
             state["grounded_frontier"].append(node)
 
+    if "decision" in state and kind not in {"merge", "conclusion"}:
+        # Reopening a merged alternative restores the other current tips too.
+        state["frontier"] = [item["tip"] for item in state["decision"]["options"]]
+        state["grounded_frontier"] = [item["tip"] for item in state["decision"]["options"]
+                                      if item.get("grounded")]
     stage = "awaiting-observation" if state.get("pending_action") else kind
     if kind == "conclusion":
         stage = "complete"
@@ -215,11 +313,21 @@ def advance(previous, values, node, records):
     if values.get("attempt", {}).get("retry_of"):
         extra_links.append({"to": values["attempt"]["retry_of"], "relation": "retries"})
     state["allowed"] = allowed(state)
+    if "decision" in state:
+        state["decision"]["next"] = GUIDE[state["allowed"][0]] if state["allowed"] else "Decision recorded. Reopen the result or start a linked run."
     return state, metadata, extra_links
 
 
 def remap(state, entry_id):
     result = deepcopy(state)
+    if "decision" in result:
+        decision = result["decision"]
+        for key in ("root", "comparison", "result"):
+            if key in decision:
+                decision[key] = entry_id(decision[key])
+        for option in decision["options"]:
+            for key in ("branch", "tip"):
+                option[key] = entry_id(option[key])
     for field in ("frontier", "grounded_frontier", "pruned"):
         if field in result:
             result[field] = [entry_id(value) for value in result[field]]
