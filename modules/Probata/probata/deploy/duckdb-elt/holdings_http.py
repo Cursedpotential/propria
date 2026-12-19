@@ -331,6 +331,8 @@ def serve_holdings(handler, *, operation, token_file, grants_file, lookup, gatew
         _reply(handler, 403, {"code": "forbidden"})
         return
     try:
+        if operation == "search":
+            request["authorized_subject"] = subject
         result = lookup(operation, authorized_roots=roots, **request)
     except SearchError as error:
         code = error.code if error.code in ERROR_STATUS else "unavailable"

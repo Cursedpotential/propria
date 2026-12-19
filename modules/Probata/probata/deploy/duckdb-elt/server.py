@@ -168,14 +168,22 @@ def holdings_catalog():
         dsn = Path(os.environ["HOLDINGS_POSTGRES_DSN_FILE"]).read_text(encoding="utf-8").strip()
         policy = safe_load(Path(os.environ["COPY_QUALITY_REGISTRY_FILE"]).read_text(encoding="utf-8"))
         index_path = Path(os.environ["HOLDINGS_INDEX_PATH"])
-        data_path = os.environ["HOLDINGS_DATA_PATH"]
-        if not dsn or not data_path or not index_path.is_dir() or (data_path.startswith("s3://") and B2 is None):
+        relation = os.environ.get("HOLDINGS_CURRENT_RELATION")
+        current_path = os.environ.get("HOLDINGS_CURRENT_DATA_PATH")
+        if bool(relation) != bool(current_path) or not dsn:
             raise SearchError("unavailable")
-        connection = connect()
+        if current_path:
+            data_path = current_path
+        else:
+            data_path = os.environ["HOLDINGS_DATA_PATH"]
+            if not data_path or not index_path.is_dir() or (data_path.startswith("s3://") and B2 is None):
+                raise SearchError("unavailable")
+        connection = connect(memory_only=bool(current_path))
         try:
-            attach(connection, dsn, data_path=data_path,
+            attach(connection, dsn, data_path=data_path, override_data_path=bool(current_path),
                    metadata_schema=os.environ["HOLDINGS_METADATA_SCHEMA"], read_only=True)
-            HOLDINGS_CATALOG = HoldingsCatalog(connection, index_path,
+            options = {"relation": relation} if relation else {}
+            HOLDINGS_CATALOG = HoldingsCatalog(connection, index_path, **options,
                                                excluded_qualities=policy["copy_quality"]["excluded"])
         except Exception:
             connection.close()
@@ -183,7 +191,7 @@ def holdings_catalog():
         return HOLDINGS_CATALOG
 
 
-def holdings_lookup(operation, *, authorized_roots, **request):
+def holdings_lookup(operation, *, authorized_roots, authorized_subject=None, **request):
     """Dispatch curated scoped catalog operations and translate domain errors."""
     from holdings import HoldingsError
 
@@ -194,8 +202,15 @@ def holdings_lookup(operation, *, authorized_roots, **request):
             return browse(authorized_roots, **request)
         catalog = holdings_catalog()
         if operation == "search":
-            page = catalog.search(roots=authorized_roots, **request)
-            result = {"items": page["hits"], "next_cursor": page["next_cursor"],
+            if os.environ.get("HOLDINGS_CURRENT_RELATION"):
+                from holdings.elastic_projection import search
+                with catalog.lock:
+                    page = search(catalog, roots=authorized_roots, subject=authorized_subject, **request)
+                engine = "elasticsearch"
+            else:
+                page = catalog.search(roots=authorized_roots, **request)
+                engine = "tantivy"
+            result = {"items": page["hits"], "next_cursor": page["next_cursor"], "engine": engine,
                       "coverage": page["coverage"], "generation": page["generation"]}
             if "stale_hits_omitted" in page:
                 result["stale_hits_omitted"] = page["stale_hits_omitted"]
