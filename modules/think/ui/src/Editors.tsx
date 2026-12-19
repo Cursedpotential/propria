@@ -7,7 +7,7 @@ import {
 import type { Entry, GraphSummary, Method, ReasoningMode, RunProcess, ToolArguments, ViewMode } from "./model";
 
 export type Editor =
-  | { type: "create" }
+  | { type: "create"; method?: string }
   | { type: "entry" }
   | { type: "revision"; entry: Entry }
   | { type: "relation"; from?: string; to?: string }
@@ -44,12 +44,20 @@ function Footer({ busy, onCancel, children }: { busy: boolean; onCancel: () => v
 export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, process, frontier, busy, onSave, onCancel }: EditorProps) {
   const [kind, setKind] = useState("node");
   const [chosenStep, setChosenStep] = useState("");
-  const [reasoningMode, setReasoningMode] = useState<ReasoningMode>("graph-of-thoughts");
-  const [method, setMethod] = useState("");
+  const [reasoningMode, setReasoningMode] = useState<ReasoningMode>(() => {
+    const selected = editor.type === "create" && editor.method;
+    if (!selected || selected === "graph-thinking" || selected === "decide") return "graph-of-thoughts";
+    if (selected === "evaluate") return "tree-of-thoughts";
+    if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "react";
+    return "sequential-thinking";
+  });
+  const [method, setMethod] = useState(editor.type === "create" ? editor.method ?? "" : "");
+  const choices = methods.filter(item => item.group === "core" || item.id === method);
   const [startSource, setStartSource] = useState("");
   const isStart = editor.type === "create" && mode === "reasoning";
   const availableSteps: readonly string[] = process ? process.allowed : stepKinds.filter((step) => step !== "thought");
   const stepKind = availableSteps.includes(chosenStep) ? chosenStep : availableSteps[0] ?? "";
+  const autoParents = !!process?.decision && ["branch", "merge", "conclusion"].includes(stepKind);
   const workTracking = isStart || (editor.type === "step" && Boolean(process));
   const attempts = process?.attempts?.filter((item) => item.outcome !== "succeeded") ?? [];
   const [todoId, setTodoId] = useState("");
@@ -99,7 +107,7 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         break;
       case "step":
         onSave("think_step", {
-          kind: stepKind, title, text, parents: [parent, ...(otherParent ? [otherParent] : [])],
+          kind: stepKind, title, text, ...(!autoParents ? {parents: [parent, ...(otherParent ? [otherParent] : [])]} : {}),
           ...(source ? { source } : {}), ...(evidence.length ? { evidence } : {}),
           ...(todos ? { todos } : {}),
           ...(outcome ? { attempt: { outcome, ...(retry ? { retry_of: retry } : {}) } } : {}),
@@ -124,21 +132,21 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         <label>Reasoning mode
           <select value={reasoningMode} onChange={(event) => {
             setReasoningMode(event.target.value as ReasoningMode);
-            setMethod("");
+            // A user-selected method is independent of the reasoning mode.
           }}>{Object.entries(reasoningModes).map(([mode, title]) => <option key={mode} value={mode}>{title}</option>)}</select>
         </label>
         <label>Thinking method
-          <select name="method" required value={method || preferredMethod(reasoningMode, methods)} onChange={(event) => setMethod(event.target.value)}>
-            {!methods.length && <option value="">No methods available</option>}
-            {methods.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
+          <select name="method" required value={method || preferredMethod(reasoningMode, choices)} onChange={(event) => setMethod(event.target.value)}>
+            {!choices.length && <option value="">No methods available</option>}
+            {choices.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
           </select>
         </label>
-        {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description &&
-          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, methods)))?.description}</p>}
+        {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description &&
+          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description}</p>}
         <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
         {reasoningMode === "sequential-thinking" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
         <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>
-          {graphs.filter((graph) => graph.storage !== "run").map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
+          {graphs.map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
         </select></label>
       </>}
       {editor.type === "entry" && <label>Entry type<select value={kind} onChange={(event) => setKind(event.target.value)}>
@@ -148,10 +156,14 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         <label>Stage<select required value={stepKind} onChange={(event) => setChosenStep(event.target.value)}>
           {availableSteps.map((value) => <option key={value}>{value}</option>)}
         </select></label>
-        <label>Parent step<select name="parent" defaultValue={editor.parent ?? ""} required>
-          <option value="">Select a step</option><EntryOptions entries={reasoningEntries} />
-        </select></label>
-        {stepKind === "merge" && <label>Second parent<select name="otherParent" required><option value="">Select a step</option><EntryOptions entries={reasoningEntries} /></select></label>}
+        {!autoParents && <label>Parent step<select key={stepKind} name="parent" defaultValue={editor.parent ?? ""} required>
+          <option value="">Select a step</option>
+          {process?.decision ? process.decision.options
+            .filter(item => stepKind === "revision" || item.next === stepKind)
+            .map(item => <option key={item.tip} value={item.tip}>{item.title} · {item.stage}</option>)
+            : <EntryOptions entries={reasoningEntries} />}
+        </select></label>}
+        {!autoParents && stepKind === "merge" && <label>Second parent<select name="otherParent" required><option value="">Select a step</option><EntryOptions entries={reasoningEntries} /></select></label>}
         {stepKind === "critique" && process?.mode === "tree-of-thoughts" &&
           <label>Candidate decision<select name="disposition" defaultValue="keep"><option value="keep">Keep</option><option value="prune">Prune</option></select></label>}
       </>}
@@ -162,7 +174,7 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         {isStart ? "Objective" : editor.type === "checkpoint" ? "Findings, open questions and next steps" : "Text"}
         <textarea name="text" required defaultValue={revision?.text ?? ""} rows={5} maxLength={editor.type === "checkpoint" ? 15000 : kind === "document" ? 900000 : 100000} />
       </label>}
-      {["entry", "revision", "step"].includes(editor.type) && <label>Exact source reference{kind !== "document" && " (optional)"}
+      {["entry", "revision", "step"].includes(editor.type) && <label>Exact source reference{editor.type === "step" && stepKind === "observation" && process?.decision ? " or linked evidence required" : kind !== "document" && " (optional)"}
         <input name="source" required={kind === "document"} maxLength={2048} defaultValue={revision?.source ?? ""} />
       </label>}
       {editor.type === "revision" && <p className="muted compact">Saving creates a linked revision and preserves the previous node.</p>}

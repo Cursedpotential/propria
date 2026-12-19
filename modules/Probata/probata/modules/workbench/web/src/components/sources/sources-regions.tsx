@@ -14,7 +14,7 @@ import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
 import { proposalApi, type SelectedItem } from "@/lib/studio-membership-client";
 import { searchLane } from "@/lib/search-client";
-import { formatSize, type SearchRow } from "@/lib/search-model";
+import { SEARCH_SCOPES, formatSize, type LaneKind, type SearchRow, type SearchScope } from "@/lib/search-model";
 import { INTAKE_PARAMS, studioNodeId } from "@/components/studio/studio-adapter";
 import { useStudioTree } from "@/components/studio/use-studio-tree";
 import {
@@ -445,20 +445,27 @@ function DataSearch({
 }) {
   const title = useId();
   const [text, setText] = useState("");
-  const [submitted, setSubmitted] = useState("");
+  const [scope, setScope] = useState<SearchScope>("file_system");
+  const [kind, setKind] = useState<LaneKind>("names");
+  const [submitted, setSubmitted] = useState({ query: "", scope, kind });
   const [extension, setExtension] = useState("");
+  const byType = scope === "external" && kind === "names";
   const result = useQuery({
     queryKey: ["sources-search", submitted],
-    queryFn: ({ signal }) => searchLane(submitted, "names", 100, signal, "good", "external"),
-    enabled: !!submitted,
+    queryFn: ({ signal }) => searchLane(submitted.query, submitted.kind, 100, signal, "good", submitted.scope),
+    enabled: !!submitted.query,
     retry: false,
     staleTime: 30_000,
   });
   const rows = result.data?.items ?? [];
+  const unavailable = Object.entries(result.data?.scope_status ?? {})
+    .filter(([, status]) => !status.available)
+    .map(([name]) => SEARCH_SCOPES[name as SearchScope] ?? name);
   const [selected, setSelected] = useState<SearchRow | null>(null);
+  const locate = !!selected && !selected.open_url;
   const located = useQuery({
     ...locateSource(selected?.path ?? ""),
-    enabled: !!selected,
+    enabled: locate,
   });
   return (
     <>
@@ -472,11 +479,10 @@ function DataSearch({
           onSubmit={(event) => {
             event.preventDefault();
             const term = text.trim();
-            setSubmitted(
-              extension
-                ? ["*." + extension, term.replace(/^\*\.[a-z0-9]+(?:\s+|$)/i, "")].filter(Boolean).join(" ")
-                : term
-            );
+            const query = byType && extension
+              ? ["*." + extension, term.replace(/^\*\.[a-z0-9]+(?:\s+|$)/i, "")].filter(Boolean).join(" ")
+              : term;
+            setSubmitted({ query, scope, kind });
             setSelected(null);
           }}
         >
@@ -488,10 +494,29 @@ function DataSearch({
             onChange={(event) => setText(event.target.value)}
           />
           <label>
-            Type
-            <SourceTypeSelect value={extension} onChange={setExtension} />
+            Search in
+            <select value={scope} onChange={(event) => {
+              const next = event.target.value as SearchScope;
+              setScope(next);
+              if (next === "analysis") setKind("vectors");
+            }}>
+              {Object.entries(SEARCH_SCOPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            </select>
           </label>
-          <button type="submit" className="pw-button" disabled={!text.trim() && !extension}>
+          <label>
+            Match
+            <select value={kind} onChange={(event) => setKind(event.target.value as LaneKind)}>
+              <option value="names" disabled={scope === "analysis"}>Name or path</option>
+              <option value="vectors">Content</option>
+            </select>
+          </label>
+          {byType && (
+            <label>
+              Type
+              <SourceTypeSelect value={extension} onChange={setExtension} />
+            </label>
+          )}
+          <button type="submit" className="pw-button" disabled={!text.trim() && !(byType && extension)}>
             Search
           </button>
         </form>
@@ -505,6 +530,7 @@ function DataSearch({
             {result.error instanceof Error ? result.error.message : "Search failed"}
           </p>
         )}
+        {unavailable.length > 0 && <p role="status" className="studio-muted">Unavailable: {unavailable.join(", ")}</p>}
         {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
         {rows.length > 0 && (
           <ul className="src-result-list" aria-label="Search results">
@@ -514,7 +540,7 @@ function DataSearch({
               const Icon = row.kind === "directory" ? Folder : File;
               return (
                 <li key={row.id ?? row.path} data-current={isSelected}>
-                  <SearchPackageCheck path={row.path} actions={actions} name={name} />
+                  {row.kind !== "record" && <SearchPackageCheck path={row.path} actions={actions} name={name} />}
                   <button type="button" aria-pressed={isSelected} onClick={() => setSelected(row)}>
                     <Icon size={16} aria-hidden="true" />
                     <span>
@@ -558,12 +584,12 @@ function DataSearch({
             {located.data?.kind === "directory" && (
               <FolderPreview root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />
             )}
-            {located.isPending && <p role="status">Locating source…</p>}
-            {located.isError && (
+            {locate && located.isPending && <p role="status">Locating source…</p>}
+            {(selected.open_url || located.isError) && (
               <SearchInspector
                 key={selected.path}
                 entry={{ row: selected, chunks: 1 }}
-                lane="names"
+                lane={submitted.kind}
                 onClose={() => setSelected(null)}
               />
             )}

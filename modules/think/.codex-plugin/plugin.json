@@ -1,6 +1,6 @@
 {
   "name": "think",
-  "version": "3.0.1",
+  "version": "3.1.0",
   "description": "Select a thinking method, reason through a source corpus, checkpoint across compaction, and build persistent graph memory.",
   "skills": "./skills/",
   "mcpServers": "./.mcp.json",

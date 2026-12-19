@@ -1,0 +1,54 @@
+http:
+  routers:
+    surreal-analysis-legacy-host:
+      rule: Host(`${SURR_LEGACY_HOST_ALIAS}`) && PathRegexp(`^/mcp/?$`)
+      entryPoints: [https]
+      priority: 550
+      service: hetzner-contextforge@file
+      middlewares: [named-propria-surreal-db-rpc@file, surreal-analysis-legacy-host-resource]
+      tls: {}
+    surreal-analysis-legacy-path:
+      rule: Host(`${SURR_LEGACY_ROOT_ALIAS}`) && PathRegexp(`^/surreal/mcp/?$`)
+      entryPoints: [https]
+      priority: 550
+      service: hetzner-contextforge@file
+      middlewares: [surreal-analysis-legacy-path-prefix, named-propria-surreal-db-rpc@file, surreal-analysis-legacy-path-resource]
+      tls: {}
+    surreal-analysis-legacy-host-discovery:
+      rule: Host(`${SURR_LEGACY_HOST_ALIAS}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      entryPoints: [https]
+      priority: 560
+      service: named-metadata@file
+      middlewares: [surreal-analysis-legacy-host-document, named-metadata-type@file]
+      tls: {}
+    surreal-analysis-legacy-path-discovery:
+      rule: Host(`${SURR_LEGACY_ROOT_ALIAS}`) && (PathRegexp(`^/\.well-known/oauth-protected-resource/surreal/mcp/?$`) || PathRegexp(`^/surreal/\.well-known/oauth-protected-resource(/mcp)?/?$`))
+      entryPoints: [https]
+      priority: 560
+      service: named-metadata@file
+      middlewares: [surreal-analysis-legacy-path-document, named-metadata-type@file]
+      tls: {}
+  middlewares:
+    surreal-analysis-legacy-path-prefix:
+      stripPrefix:
+        prefixes: [/surreal]
+    surreal-analysis-legacy-host-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://${SURR_LEGACY_HOST_ALIAS}/mcp
+          X-Context-Forge-Gateway-Id: "${SURR_ANALYSIS_GATEWAY_ID}"
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://${SURR_LEGACY_HOST_ALIAS}/.well-known/oauth-protected-resource/mcp"'
+    surreal-analysis-legacy-path-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://${SURR_LEGACY_ROOT_ALIAS}/surreal/mcp
+          X-Context-Forge-Gateway-Id: "${SURR_ANALYSIS_GATEWAY_ID}"
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="https://${SURR_LEGACY_ROOT_ALIAS}/.well-known/oauth-protected-resource/surreal/mcp"'
+    surreal-analysis-legacy-host-document:
+      replacePath:
+        path: /surreal-analysis-legacy-host.json
+    surreal-analysis-legacy-path-document:
+      replacePath:
+        path: /surreal-analysis-legacy-path.json

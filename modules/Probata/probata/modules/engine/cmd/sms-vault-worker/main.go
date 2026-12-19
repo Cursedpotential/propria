@@ -67,6 +67,8 @@ func main() {
 		}
 		w.RegisterWorkflowWithOptions(sourcepreview.Workflow, workflow.RegisterOptions{Name: sourcepreview.WorkflowName})
 		w.RegisterActivityWithOptions(preview.Read, activity.RegisterOptions{Name: sourcepreview.ActivityName})
+		w.RegisterWorkflowWithOptions(sourcepreview.HoldingsRangeWorkflow, workflow.RegisterOptions{Name: sourcepreview.HoldingsRangeWorkflowName})
+		w.RegisterActivityWithOptions(preview.ReadHoldingsRange, activity.RegisterOptions{Name: sourcepreview.HoldingsRangeActivityName})
 	}
 	if err := w.Run(worker.InterruptCh()); err != nil {
 		log.Fatal(err)

@@ -32,6 +32,8 @@ export function DeviceReview({
 }) {
   const [filter, setFilter] = useState("");
   const groups = review?.episodes.filter((e) => !filter || e.kind === filter) ?? [];
+  const optionsForReview = episode && !groups.includes(episode) ? (review?.episodes ?? groups) : groups;
+  const position = episode ? optionsForReview.indexOf(episode) : -1;
   return (
     <div className="gt-review">
       <details>
@@ -78,6 +80,29 @@ export function DeviceReview({
               <button className="pw-geo-btn" onClick={() => onOpen()}>
                 ‹ All results
               </button>
+              {position >= 0 && (
+                <div className="gx-line gx-next">
+                  <button
+                    className="pw-geo-btn"
+                    aria-label="Previous anomaly"
+                    disabled={position === 0}
+                    onClick={() => onOpen(optionsForReview[position - 1])}
+                  >
+                    ‹ Prev
+                  </button>
+                  <span>
+                    {position + 1} / {optionsForReview.length}
+                  </span>
+                  <button
+                    className="pw-geo-btn"
+                    aria-label="Next anomaly"
+                    disabled={position === optionsForReview.length - 1}
+                    onClick={() => onOpen(optionsForReview[position + 1])}
+                  >
+                    Next ›
+                  </button>
+                </div>
+              )}
               <strong>{episode.kind}</strong>
               <p>
                 {episode.kind === "Recurring pairs"

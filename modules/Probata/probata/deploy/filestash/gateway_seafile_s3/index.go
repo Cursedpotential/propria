@@ -342,27 +342,19 @@ func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string
 		return result, e
 	}
 	backend := b.backends[bucket]
-	dir := b.roots[bucket]
-	for _, component := range strings.Split(key, "/")[:strings.Count(key, "/")] {
-		dir += component + "/"
-		stat, e := backend.Stat(dir)
-		if missing(e) {
-			if e = backend.Mkdir(dir); e != nil && !errors.Is(e, fs.ErrExist) {
-				return result, e
-			}
-		} else if e != nil {
-			return result, e
-		} else if !stat.IsDir() {
-			return result, fs.ErrInvalid
-		}
-	}
 	dest := b.roots[bucket] + key
+	createParents := func() error { return ensureObjectParents(backend, b.roots[bucket], key) }
 	var info os.FileInfo
 	var e error
 	if d, ok := backend.(*driveRoot); ok {
-		info, e = d.put(dest, body)
-	} else if e = backend.Save(dest, body); e == nil {
-		info, e = backend.Stat(dest)
+		info, e = d.putBlock(ctx, dest, body, size, createParents)
+	} else {
+		if e = createParents(); e != nil {
+			return result, e
+		}
+		if e = backend.Save(dest, body); e == nil {
+			info, e = backend.Stat(dest)
+		}
 	}
 	if e != nil {
 		return result, e
@@ -373,6 +365,24 @@ func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string
 	result.ETag = etag(info)
 	return result, nil
 }
+
+func ensureObjectParents(backend IBackend, dir, key string) error {
+	for _, component := range strings.Split(key, "/")[:strings.Count(key, "/")] {
+		dir += component + "/"
+		stat, e := backend.Stat(dir)
+		if missing(e) {
+			if e = backend.Mkdir(dir); e != nil && !errors.Is(e, fs.ErrExist) {
+				return e
+			}
+		} else if e != nil {
+			return e
+		} else if !stat.IsDir() {
+			return fs.ErrInvalid
+		}
+	}
+	return nil
+}
+
 func (b *blocks) DeleteObject(_ context.Context, bucket, key string) (gofakes3.ObjectDeleteResult, error) {
 	result := gofakes3.ObjectDeleteResult{}
 	if err := b.validateKey(bucket, key); err != nil {

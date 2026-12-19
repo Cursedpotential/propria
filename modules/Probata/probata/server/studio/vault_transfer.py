@@ -3,7 +3,9 @@ import argparse
 import asyncio
 import json
 import os
+from functools import partial
 from pathlib import Path
+from time import monotonic
 
 import httpx
 from server.studio.filestash_source import DriveSource
@@ -76,6 +78,10 @@ async def stage(args, vault, client):
             raise ValueError("Missing current Cell metadata in the vault")
         check_tree(vault.library, (await vault.api())["head_commit_id"], metadata)
     stores = {}
+    block_limit = int(os.environ["PROPRIA_VAULT_RANGE_BYTES"])
+    if block_limit <= 0:
+        raise ValueError("Vault range size must be positive")
+    block_readback = asyncio.Lock()
 
     def receipt(event, fields):
         return dict(cell=args.cell, package=args.package, membership_revision=revision,
@@ -146,6 +152,11 @@ async def stage(args, vault, client):
             continue
         tasks.append((op, src, target, previous, store_for(src)))
     print(len(items), "inventory", len(tasks), "pending", flush=True)
+    async def committed_checksum(path, revision, *, size):
+        async with block_readback:
+            return await vault.checksum_blocks(path, revision, size,
+                                               concurrency=args.concurrency, limit=block_limit)
+
     async def transfer(op, src, target, previous, store):
         async def log(event, **fields):
             await record(event, operation=op, source=src, path=str(target), **fields)
@@ -157,7 +168,12 @@ async def stage(args, vault, client):
         elif previous["event"] != "transfer intent":
             raise ValueError("Unexpected operation state")
         try:
-            result = await copy_verified(vault, store, src, target)
+            verify = None
+            if src["size"] > block_limit:
+                verify = partial(committed_checksum, size=src["size"])
+            started = monotonic()
+            result = await copy_verified(vault, store, src, target, checksum_reader=verify)
+            print(op, 'copy and readback seconds', round(monotonic() - started, 3), flush=True)
             if not await current(store, src):
                 raise ValueError("Source changed during transfer")
         except Exception as exc:

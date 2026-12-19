@@ -1,0 +1,6 @@
+Default registered episodes example: 86,520 s span, 240 s coverage, two episodes, six observations rendered.
+Edited gap to 30 seconds: runtime returned zero coverage, and the browser removed the support intervals.
+Code Mode executed a bound program and rendered the projected scalar 240.
+Opened all six registered skills and a live shared reference; no-match filtering verified.
+Private deployment selector hidden against the live release catalog.
+Chromium 161.0.8219.4: responsive at 390 px, no browser exceptions, 15 real MCP tool calls.

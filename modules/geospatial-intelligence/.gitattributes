@@ -1,0 +1,5 @@
+release/** -text
+binding/** -text
+qa/**/*.log -text whitespace=-trailing-space
+qa/*.log -text whitespace=-trailing-space
+*.sh text eol=lf

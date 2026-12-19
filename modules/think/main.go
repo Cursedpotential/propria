@@ -118,11 +118,12 @@ type reasoningInput struct {
 }
 
 var bundledSkills = map[string]string{
-	"think":        "skills/think/SKILL.md",
-	"reasoning":    "skills/reasoning/SKILL.md",
-	"graph-memory": "skills/graph-memory/SKILL.md",
-	"evidence":     "skills/evidence/SKILL.md",
-	"corpus":       "skills/corpus/SKILL.md",
+	"thinking-model-router": "skills/thinking-model-router/SKILL.md",
+	"think":                 "skills/think/SKILL.md",
+	"reasoning":             "skills/reasoning/SKILL.md",
+	"graph-memory":          "skills/graph-memory/SKILL.md",
+	"evidence":              "skills/evidence/SKILL.md",
+	"corpus":                "skills/corpus/SKILL.md",
 }
 
 func methodCatalog() ([]map[string]string, error) {
@@ -136,8 +137,8 @@ func methodCatalog() ([]map[string]string, error) {
 }
 
 func newMCP(s *store, graphUI []byte) *mcp.Server {
-	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.0.1"}, &mcp.ServerOptions{
-		Instructions: "Use think_skill for bundled guidance, think_code_search and think_code_execute for code mode, and graph_open to view saved graphs and reasoning runs.",
+	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.1.0"}, &mcp.ServerOptions{
+		Instructions: "When no method is specified load think_skill thinking-model-router. For decisions load think_skill reasoning and graph-thinking. Start a graph-of-thoughts run before choosing. Call graph_open directly with its ID. Use think_code_search and think_code_execute for operations. Test each alternative, compare, then choose or defer.",
 	})
 	if len(graphUI) > 0 {
 		addGraphApp(server, graphUI)
@@ -174,7 +175,7 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 		EntryReference
 		EdgeOffset int `json:"edge_offset,omitempty" jsonschema:"Pass the previous next_edge_offset to read more relationships"`
 	}](s, code, "graph_read_node", "Read one entry and its neighboring relationships.", true)
-	registerStoreOperation[reasoningInput](s, code, "think_step", "Start or extend a Graph of Thoughts, Tree of Thoughts, Sequential Thinking, or ReAct run. Record branches, actions, observations, critiques, revisions, merges, and conclusions.", false)
+	registerStoreOperation[reasoningInput](s, code, "think_step", "For decisions start graph-thinking in graph-of-thoughts mode, call graph_open directly, follow process.decision.next and process.allowed. Test each option before merging. Also supports Tree of Thoughts, Sequential Thinking and ReAct.", false)
 	registerStoreOperation[TextEntry](s, code, "memory_write", "Save a reusable finding and its evidence links in graph memory.", false)
 	registerStoreOperation[searchInput](s, code, "memory_recall", "Recall saved memories by text in one graph.", true)
 	registerStoreOperation[TextEntry](s, code, "document_write", "Save supplied UTF-8 document text under an exact source locator and return a content digest.", false)
@@ -213,7 +214,7 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 	registerStoreOperation[struct {
 		GraphReference
 		Run string `json:"run" jsonschema:"Original start step ID"`
-	}](s, code, "think_resume", "Restore the latest checkpoint and active reasoning branches for a run.", true)
+	}](s, code, "think_resume", "Restore the current work, latest checkpoint and any saved conclusion. Start a new run linked to a completed one to reconsider it.", true)
 	addSkillOperations(code)
 	addOperationTools(server, code)
 	addCodeMode(server, code)

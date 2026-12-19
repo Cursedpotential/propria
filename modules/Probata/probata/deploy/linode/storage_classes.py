@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 """Materialize Seafile Pro storage classes from the same gateway settings as Filestash."""
+import base64
 import configparser
 import json
 import os
+import ssl
+import tempfile
 from pathlib import Path
 
 base = Path("/shared/seafile")
@@ -57,7 +60,33 @@ with server.open("w") as stream:
 events = conf / "seafevents.conf"
 search = configparser.ConfigParser(interpolation=None)
 search.read(events)
-search["INDEX FILES"].update({"es_host": os.environ.get("SEAFILE_ES_HOST") or os.environ["SEAFILE_METADATA_HOST"],
-                              "es_port": os.environ["SEAFILE_ES_PORT"]})
+index_files = search["INDEX FILES"]
+index_files.update({"es_host": os.environ.get("SEAFILE_ES_HOST") or os.environ["SEAFILE_METADATA_HOST"],
+                    "es_port": os.environ["SEAFILE_ES_PORT"]})
+for option, variable in (
+    ("scheme", "SEAFILE_ES_SCHEME"),
+    ("username", "SEAFILE_ES_USERNAME"),
+    ("password", "SEAFILE_ES_PASSWORD"),
+):
+    value = os.environ.get(variable)
+    if value:
+        index_files[option] = value
+
+encoded_ca = os.environ.get("SEAFILE_ES_CA_B64")
+if encoded_ca:
+    certificate = base64.b64decode(encoded_ca.strip(), validate=True)
+    ssl.create_default_context(cadata=certificate.decode("ascii"))
+    ca_path = conf / "elasticsearch-ca.pem"
+    with tempfile.NamedTemporaryFile(dir=conf, delete=False) as temporary:
+        candidate = Path(temporary.name)
+        try:
+            temporary.write(certificate)
+            temporary.flush()
+            os.fsync(temporary.fileno())
+            os.replace(candidate, ca_path)
+        finally:
+            candidate.unlink(missing_ok=True)
+    index_files["cafile"] = str(ca_path)
+
 with events.open("w") as stream:
     search.write(stream)

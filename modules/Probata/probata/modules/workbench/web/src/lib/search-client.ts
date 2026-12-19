@@ -6,7 +6,7 @@
 import { ApiError, apiFetch, listProfferSources, previewProfferSource, storageRootFor } from "@/lib/api-client";
 import type { ProfferSourceObject } from "@/lib/shared/types";
 import {
-  locatePath,
+  SEARCH_SCOPES, locatePath,
   type CopiesResponse,
   type LaneKind,
   type QualityView,
@@ -27,7 +27,13 @@ export function searchLane(
 ) {
   const query = new URLSearchParams({ q, kind, limit: String(limit), quality });
   if (scope) query.set("scope", scope);
-  return apiFetch<SearchResponse>(`/api/intake/discovery/search?${query}`, { signal });
+  return apiFetch<SearchResponse>(`/api/intake/discovery/search?${query}`, { signal }).catch((error: unknown) => {
+    if (error instanceof ApiError && error.status === 503 && error.message === "[object Object]") {
+      const source = scope && scope !== "file_system" ? `${SEARCH_SCOPES[scope]} search` : "Search";
+      throw new ApiError(`${source} is unavailable right now.`, error.status, error.body);
+    }
+    throw error;
+  });
 }
 
 /** Every recorded copy of one content, by sha1 (or md5 when there is no sha1). Scrambled, zero-filled and empty copies

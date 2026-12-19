@@ -1,0 +1,20 @@
+entry points ['geomaster', 'geospatial-data-pipeline', 'geospatial-intelligence', 'geospatial-visualization', 'spatial-database-engineering', 'spatiotemporal-analysis']
+tools ['geo_code_search', 'geo_open_workspace', 'geo_code_execute']
+discovered episodes {'scikit-learn': '1.10.0'} True
+executed {'ok': True, 'result': {'clusters': [{'indices': [0, 1, 2, 3, 4, 5], 'first_s': 0.0, 'last_s': 86520.0, 'span_s': 86520.0, 'sample_count': 6, 'episodes': 2, 'supported_s': 240.0, 'continuous_s': None, 'bounds_deg': [0.0, 0.0, 0.0, 0.0]}], 'noise_indices': [], 'earth_radius_m': 6371008.8, 'support_rule': 'Only consecutive input observations in time order within the same cluster and gap limit contribute. Coverage interpolates between samples.'}, 'steps': [{'operation': 'episodes', 'settings': {'points': [[0.0, 0.0, 0.0], [0.0, 0.0, 60.0], [0.0, 0.0, 120.0], [0.0, 0.0, 86400.0], [0.0, 0.0, 86460.0], [0.0, 0.0, 86520.0]], 'radius_m': 50.0, 'min_samples': 3, 'gap_s': 60.0}, 'versions': {'scikit-learn': '1.10.0'}, 'release': '1.0.0'}]}
+call clock PASS
+call kinematics PASS
+call return_pattern PASS
+call episodes PASS
+call coverage PASS
+call inspect_json PASS
+call reconcile PASS
+call load_demo PASS
+call project PASS
+call validate PASS
+call simplify PASS
+call ndvi PASS
+call explain_demo PASS
+call read PASS
+call skill PASS
+bound result {'ok': True, 'result': 0.49999999999999994, 'steps': [{'operation': 'ndvi', 'settings': {'red': 0.2, 'nir': 0.6}, 'versions': {}, 'release': '1.0.0'}]}

@@ -13,6 +13,9 @@ import { geoPlaceLabel } from "@/lib/geo-client";
  * layer marks the original fixes behind review signals, independently of display filters.
  */
 import { useEffect, useRef, useState } from "react";
+import { AreaSelect } from "./geo-area-select";
+import { basemapGroups, type FeatureGroup } from "./geo-basemap-features";
+import type { Batch } from "./geo-explore-model";
 import type { GeoHome, GeoLocationChoice, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
 import {
   ALIGNMENT_COLORS,
@@ -26,6 +29,10 @@ import {
   DUAL_COLOR,
   GENESEE_CENTER,
 } from "./geo-colors";
+
+import { isGoogleBasemap, openGoogleBasemap } from "./geo-google-basemap";
+
+type NativeBasemap = Exclude<Basemap, import("./geo-google-basemap").GoogleBasemap>;
 
 type MapLib = typeof import("maplibre-gl");
 type MLMap = import("maplibre-gl").Map;
@@ -54,7 +61,7 @@ const one = (
   sources: { [id]: source },
   layers: [{ id, type: "raster", source: id }],
 });
-const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecification> = {
+const BASEMAPS: Record<NativeBasemap, string | import("maplibre-gl").StyleSpecification> = {
   "carto-dark": "https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json",
   "carto-light": "https://basemaps.cartocdn.com/gl/positron-gl-style/style.json",
   satellite: {
@@ -87,7 +94,7 @@ const BASEMAPS: Record<Basemap, string | import("maplibre-gl").StyleSpecificatio
   "stadia-bright": "https://tiles.stadiamaps.com/styles/osm_bright.json",
 };
 /** The style for a basemap choice; a Stadia style carries the key (Stadia then puts it on its own tile addresses). */
-const styleOf = (basemap: Basemap, stadiaKey?: string | null) => {
+const styleOf = (basemap: NativeBasemap, stadiaKey?: string | null) => {
   const style = BASEMAPS[basemap];
   if (!basemap.startsWith("stadia-") || typeof style !== "string") return style;
   if (stadiaKey) return `${style}?api_key=${encodeURIComponent(stadiaKey)}`;
@@ -488,9 +495,17 @@ export function GeoMap({
   playback,
   dual = false,
   signals,
+  onSignal,
   cursorPoint,
   stadiaKey = null,
   scopeKey = "default",
+  box,
+  quiet = false,
+  opacity = 85,
+  features,
+  disabledFeatures,
+  onFeatures,
+  replaying = false,
 }: {
   visits: GeoVisit[];
   activities: GeoActivity[];
@@ -509,10 +524,18 @@ export function GeoMap({
   playback: boolean;
   dual?: boolean;
   signals?: GeoPoint[];
+  onSignal?: (id: string) => void;
   cursorPoint?: GeoPoint;
   stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
   scopeKey?: string;
+  box?: { key: string; accept: Batch; close: () => void; partial: boolean };
+  quiet?: boolean;
+  opacity?: number;
+  features?: FeatureGroup[];
+  disabledFeatures?: string[];
+  onFeatures?: (features: FeatureGroup[]) => void;
+  replaying?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -523,14 +546,20 @@ export function GeoMap({
   const temporalRef = useRef<{ control: import("maplibre-gl").IControl; layers: string[] } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
+  const [areaMap, setAreaMap] = useState<MLMap | null>(null);
   const [styleTick, setStyleTick] = useState(0);
-  const appliedBasemap = useRef(basemap);
+  const initialBasemap = isGoogleBasemap(basemap) ? "stadia-bright" : basemap;
+  const appliedBasemap = useRef<Basemap>(initialBasemap);
+  const [googleAttribution, setGoogleAttribution] = useState("");
+  const [basemapError, setBasemapError] = useState("");
   const appliedKey = useRef(stadiaKey);
   const onSelectRef = useRef(onSelect);
+  const signalRef = useRef(onSignal);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
   useEffect(() => {
     onSelectRef.current = onSelect;
+    signalRef.current = onSignal;
     locationsRef.current = locations;
   });
 
@@ -546,7 +575,7 @@ export function GeoMap({
         libRef.current = lib;
         const map = new lib.Map({
           container: element,
-          style: styleOf(basemap, stadiaKey),
+          style: styleOf(initialBasemap, stadiaKey),
           center: GENESEE_CENTER,
           zoom: 14.5,
           attributionControl: { compact: true },
@@ -559,6 +588,7 @@ export function GeoMap({
             if (cancelled || mapRef.current !== map) return;
             try {
               addData(map);
+              setAreaMap(map);
               setState("ready");
               setStyleTick((value) => value + 1);
               resolve();
@@ -585,6 +615,10 @@ export function GeoMap({
             const f = event.features?.[0];
             if (!f || handled.has(event.originalEvent)) return;
             handled.add(event.originalEvent);
+            if (layer === "geo-dd-dots" && signalRef.current) {
+              signalRef.current(String(f.properties?.id));
+              return;
+            }
             onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
           });
           map.on("mouseenter", layer, () => {
@@ -646,15 +680,20 @@ export function GeoMap({
               }
             );
             map.addControl(geocoder as unknown as import("maplibre-gl").IControl, "top-left");
-            map.addControl(
-              new exportMod.MaplibreExportControl({
+            const exportControl = new exportMod.MaplibreExportControl({
                 PageSize: exportMod.Size.LETTER,
                 PageOrientation: exportMod.PageOrientation.Landscape,
                 Format: exportMod.Format.PNG,
                 DPI: exportMod.DPI[300],
-              }) as unknown as import("maplibre-gl").IControl,
-              "top-right"
-            );
+            }) as unknown as import("maplibre-gl").IControl;
+            map.addControl({
+              onAdd: (instance) => {
+                const element = exportControl.onAdd(instance);
+                element.classList.add("pw-geo-map-export");
+                return element;
+              },
+              onRemove: (instance) => exportControl.onRemove(instance),
+            }, "top-right");
             const spiderfy = new Spiderfy(map, {
               onLeafClick: (feature: GeoJSON.Feature) =>
                 onSelectRef.current({ kind: "visit", id: String(feature.properties?.id) }),
@@ -685,40 +724,114 @@ export function GeoMap({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Switch basemap: re-add the data layers once the new style loads.
+  // Keep the MapLibre instance and restore its observation layers after a style swap.
   useEffect(() => {
     const map = mapRef.current;
-    // A Stadia style is applied again when its key arrives after the map was made.
-    if (
-      !map ||
-      state !== "ready" ||
-      (appliedBasemap.current === basemap && (appliedKey.current === stadiaKey || !basemap.startsWith("stadia-")))
-    )
-      return;
-    appliedBasemap.current = basemap;
-    appliedKey.current = stadiaKey;
-    // The data layers go back once the replaced style is in. style.load is the signal; idle and a short timer are
-    // fallbacks, because a listener cleanup or a missed event left the map with a new basemap and no data (2026-11-10).
-    let restored = false;
-    const restore = () => {
-      if (restored || mapRef.current !== map) return;
-      try {
-        if (!map.getSource("geo-visits")) addData(map);
-      } catch (error) {
-        map.getContainer().dataset.geoLayers = `waiting: ${error instanceof Error ? error.message : String(error)}`;
-        return;
+    if (!map || state !== "ready") return;
+
+    const controller = new AbortController();
+    let attributionController: AbortController | undefined;
+    let refreshTimer: ReturnType<typeof setTimeout> | undefined;
+    let restoreTimer: ReturnType<typeof setTimeout> | undefined;
+    let onViewportChange: (() => void) | undefined;
+    let pendingRestore: (() => void) | undefined;
+
+    const applyStyle = (
+      id: Basemap,
+      style: string | import("maplibre-gl").StyleSpecification,
+    ) => {
+      if (pendingRestore) {
+        map.off("style.load", pendingRestore);
+        map.off("idle", pendingRestore);
       }
-      restored = true;
-      map.off("style.load", restore);
-      map.off("idle", restore);
-      map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
-      setStyleTick((t) => t + 1);
+      clearTimeout(restoreTimer);
+      const restore = () => {
+        if (!map.getSource("geo-visits")) {
+          try {
+            addData(map);
+          } catch {
+            return;
+          }
+        }
+        map.off("style.load", restore);
+        map.off("idle", restore);
+        clearTimeout(restoreTimer);
+        map.getContainer().dataset.geoLayers = map.getLayer("geo-visit-dots") ? "present" : "missing";
+        setStyleTick((tick) => tick + 1);
+      };
+      pendingRestore = restore;
+      map.on("style.load", restore);
+      map.on("idle", restore);
+      restoreTimer = setTimeout(restore, 2000);
+      map.setStyle(style, { diff: false });
+      appliedBasemap.current = id;
+      appliedKey.current = stadiaKey;
     };
-    map.on("style.load", restore);
-    map.on("idle", restore);
-    for (const ms of [800, 2000, 5000]) window.setTimeout(restore, ms);
-    // A full replace, not a diff: a diff between a vector style and a raster one left the old basemap on screen.
-    map.setStyle(styleOf(basemap, stadiaKey), { diff: false });
+
+    const stopViewport = () => {
+      attributionController?.abort();
+      if (onViewportChange) {
+        map.off("moveend", onViewportChange);
+        map.off("resize", onViewportChange);
+      }
+    };
+    const showProviderError = (error: unknown) => {
+      if (controller.signal.aborted) return;
+      stopViewport();
+      clearTimeout(refreshTimer);
+      setBasemapError(error instanceof Error ? error.message : "Google basemap failed.");
+      if (isGoogleBasemap(appliedBasemap.current)) {
+        applyStyle("stadia-bright", styleOf("stadia-bright", stadiaKey));
+      }
+      setGoogleAttribution("");
+    };
+
+    if (isGoogleBasemap(basemap)) {
+      const loadGoogle = async () => {
+        try {
+          const provider = await openGoogleBasemap(basemap, controller.signal);
+          const attribution = await provider.attribution(map.getBounds(), map.getZoom(), controller.signal);
+          if (controller.signal.aborted) return;
+          stopViewport();
+          setBasemapError("");
+          setGoogleAttribution(attribution);
+          applyStyle(basemap, provider.style);
+          onViewportChange = () => {
+            attributionController?.abort();
+            const request = new AbortController();
+            attributionController = request;
+            void provider.attribution(map.getBounds(), map.getZoom(), request.signal).then((value) => {
+              if (!request.signal.aborted && !controller.signal.aborted) setGoogleAttribution(value);
+            }).catch((error: unknown) => {
+              if (!request.signal.aborted) showProviderError(error);
+            });
+          };
+          map.on("moveend", onViewportChange);
+          map.on("resize", onViewportChange);
+          refreshTimer = setTimeout(() => void loadGoogle(), provider.refreshAfterMs);
+        } catch (error) {
+          showProviderError(error);
+        }
+      };
+      void loadGoogle();
+    } else {
+      setBasemapError("");
+      setGoogleAttribution("");
+      if (appliedBasemap.current !== basemap || (basemap.startsWith("stadia-") && appliedKey.current !== stadiaKey)) {
+        applyStyle(basemap, styleOf(basemap, stadiaKey));
+      }
+    }
+
+    return () => {
+      controller.abort();
+      stopViewport();
+      clearTimeout(refreshTimer);
+      clearTimeout(restoreTimer);
+      if (pendingRestore) {
+        map.off("style.load", pendingRestore);
+        map.off("idle", pendingRestore);
+      }
+    };
   }, [basemap, state, stadiaKey]);
 
   // Send only changed sources to workers. A style replacement creates fresh
@@ -771,13 +884,29 @@ export function GeoMap({
     ];
     map.setFilter("geo-track-selected", filter);
     if (map.getLayer("geo-track-direction")) map.setFilter("geo-track-direction", filter);
-    map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? 0.3 : 0.85);
+    map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? Math.min(0.3, opacity / 100) : opacity / 100);
     const cursor = map.getSource("geo-track-cursor") as import("maplibre-gl").GeoJSONSource | undefined;
     const position: [number, number] | null = cursorPoint ? [cursorPoint.lng, cursorPoint.lat] : pathId ? focus : null;
     cursor?.setData(
       fc(position ? [{ type: "Feature", geometry: { type: "Point", coordinates: position }, properties: {} }] : [])
     );
-  }, [selected, cursorPoint, focus, layers.paths, playback, state, styleTick]);
+  }, [selected, cursorPoint, focus, layers.paths, playback, state, styleTick, opacity]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && state === "ready" && onFeatures) onFeatures(basemapGroups(map.getStyle().layers));
+  }, [state, styleTick, onFeatures]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready") return;
+    for (const { name, ids } of features ?? []) {
+      const v = disabledFeatures?.includes(name) ? "none" : "visible";
+      for (const id of ids)
+        if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") ?? "visible") !== v)
+          map.setLayoutProperty(id, "visibility", v);
+    }
+  }, [features, disabledFeatures, state]);
 
   /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
   const fitResults = () => {
@@ -914,7 +1043,8 @@ export function GeoMap({
           ? (cursorPoint ?? signals?.find((p) => p.id === selected.id) ?? points.find((p) => p.id === selected.id))
           : null;
     if (coord) {
-      map.easeTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 15), duration: 240 });
+      if (replaying) map.jumpTo({ center: [coord.lng, coord.lat] });
+      else map.easeTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 15), duration: 240 });
       focusedSelection.current = key;
       return;
     }
@@ -933,17 +1063,18 @@ export function GeoMap({
     for (const c of coordinates) bounds.extend(c);
     map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 700 });
     focusedSelection.current = key;
-  }, [selected, cursorPoint, focus, visits, points, signals, paths, activities, homes, scopeKey, state]);
+  }, [selected, cursorPoint, focus, visits, points, signals, paths, activities, homes, scopeKey, state, replaying]);
 
   return (
-    <div className="pw-geo-map">
-      <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}>
+    <div className="pw-geo-map" data-quiet={quiet} data-google-basemap={Boolean(googleAttribution)}>
+      <div className="pw-geo-overlay" hidden={!!box || replaying || quiet} style={{ left: 10, bottom: 32 }}>
         <button
           type="button"
           className="pw-geo-btn"
           disabled={
             state !== "ready" ||
             !(
+              signals?.length ||
               visits.length ||
               paths.some((p) => p.points.length) ||
               points.length ||
@@ -958,6 +1089,24 @@ export function GeoMap({
         </button>
       </div>
       <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
+      {box && state === "ready" && areaMap && (
+        <AreaSelect
+          key={box.key}
+          map={areaMap}
+          points={layers.points ? points : []}
+          visits={layers.visits ? visits : []}
+          partial={box.partial}
+          accept={box.accept}
+          close={box.close}
+        />
+      )}
+      {googleAttribution && (
+        <div className="pw-geo-google-attribution">
+          <strong translate="no">Google Maps</strong>
+          <span>{googleAttribution}</span>
+        </div>
+      )}
+      {basemapError && <p className="pw-geo-basemap-error" role="status">{basemapError}</p>}
       {state !== "ready" && (
         <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>
           {state === "loading" ? "Loading map…" : `Map failed: ${message}`}

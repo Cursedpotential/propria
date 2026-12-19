@@ -1,0 +1,5 @@
+Using CPython 3.12.3 interpreter at: /usr/bin/python3
+Creating virtual environment at: .venv
+Installed 59 packages in 2.23s
+..................................                                       [100%]
+34 passed in 9.42s

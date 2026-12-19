@@ -1,0 +1,20 @@
+
+🗺️  Generating vector tiles...
+
+Input:  fixture.geojson
+Output: baseline.mbtiles
+Zoom:   2 - 2
+
+Loaded 4 features
+
+Bounds: [-180.0000, 2.0000, 180.0000, 17.0000]
+
+Generating zoom level 2...
+  Created 4 tiles
+
+✅ Generated 4 total tiles
+
+Tiles written to baseline_tiles/
+
+📦 Tileset written to baseline.mbtiles
+

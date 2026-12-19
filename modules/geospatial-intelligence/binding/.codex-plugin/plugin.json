@@ -1,0 +1,19 @@
+{
+  "apps": "./.app.json",
+  "author": {
+    "name": "App developer"
+  },
+  "description": "Check observation quality, explore spatial data and run geospatial Code Mode.",
+  "interface": {
+    "capabilities": [],
+    "category": "Other",
+    "defaultPrompt": null,
+    "developerName": "App developer",
+    "displayName": "Geospatial Intelligence",
+    "longDescription": "Check observation quality, explore spatial data and run geospatial Code Mode.",
+    "shortDescription": "Check observation quality, explore spatial data and run geospatial Code Mode."
+  },
+  "name": "dev-6b24ccffb7188191baa5d5695132eb28",
+  "version": "1.0.3",
+  "skills": "./skills/"
+}

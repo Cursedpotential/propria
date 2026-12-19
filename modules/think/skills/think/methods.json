@@ -1,42 +1,42 @@
 [
   {
     "id": "debias",
-    "description": "Integrated debias workflow.",
+    "description": "Separate what the evidence supports from assumptions, omissions and competing interpretations.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/debias.md"
   },
   {
     "id": "debug",
-    "description": "Integrated debug workflow.",
+    "description": "Test possible causes of a failure. Record what each check rules out and what remains.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/debug.md"
   },
   {
     "id": "decide",
-    "description": "Integrated decide workflow.",
+    "description": "Compare options by reversibility and tradeoffs. Identify what would reopen the decision.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/decide.md"
   },
   {
     "id": "evaluate",
-    "description": "Integrated evaluate workflow.",
+    "description": "Judge candidates against a common rubric and test the strongest objection.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/evaluate.md"
   },
   {
     "id": "plan",
-    "description": "Integrated plan workflow.",
+    "description": "Sequence the work around its main constraint, dependencies and buffers.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/plan.md"
   },
   {
     "id": "verify-claim",
-    "description": "Integrated verify-claim workflow.",
+    "description": "Trace an assertion, number or citation to its source and flag conflicting or missing evidence.",
     "family": "workflows",
     "kind": "workflow",
     "path": "skills/think/references/legacy/workflows/references/verify-claim.md"
@@ -99,6 +99,7 @@
   },
   {
     "id": "thinking-circle-of-competence",
+    "group": "core",
     "description": "Know the boundaries of your expertise and operate within them. Use when evaluating opportunities, making decisions outside your domain, or assessing when to defer to experts.",
     "family": "debias",
     "kind": "model",
@@ -120,6 +121,7 @@
   },
   {
     "id": "thinking-map-territory",
+    "group": "core",
     "description": "Recognize limits of mental models and diagrams. Use when models diverge from reality, debugging expectation mismatches, or questioning abstraction accuracy.",
     "family": "debias",
     "kind": "model",
@@ -148,6 +150,7 @@
   },
   {
     "id": "thinking-bounded-rationality",
+    "group": "core",
     "description": "Apply Herbert Simon's Bounded Rationality and satisficing to make good-enough decisions under real-world constraints. Use for design decisions under time pressure, recognizing cognitive limits, and setting appropriate stopping criteria.",
     "family": "decide",
     "kind": "model",
@@ -155,6 +158,7 @@
   },
   {
     "id": "thinking-cynefin",
+    "group": "core",
     "description": "Classify problems by complexity domain (clear, complicated, complex, chaotic) and match approach to domain. Use for choosing methodologies, problem framing, and process design.",
     "family": "decide",
     "kind": "model",
@@ -169,6 +173,7 @@
   },
   {
     "id": "thinking-lindy-effect",
+    "group": "core",
     "description": "For non-perishable things, future life expectancy is proportional to current age. Use for technology selection, evaluating frameworks/libraries, and predicting tool longevity.",
     "family": "decide",
     "kind": "model",
@@ -176,6 +181,7 @@
   },
   {
     "id": "thinking-margin-of-safety",
+    "group": "core",
     "description": "Build in buffers for unknown unknowns and don't optimize to the edge. Use for capacity planning, deadline estimation, architecture design, and risk management.",
     "family": "decide",
     "kind": "model",
@@ -183,6 +189,7 @@
   },
   {
     "id": "thinking-ooda",
+    "group": "core",
     "description": "Rapid decision-making loop for dynamic situations. Use for incident response, competitive scenarios, time-sensitive decisions, and situations requiring quick adaptation.",
     "family": "decide",
     "kind": "model",
@@ -190,6 +197,7 @@
   },
   {
     "id": "thinking-pre-mortem",
+    "group": "core",
     "description": "Imagine a project has failed and work backward to identify why. Use at project kickoffs, before major decisions, or when optimism may be obscuring risks.",
     "family": "decide",
     "kind": "model",
@@ -197,6 +205,7 @@
   },
   {
     "id": "thinking-red-team",
+    "group": "core",
     "description": "Deliberately attack your own plans, systems, and assumptions to find weaknesses before adversaries or reality does. Use for security review, architecture validation, plan stress-testing, and pre-launch preparation.",
     "family": "decide",
     "kind": "model",
@@ -211,6 +220,7 @@
   },
   {
     "id": "thinking-reversibility",
+    "group": "core",
     "description": "Classify decisions by reversibility and match decision process to decision type. Use for technology choices, architecture decisions, process changes, and hiring decisions.",
     "family": "decide",
     "kind": "model",
@@ -218,6 +228,7 @@
   },
   {
     "id": "thinking-via-negativa",
+    "group": "core",
     "description": "Improve by removal rather than addition. Focus on what to stop doing, eliminate the negative, and subtract complexity. Use for system simplification, process improvement, and feature prioritization.",
     "family": "decide",
     "kind": "model",
@@ -232,6 +243,7 @@
   },
   {
     "id": "fault-tree-analysis",
+    "group": "core",
     "description": "Top-down deductive methodology for analyzing system failures by mapping logical relationships between faults, subsystems, and redundant safety elements using Boolean logic diagrams",
     "family": "diagnose",
     "kind": "model",
@@ -246,6 +258,7 @@
   },
   {
     "id": "thinking-five-whys-plus",
+    "group": "core",
     "description": "Enhanced root cause analysis with explicit bias guards and stopping criteria. Use for incident post-mortems, bug investigations, and process failures where standard 5 Whys might mislead.",
     "family": "diagnose",
     "kind": "model",
@@ -253,6 +266,7 @@
   },
   {
     "id": "thinking-kepner-tregoe",
+    "group": "core",
     "description": "Systematic rational process for complex problem analysis, decision making, and risk assessment. Use for high-stakes engineering decisions, root cause analysis beyond 5 Whys, and multi-factor evaluations requiring structured criteria.",
     "family": "diagnose",
     "kind": "model",
@@ -281,6 +295,7 @@
   },
   {
     "id": "sensitivity-analysis",
+    "group": "core",
     "description": "Systematic testing of how changes in input variables (assumptions) affect output results, revealing which factors drive outcomes and where model risk is concentrated.",
     "family": "forecast",
     "kind": "model",
@@ -323,6 +338,7 @@
   },
   {
     "id": "thinking-probabilistic",
+    "group": "core",
     "description": "Express confidence in ranges, update predictions with new information, and track calibration over time. Use for project estimation, risk assessment, and decision making under uncertainty.",
     "family": "forecast",
     "kind": "model",
@@ -386,6 +402,7 @@
   },
   {
     "id": "thinking-opportunity-cost",
+    "group": "core",
     "description": "Evaluate decisions by what you give up, not just what you gain. Use for resource allocation, prioritization, build vs. buy choices, and technical debt evaluation.",
     "family": "incentives",
     "kind": "model",
@@ -393,6 +410,7 @@
   },
   {
     "id": "thinking-second-order",
+    "group": "core",
     "description": "Think beyond immediate consequences to second and third-order effects. Use for strategic decisions, policy changes, and avoiding unintended consequences.",
     "family": "incentives",
     "kind": "model",
@@ -456,6 +474,7 @@
   },
   {
     "id": "thinking-first-principles",
+    "group": "core",
     "description": "Break complex problems into fundamental truths by questioning assumptions and rebuilding from irreducible components. Use for innovation, challenging status quo, or when conventional solutions fail.",
     "family": "reason",
     "kind": "model",
@@ -470,6 +489,7 @@
   },
   {
     "id": "thinking-scientific-method",
+    "group": "core",
     "description": "Hypothesis → Prediction → Test → Revise with explicit falsification. Use for debugging, feature experimentation, performance investigation, and A/B testing design.",
     "family": "reason",
     "kind": "model",
@@ -477,6 +497,7 @@
   },
   {
     "id": "thinking-socratic",
+    "group": "core",
     "description": "Systematic questioning framework to deepen understanding, challenge assumptions, and uncover hidden beliefs. Use for requirements gathering, debugging, coaching, and critical analysis.",
     "family": "reason",
     "kind": "model",
@@ -484,6 +505,7 @@
   },
   {
     "id": "thinking-steel-manning",
+    "group": "core",
     "description": "Argue against the strongest version of opposing positions, not the weakest. Use for design reviews, evaluating alternatives, conflict resolution, and decision validation.",
     "family": "reason",
     "kind": "model",
@@ -491,6 +513,7 @@
   },
   {
     "id": "thinking-thought-experiment",
+    "group": "core",
     "description": "Test ideas through hypothetical scenarios when empirical testing is impractical. Use for architecture evaluation, edge case analysis, ethics considerations, and strategy development.",
     "family": "reason",
     "kind": "model",
@@ -554,6 +577,7 @@
   },
   {
     "id": "thinking-effectuation",
+    "group": "core",
     "description": "Start with means, not goals; co-create with partners; leverage contingencies. Use for startup strategy, innovation projects, and uncertain/novel domains where planning is unreliable.",
     "family": "strategy",
     "kind": "model",
@@ -561,6 +585,7 @@
   },
   {
     "id": "thinking-jobs-to-be-done",
+    "group": "core",
     "description": "Understand what 'job' users hire your product to do, focusing on progress users seek rather than features. Use for product development, feature prioritization, user research, and market positioning.",
     "family": "strategy",
     "kind": "model",
@@ -568,6 +593,7 @@
   },
   {
     "id": "thinking-triz",
+    "group": "core",
     "description": "Apply TRIZ (Theory of Inventive Problem Solving) methodology to resolve technical contradictions and find innovative solutions. Use for engineering design, breaking through impossible constraints, and systematic innovation.",
     "family": "strategy",
     "kind": "model",
@@ -582,6 +608,7 @@
   },
   {
     "id": "causal-loop-diagrams",
+    "group": "core",
     "description": "Map cause-and-effect relationships with reinforcing/balancing feedback loops to visualize system structure and predict behavior patterns",
     "family": "systems",
     "kind": "model",
@@ -589,6 +616,7 @@
   },
   {
     "id": "graph-thinking",
+    "group": "core",
     "description": "Apply graph-based thinking to visualize complex relationships and solve problems non-linearly. Use when mapping dependencies, analyzing systems, exploring interconnected concepts, or designing architectures.",
     "family": "systems",
     "kind": "model",
@@ -617,6 +645,7 @@
   },
   {
     "id": "thinking-systems",
+    "group": "core",
     "description": "Analyze problems as interconnected systems with feedback loops, emergent behavior, and non-linear effects. Use for debugging complex systems, architecture decisions, and understanding unexpected behavior.",
     "family": "systems",
     "kind": "model",
@@ -624,6 +653,7 @@
   },
   {
     "id": "thinking-theory-of-constraints",
+    "group": "core",
     "description": "Identify and manage the bottleneck; improvements elsewhere don't matter until the constraint is addressed. Use for performance optimization, process improvement, and resource allocation.",
     "family": "systems",
     "kind": "model",

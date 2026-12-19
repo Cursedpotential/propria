@@ -10,7 +10,7 @@ from socket import timeout as SocketTimeout
 
 
 WORKBENCH_PREFIX = "/v1/holdings/"
-WORKBENCH_OPERATIONS = frozenset({"search", "browse", "read", "resolve"})
+WORKBENCH_OPERATIONS = frozenset({"search", "browse", "read", "resolve", "metadata"})
 GATEWAY_OPERATIONS = WORKBENCH_OPERATIONS | {"metadata", "copies", "history", "duplicates", "plan_migration"}
 GATEWAY_PREFIX = "/v1/holdings/gateway/"
 MAX_REQUEST_BYTES = 64 * 1024

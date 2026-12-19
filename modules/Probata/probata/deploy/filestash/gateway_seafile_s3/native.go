@@ -1,11 +1,14 @@
 package plg_gateway_seafile_s3
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"io"
 	"io/fs"
+	"math/rand"
+	"net/http"
 	"os"
 	"path"
 	"strings"
@@ -28,7 +31,7 @@ type Profile struct {
 }
 
 type grant struct {
-	SourceRoot string `json:"root_folder_id"`
+	SourceRoot   string `json:"root_folder_id"`
 	ClientID     string `json:"client_id"`
 	ClientSecret string `json:"client_secret"`
 	Refresh      string `json:"refresh_token"`
@@ -82,7 +85,7 @@ func (c Profile) connect() (common.IBackend, error) {
 				return nil, errors.New("invalid Drive source root")
 			}
 		}
-		return &driveRoot{GDrive: native, root: root, source: source}, nil
+		return &driveRoot{GDrive: native, root: root, source: source, blockWrites: make(chan struct{}, 2)}, nil
 	case "s3":
 		if g.Access == "" || g.Secret == "" || g.Endpoint == "" || g.Region == "" || !bucketName.MatchString(c.Root) {
 			return nil, errors.New("incomplete S3 connection")
@@ -96,9 +99,10 @@ func (c Profile) connect() (common.IBackend, error) {
 // searches by name across the account and its Stat method is unimplemented.
 type driveRoot struct {
 	gdrive.GDrive
-	root    *drive.File
-	source  *drive.File
-	writing sync.Map
+	root        *drive.File
+	source      *drive.File
+	writing     sync.Map
+	blockWrites chan struct{}
 }
 
 const folder = "application/vnd.google-apps.folder"
@@ -109,7 +113,7 @@ const fields = "id,name,size,modifiedTime,mimeType,trashed"
 const driveAlias = "~drive~"
 
 func alias(f *drive.File) string {
-	return driveAlias + f.Id + "~" + strings.NewReplacer("/", "∕", string(rune(92)), "⧵").Replace(f.Name)
+	return driveAlias + f.Id + "~" + strings.NewReplacer("/", "Ã¢Ë†â€¢", string(rune(92)), "Ã¢Â§Âµ").Replace(f.Name)
 }
 
 func quote(s string) string {
@@ -257,13 +261,79 @@ func (d *driveRoot) open(f *drive.File) (io.ReadCloser, error) {
 	}
 	return r.Body, nil
 }
-func (d *driveRoot) Mkdir(p string) error             { return d.Save(p, nil) }
-func (d *driveRoot) Touch(p string) error             { return d.Save(p, strings.NewReader("")) }
+func (d *driveRoot) Mkdir(p string) error { return d.Save(p, nil) }
+func (d *driveRoot) Touch(p string) error { return d.Save(p, strings.NewReader("")) }
 func (d *driveRoot) Save(p string, r io.Reader) error {
 	_, err := d.put(p, r)
 	return err
 }
 func (d *driveRoot) put(p string, r io.Reader) (os.FileInfo, error) {
+	return d.putWithParents(p, r, nil)
+}
+
+// Limit concurrent Seafile block PUTs to this Drive connection. Reissue only
+// requests that Drive explicitly rejected for quota and can replay in memory.
+func (d *driveRoot) putBlock(ctx context.Context, p string, body io.Reader, size int64, createParents func() error) (os.FileInfo, error) {
+	select {
+	case d.blockWrites <- struct{}{}:
+		defer func() { <-d.blockWrites }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+
+	// Preserve streaming behavior for sizes outside the Drive client's existing
+	// single-chunk upload budget.
+	if size < 0 || size > googleapi.DefaultUploadChunkSize {
+		return d.putWithParents(p, body, createParents)
+	}
+	data, err := io.ReadAll(io.LimitReader(body, size+1))
+	if err != nil {
+		return nil, err
+	}
+	if int64(len(data)) != size {
+		return nil, io.ErrUnexpectedEOF
+	}
+
+	for attempt := 0; ; attempt++ {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		info, err := d.putWithParents(p, bytes.NewReader(data), createParents)
+		if !driveRateLimited(err) || attempt == 6 {
+			return info, err
+		}
+		delay := (time.Second << attempt) + time.Duration(rand.Intn(1000))*time.Millisecond
+		common.Log.Warning("Drive block write rate-limited; retry %d in %s", attempt+1, delay)
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return nil, ctx.Err()
+		}
+	}
+}
+
+func driveRateLimited(err error) bool {
+	var provider *googleapi.Error
+	if !errors.As(err, &provider) {
+		return false
+	}
+	if provider.Code == http.StatusTooManyRequests {
+		return true
+	}
+	if provider.Code != http.StatusForbidden {
+		return false
+	}
+	for _, item := range provider.Errors {
+		if item.Reason == "userRateLimitExceeded" || item.Reason == "rateLimitExceeded" {
+			return true
+		}
+	}
+	return false
+}
+
+func (d *driveRoot) putWithParents(p string, r io.Reader, createParents func() error) (os.FileInfo, error) {
 	p = path.Clean(p)
 	if p == "/" || p == "." {
 		return nil, fs.ErrInvalid
@@ -273,6 +343,12 @@ func (d *driveRoot) put(p string, r io.Reader) (os.FileInfo, error) {
 	}
 	defer d.writing.Delete(p)
 	parent, e := d.find(path.Dir(p))
+	if missing(e) && createParents != nil {
+		if e = createParents(); e != nil {
+			return nil, e
+		}
+		parent, e = d.find(path.Dir(p))
+	}
 	if e != nil {
 		return nil, e
 	}

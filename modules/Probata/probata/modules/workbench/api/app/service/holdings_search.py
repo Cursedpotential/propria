@@ -2,6 +2,7 @@
 
 from pathlib import Path
 from typing import Any, Literal
+from urllib.parse import urlencode
 
 import httpx
 from pydantic import BaseModel, Field
@@ -70,7 +71,7 @@ _UPSTREAM_ERRORS = {
 }
 
 
-async def request_operation(operation: Literal["search", "browse", "read"], *, subject: str,
+async def request_operation(operation: Literal["search", "browse", "read", "metadata"], *, subject: str,
                             payload: dict[str, Any]) -> Any:
     """Delegate authorization to Holdings using the authenticated Workbench subject."""
     if not subject:
@@ -118,6 +119,9 @@ async def search(
     items = []
     for hit in page.items:
         row = hit.model_dump()
+        query_args = urlencode({"occurrence_id": hit.occurrence_ref.occurrence_id,
+                                "observation_id": hit.occurrence_ref.observation_id})
+        row["open_url"] = f"/api/intake/discovery/holdings/read?{query_args}"
         items.append({**row, "id": hit.occurrence_ref.occurrence_id, "rel": hit.path, "name": hit.filename,
                       "kind": "content_hit" if hit.match == "body" else "file",
                       "source_ref": hit.occurrence_ref.model_dump()})

@@ -1,0 +1,11 @@
+# Spatial storage and inspection
+
+Choose PostgreSQL for canonical relational records, DuckDB Spatial for batch work, SurrealDB for operational graph and spatial data, and MapLibre for display. PostGIS is optional interoperability. This plugin provisions none of them. Keep source, normalized and derived contracts separate.
+
+Use explain_demo to inspect an isolated spatial radius plan. Compare the returned engine version, actual plan nodes, predicates and index names. On embedded SurrealDB 4.0.0 the tested predicate geo::distance(location,(1.0,2.0)) <= 500 selected a spatial index. Do not infer nearest-neighbor support from that check. Integer time::unix drops fractions. Signed subtraction of time::nano values preserved the 200 ms boundary example within the representable range. Subtracting datetimes in reverse order can raise an error.
+
+For portability, inspect geometry types after import, check XY order and units with known points and examine the actual plan. Check function availability before relying on validation helpers. In SurrealQL inspect grouped results in a separate query before filtering aggregates. SQL-style HAVING, COUNT(DISTINCT ...) and nested aggregates failed in the reviewed examples. For batch joins use the complete source locator and ordinal. Keep failed casts visible. DuckDB TIMESTAMPTZ may lose nanoseconds, so retain raw values.
+
+For PostGIS interoperability, select explicit SRIDs and compare geography meter predicates with an indexed ST_DWithin query. Export transformed GeoJSON in WGS84 or EWKB with preserved CRS metadata. Compare counts, empty geometry, holes, date-line segments and independent coordinate checks. Keep application schema changes outside this workflow.
+
+Surrealism is experimental here. Use [the CLI guide](https://surrealdb.com/docs/reference/cli/ext) to match SDK, target, package and server policy. An unsigned extension belongs only in an isolated development environment. A Cargo build cannot verify loading. Consult [time functions](https://surrealdb.com/docs/reference/query-language/functions/database-functions/time), [spatial queries](https://surrealdb.com/docs/learn/data-models/geospatial/spatial-queries) and [EXPLAIN](https://surrealdb.com/docs/reference/query-language/statements/explain).
