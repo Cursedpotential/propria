@@ -6,7 +6,7 @@ import os
 import re
 import secrets
 from collections import deque
-from contextlib import asynccontextmanager
+from contextlib import aclosing, asynccontextmanager
 from pathlib import Path, PurePosixPath
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -190,6 +190,17 @@ class Library:
                 task.cancel()
             await asyncio.gather(*pending, return_exceptions=True)
 
+    async def checksum_blocks(self, path, revision, size, *, concurrency, limit):
+        digest = hashlib.sha256()
+        length = 0
+        async with aclosing(self.revision_blocks(
+            path, revision, size, concurrency=concurrency, limit=limit,
+        )) as blocks:
+            async for block in blocks:
+                digest.update(block)
+                length += len(block)
+        return digest.hexdigest(), length
+
     async def checksum(self, path, revision):
         digest, count = hashlib.sha256(), 0
         async with self.read(path, revision) as response:
@@ -235,7 +246,7 @@ class VaultClient(Library):
             yield cls(client, config, config["library"])
 
 
-async def copy_verified(library, store, src, target):
+async def copy_verified(library, store, src, target, *, checksum_reader=None):
     """Reconcile an existing file or stream its pinned original and verify the revision."""
     digest = hashlib.sha256()
     count = 0
@@ -253,7 +264,8 @@ async def copy_verified(library, store, src, target):
     else:
         await library.upload(target, chunks(), src["size"])
     commit = (await library.api())["head_commit_id"]
-    checksum, length = await library.checksum(target, commit)
+    verify = checksum_reader or library.checksum
+    checksum, length = await verify(target, commit)
     if (count != src["size"] or length != count or checksum != digest.hexdigest()
             or src.get("sha256") and checksum != src["sha256"]):
         raise ValueError("Source and destination verification failed")
