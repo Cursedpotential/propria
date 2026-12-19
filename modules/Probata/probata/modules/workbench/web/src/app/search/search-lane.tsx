@@ -9,16 +9,15 @@ import { Button } from "@/components/ui/button";
 import { searchLane } from "@/lib/search-client";
 import {
   LANE_STEPS,
+  SEARCH_SCOPES,
   formatDistance,
   formatSize,
   groupMeaningRows,
   type LaneKind,
   type QualityView,
   type SearchRow,
+  type SearchScope,
 } from "@/lib/search-model";
-
-const MEANING_NOTE =
-  "Meaning search covers the 5,797 files that have vectors today; name search covers all 2,454,452 files.";
 
 export interface LaneEntry {
   row: SearchRow;
@@ -32,16 +31,17 @@ export function SearchLane(props: {
   selectedPath: string | null;
   selectedLane: LaneKind | null;
   quality: QualityView;
+  scope: SearchScope;
   onSelect: (entry: LaneEntry, lane: LaneKind) => void;
   onRows: (lane: LaneKind, entries: LaneEntry[]) => void;
 }) {
-  const { kind, q, selectedPath, selectedLane, quality, onSelect, onRows } = props;
+  const { kind, q, selectedPath, selectedLane, quality, scope, onSelect, onRows } = props;
   const meaning = kind === "vectors";
   const [step, setStep] = useState(0);
   const limit = LANE_STEPS[step];
   const result = useQuery({
-    queryKey: ["find7-search", kind, q, limit, quality],
-    queryFn: ({ signal }) => searchLane(q, kind, limit, signal, quality),
+    queryKey: ["find7-search", kind, q, limit, quality, scope],
+    queryFn: ({ signal }) => searchLane(q, kind, limit, signal, quality, scope),
     enabled: q.length > 0,
     retry: false,
     staleTime: 30_000,
@@ -59,7 +59,10 @@ export function SearchLane(props: {
   const total = meaning ? items.length : entries.length;
   const canMore = !!result.data && items.length >= limit && step < LANE_STEPS.length - 1;
   const atCap = !!result.data && items.length >= limit && step === LANE_STEPS.length - 1;
-  const title = meaning ? "By meaning" : "By name or path";
+  const title = meaning ? "By content" : "By name or path";
+  const unavailable = Object.entries(result.data?.scope_status ?? {})
+    .filter(([, status]) => !status.available)
+    .map(([name]) => SEARCH_SCOPES[name as SearchScope] ?? name);
 
   const move = (event: KeyboardEvent<HTMLUListElement>) => {
     if (event.key !== "ArrowDown" && event.key !== "ArrowUp") return;
@@ -87,21 +90,23 @@ export function SearchLane(props: {
                 : result.isError
                   ? "Unavailable"
                   : meaning
-                    ? `${entries.length.toLocaleString()} files from ${total.toLocaleString()} matching chunks`
+                    ? `${entries.length.toLocaleString()} results`
                     : `${total.toLocaleString()} shown`}
           </span>
         </div>
-        {meaning && <p className="mt-1 text-xs text-pw-text-muted">{MEANING_NOTE}</p>}
+        {unavailable.length > 0 && (
+          <p className="mt-1 text-xs text-pw-text-muted">Unavailable: {unavailable.join(", ")}</p>
+        )}
       </header>
       {result.isError && (
         <p className="px-3 py-3 text-sm text-pw-danger" role="alert">
-          {meaning ? "Meaning search" : "Name search"} unavailable:{" "}
+          {meaning ? "Content search" : "Name search"} unavailable:{" "}
           {result.error instanceof Error ? result.error.message : "the search did not answer."}
         </p>
       )}
       {result.data && !entries.length && (
         <p className="px-3 py-3 text-sm text-pw-text-muted">
-          {meaning ? "No file with vectors matched these words." : "No file name or path matched these words."}
+          {meaning ? "No available content matched these words." : "No file name or path matched these words."}
         </p>
       )}
       {entries.length > 0 && (

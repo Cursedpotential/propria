@@ -11,6 +11,7 @@ import {
   type LaneKind,
   type QualityView,
   type SearchResponse,
+  type SearchScope,
 } from "@/lib/search-model";
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
@@ -22,7 +23,7 @@ export function searchLane(
   limit: number,
   signal?: AbortSignal,
   quality: QualityView = "good",
-  scope?: "external"
+  scope?: SearchScope
 ) {
   const query = new URLSearchParams({ q, kind, limit: String(limit), quality });
   if (scope) query.set("scope", scope);

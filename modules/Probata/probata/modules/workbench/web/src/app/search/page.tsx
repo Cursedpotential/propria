@@ -7,7 +7,7 @@ import { useCallback, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-import { QUALITY_VIEWS, qualityView, type LaneKind } from "@/lib/search-model";
+import { QUALITY_VIEWS, SEARCH_SCOPES, qualityView, searchScope, type LaneKind } from "@/lib/search-model";
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
@@ -52,6 +52,7 @@ export default function SearchPage() {
   const selLane: LaneKind | null =
     params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
   const quality = qualityView(params.get("quality"));
+  const scope = searchScope(params.get("scope"));
   const [loaded, setLoaded] = useState<Loaded>({ names: null, vectors: null });
   const onRows = useCallback(
     (lane: LaneKind, entries: LaneEntry[]) =>
@@ -78,11 +79,15 @@ export default function SearchPage() {
     <div className="mx-auto max-w-[96rem] space-y-4 p-4">
       <div>
         <h1 className="text-xl font-semibold">Search</h1>
-        <p className="text-sm text-pw-text-muted">
-          Find files by what they are called and by what they are about. Search only reads; it changes nothing.
-        </p>
       </div>
       <SearchBox key={q} initial={q} onSubmit={submit} />
+      <label className="flex items-center gap-2 text-sm">
+        Search in
+        <select className="rounded border bg-pw-surface p-1" value={scope}
+          onChange={(event) => go({ scope: event.target.value, sel: null, lane: null }, false)}>
+          {Object.entries(SEARCH_SCOPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        </select>
+      </label>
       <div role="radiogroup" aria-label="Copy quality" className="flex flex-wrap gap-2 text-sm">
         {QUALITY_VIEWS.map((view) => (
           <label key={view.value} className="flex items-center gap-1.5">
@@ -103,6 +108,7 @@ export default function SearchPage() {
             kind="names"
             q={q}
             quality={quality}
+            scope={scope}
             selectedPath={selPath}
             selectedLane={selLane}
             onSelect={select}
@@ -112,6 +118,7 @@ export default function SearchPage() {
             kind="vectors"
             q={q}
             quality={quality}
+            scope={scope}
             selectedPath={selPath}
             selectedLane={selLane}
             onSelect={select}

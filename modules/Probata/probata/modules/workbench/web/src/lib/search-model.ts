@@ -3,7 +3,9 @@
  * Byline: Claude Code · Sonnet 5.5 · 2026-11-10 (Find-7).
  */
 export interface SearchRow {
-  match: "vector" | "name";
+  match: "vector" | "name" | "body";
+  open_url?: string;
+  snippet?: string | null;
   /** Distance for meaning rows (lower is closer); null for name rows. */
   score: number | null;
   path: string;
@@ -26,9 +28,24 @@ export interface SearchRow {
   twin_of?: string | null;
 }
 
+export const SEARCH_SCOPES = {
+  file_system: "All sources",
+  external: "Holdings",
+  cells: "Cell vault",
+  platform: "Ingested and placed",
+  analysis: "Ingested records",
+} as const;
+export type SearchScope = keyof typeof SEARCH_SCOPES;
+
+export function searchScope(value: string | null): SearchScope {
+  return value && Object.hasOwn(SEARCH_SCOPES, value) ? value as SearchScope : "file_system";
+}
+
 export interface SearchResponse {
   backend: string;
   items: SearchRow[];
+  has_more?: boolean;
+  scope_status?: Partial<Record<SearchScope, { available: boolean }>>;
 }
 /** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. ``intact_twin``: a scrambled content's
  * intact twin and its copies (never in ``items``). Both absent from an API deployed before 2026-11-24. */
