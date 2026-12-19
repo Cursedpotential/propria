@@ -14,6 +14,8 @@ import io
 import json
 import struct
 import zipfile
+from collections import Counter
+from unicodedata import normalize
 from urllib.parse import unquote, urlsplit
 
 import httpx
@@ -92,7 +94,30 @@ def member_plan(archive: zipfile.ZipFile, selected: str, expected_size: int) -> 
     return entries
 
 
-async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | None:
+def extraction_member_paths(entries: list[zipfile.ZipInfo]) -> dict[int, str]:
+    """Keep native names; retain exact duplicate and file/directory variants separately."""
+    files = [(ordinal, entry.filename) for ordinal, entry in enumerate(entries) if not entry.is_dir()]
+    keys = {ordinal: normalize("NFC", path).casefold() for ordinal, path in files}
+    counts = Counter(keys.values())
+    directories = set()
+    for entry in entries:
+        segments = normalize("NFC", entry.filename).casefold().split("/")
+        directories.update("/".join(segments[:i]) for i in range(1, len(segments)))
+    return {
+        ordinal: (
+            f"Extracted/.variants/{ordinal}/{path}"
+            if counts[keys[ordinal]] > 1 or keys[ordinal] in directories
+            or keys[ordinal].split("/", 1)[0] == ".variants"
+            else f"Extracted/{path}"
+        )
+        for ordinal, path in files
+    }
+
+
+async def read_manifest(
+    writer: B2ContainerArtifact, expected: dict, *, package_layout: bool = False,
+    pinned_version: str | None = None,
+) -> dict | None:
     """Reopen a completed extraction manifest for idempotent retries; never read member bodies.
 
     Inputs: manifest destination and immutable original selection. Output: existing
@@ -101,9 +126,10 @@ async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | N
     """
     from propria_containerkit.locations import primary_storage_scheme
 
+    pin = {"VersionId": pinned_version} if pinned_version else {}
     try:
         head = await asyncio.to_thread(
-            writer.client.head_object, Bucket=writer.bucket, Key=writer.key
+            writer.client.head_object, Bucket=writer.bucket, Key=writer.key, **pin
         )
     except FileNotFoundError:
         return None
@@ -116,7 +142,10 @@ async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | N
             return None
         raise
     version, size = head.get("VersionId"), head.get("ContentLength")
-    if not version or type(size) is not int or not 0 <= size <= MANIFEST_BYTES:
+    if (
+        not version or (pinned_version and pinned_version != version)
+        or type(size) is not int or not 0 <= size <= MANIFEST_BYTES
+    ):
         raise ValueError("Extracted package manifest has no bounded exact version")
     answer = await writer.call(
         "get_object", Bucket=writer.bucket, Key=writer.key, VersionId=version
@@ -129,7 +158,11 @@ async def read_manifest(writer: B2ContainerArtifact, expected: dict) -> dict | N
     if answer.get("VersionId") != version or len(data) != size:
         raise ValueError("Extracted package manifest readback differs")
     manifest = json.loads(data)
-    if manifest.get("contract") != CONTRACT or manifest.get("selection") != expected:
+    selection = manifest.get("selection")
+    if package_layout and isinstance(selection, dict):
+        # The same immutable archive can feed multiple processing generations.
+        selection = {**selection, "generation_id": expected["generation_id"]}
+    if manifest.get("contract") != CONTRACT or selection != expected:
         raise ValueError(
             "Existing extraction manifest belongs to a different immutable source selection"
         )
@@ -178,7 +211,7 @@ def extraction_receipt(manifest: dict, ref: dict) -> dict:
     }
 
 
-def manifest_destination(client, container_id: str, source, request: dict):
+def manifest_destination(client, container_id: str, source, request: dict, *, package_folder=None):
     """Derive a retry-stable manifest locator from immutable original and generation refs."""
     selection = {
         k: request[k]
@@ -199,7 +232,8 @@ def manifest_destination(client, container_id: str, source, request: dict):
         request["generation_id"],
         area="extracted",
         operation_ref=operation,
-        relative_name="manifest.json",
+        package_folder=package_folder,
+        relative_name=".PACK/extraction.json" if package_folder is not None else "manifest.json",
         content_type="application/json",
     )
     return writer, selection, operation
@@ -218,7 +252,20 @@ async def verify_prepared(client, source, request: dict, prepared: dict) -> None
     writer, selection, _ = manifest_destination(
         client, source.metadata["container_id"], source, request
     )
-    if not isinstance(prepared, dict) or await read_manifest(writer, selection) != prepared:
+    ref = (prepared.get("manifest_ref") if isinstance(prepared, dict) else None) or {}
+    package_layout = ref.get("key") != writer.key
+    if package_layout:
+        listing = await package_members(source.unit_id)
+        if listing and listing["container_id"] == source.metadata["container_id"] and listing.get("package_folder"):
+            writer, selection, _ = manifest_destination(
+                client, listing["container_id"], source, request,
+                package_folder=listing["package_folder"],
+            )
+    version = ref.get("provider_version_id")
+    if (
+        not version or ref.get("key") != writer.key or ref.get("bucket") != writer.bucket
+        or await read_manifest(writer, selection, package_layout=package_layout, pinned_version=version) != prepared
+    ):
         raise ApplicationError(
             "Prepared native input differs from its extraction manifest", non_retryable=True
         )
@@ -285,6 +332,13 @@ async def _materialize_archive(request: dict) -> dict:
         writer_args = (client, listing["container_id"], source.unit_id, request["generation_id"])
         if existing := await read_manifest(manifest_writer, selection):
             return existing
+        package_folder = listing.get("package_folder")
+        if package_folder is not None:
+            manifest_writer, selection, operation = manifest_destination(
+                client, listing["container_id"], source, request, package_folder=package_folder,
+            )
+            if existing := await read_manifest(manifest_writer, selection, package_layout=True):
+                return existing
         # The exact URI and immutable version above already matched Studio's current placement.
         # Discovery roots describe incoming files and do not authorize reads of placed archives.
         location = urlsplit(source.source_ref)
@@ -316,6 +370,7 @@ async def _materialize_archive(request: dict) -> dict:
                 raise
             try:
                 entries = member_plan(archive, selected, selected_size)
+                output_paths = extraction_member_paths(entries) if package_folder is not None else {}
                 members = []
                 for ordinal, entry in enumerate(entries):
                     record = {
@@ -330,7 +385,8 @@ async def _materialize_archive(request: dict) -> dict:
                             *writer_args,
                             area="extracted",
                             operation_ref=operation,
-                            relative_name=f"members/{ordinal}/{entry.filename}",
+                            package_folder=package_folder,
+                            relative_name=output_paths.get(ordinal, f"members/{ordinal}/{entry.filename}"),
                         )
                         handle = await asyncio.to_thread(archive.open, entry)
                         try:
