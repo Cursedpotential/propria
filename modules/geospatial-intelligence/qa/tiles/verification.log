@@ -1,0 +1,2 @@
+Baseline emitted a GeoJSON directory with an unclipped line and a false-positive antimeridian candidate
+Verified 7 repeatable XYZ tiles, clipping, wrap, source SHA-256 and feature references

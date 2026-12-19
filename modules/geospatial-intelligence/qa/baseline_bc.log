@@ -1,0 +1,4 @@
+B [{'alert_type': 'ping_pong_oscillation', 'ts_start': '1970-01-01T00:00:00+00:00', 'ts_end': '1970-01-01T00:10:00+00:00', 'loc_a': [0.0, 0], 'loc_b': [0.005396, 0], 'raw_dist_m': 600.0, 'conservative_dist_m': 525.0, 'implied_speed_kmh': 7.2, 'bounce_cycles': 1, 'confidence': 0.92, 'record_hash': '36b90c9972df416b'}] {'inferred_device_1': 3}
+C 1 [] {'inferred_device_1': 2} adjusted speed with floor 1170.0
+C 0 [] {'inferred_device_1': 2} adjusted speed with floor 1170.0
+C -1 [] {'inferred_device_1': 2} adjusted speed with floor 1170.0

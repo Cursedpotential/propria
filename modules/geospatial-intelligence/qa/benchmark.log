@@ -1,0 +1,7 @@
+Linux-7.0.0-44-generic-x86_64-with-glibc2.39 3.12.3 2.0.1
+model name	: AMD EPYC 7642 48-Core Processor
+logical CPUs visible 4 MemTotal:        8127296 kB
+one thread, no indexes, in-memory generated table, first statement followed by five warm calls, OS cache untouched
+CREATE TABLE batch AS SELECT i AS ordinal, i%16 AS source_id, (i%7<>0) AS accepted FROM range(100000) t(i)
+SELECT source_id,count(*),countif(accepted) FROM batch GROUP BY source_id ORDER BY source_id
+first ms 23.108785 warm ms [3.656714, 2.912445, 2.417053, 2.509774, 2.72769] warm median ms 2.72769

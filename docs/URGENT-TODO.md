@@ -155,3 +155,11 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [x] TASK-330. Publish the initial Marmot catalog from SurrealDB and PostgreSQL. The existing owner login searched and resolved eight technical assets, including the supplied Drive inventory aggregate. An identical replay preserved the eight IDs.
 
 - [ ] TASK-330. Extend Elasticsearch across approved sources with full text, BM25 and semantic ranking. Use Filestash for file access. The supplied December 17 Drive inventory declares 372,055 observations. Preserve the export as historical observations and verify actual native revisions before publishing reopenable results. The existing Seafile Elasticsearch filename route is verified. Finish authorized Platform and Holdings search. The owner described Spacedrive as optional.
+
+### Geospatial Intelligence • TASK-341 • 2026-12-18
+
+- [x] Review the current Engram plugin discussions before private release. Use hosted Code Mode, the MCP workspace and one private client binding.
+- [x] Replace the catalog adapter with write-capable Geo Code Mode. Verify committed template writes and transaction rollback on the fresh target.
+- [x] Reparse the matching original. Check and remove both legacy databases after isolated recovery and verify the new account has no legacy binding.
+- [ ] Replace the retired Propria API source and report bindings as part of application work. Both old routes return 500 after the approved retirement.
+- [ ] Verify Dawarich with approved API authentication. Confirm execution in Claude after the connector's OAuth and tool discovery pass.

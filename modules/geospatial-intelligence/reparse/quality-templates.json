@@ -1,0 +1,27 @@
+[
+  {
+    "name": "source_census",
+    "summary": "Count every source segment once by provider class and disposition.",
+    "sql": "SELECT kind, status, count() AS occurrences FROM segment GROUP BY kind, status;"
+  },
+  {
+    "name": "event_census",
+    "summary": "Compare typed event counts with source segment counts, keeping timeline memories separate.",
+    "sql": "SELECT kind, status, count() AS occurrences FROM provider_event GROUP BY kind, status;"
+  },
+  {
+    "name": "sample_precision",
+    "summary": "Preserve provider fractional-second precision and count each path point independently.",
+    "sql": "SELECT normalized.time.precision_digits AS digits, count() AS samples FROM path_point GROUP BY normalized.time.precision_digits;"
+  },
+  {
+    "name": "path_accounting",
+    "summary": "Report within-path object repeats and timestamp ties independently. No occurrence is dropped.",
+    "sql": "SELECT count() AS paths, math::sum(point_count) AS samples, math::sum(exact_repeats) AS exact_repeats, math::sum(ties) AS ties FROM path_quality GROUP ALL;"
+  },
+  {
+    "name": "sampling_sensitivity",
+    "summary": "Compare total adjacent time support at three gap limits in nanoseconds. Sums over separate paths can overlap. No continuous presence claim.",
+    "sql": "SELECT math::sum(support_ns_by_max_gap_s.`30`) AS gap30_ns, math::sum(support_ns_by_max_gap_s.`60`) AS gap60_ns, math::sum(support_ns_by_max_gap_s.`300`) AS gap300_ns FROM path_quality GROUP ALL;"
+  }
+]

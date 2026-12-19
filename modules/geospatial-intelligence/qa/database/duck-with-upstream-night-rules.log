@@ -1,0 +1,31 @@
+historical explode_timeline_duckdb.sql 2.0.1
+ConversionException Conversion Error: invalid timestamp field format: "bad", expected format is (YYYY-MM-DD HH:MM[:SS[.US]][±HH[:MM[:SS]]| ZONE])
+historical explode_timeline_duckdb_hardened.sql 2.0.1
+sources, unique content digests, raw segments, points, exceptions [3, 2, 13, 15, 6]
+exception reasons [('empty timelinePath array (0 points)', 2), ('missing or invalid startTime', 2), ('unknown segment shape: [startTime, endTime, unknown]', 2)]
+reversed paths (2,)
+point route [(1, '2024-01-01T00:00:59.900001Z', True, 33.0, 44.0), (2, '2024-01-01T00:00:59.900001Z', True, 33.0, 44.0), (3, '2024-01-01T00:00:59.900001Z', False, None, None), (4, 'bad', True, 33.0, 44.0), (5, '2024-01-01T00:00:59.900001Z', False, None, None), (6, '2024-01-01T00:00:59.900002Z', True, 33.0, 44.0)]
+patched point SELECT eligible sequence [(1, 1), (1, 2), (1, 6), (3, 1)]
+patched point SELECT retained numeric out-of-bounds []
+null visit identifier (2,)
+patched explode_timeline_duckdb.sql 2.0.1
+sources, unique content digests, raw segments, points, exceptions [3, 2, 13, 15, 6]
+exception reasons [('empty timelinePath array (0 points)', 2), ('missing or invalid startTime', 2), ('unknown segment shape: [startTime, endTime, unknown]', 2)]
+reversed paths (2,)
+point route [(1, '2024-01-01T00:00:59.900001Z', True, 33.0, 44.0), (2, '2024-01-01T00:00:59.900001Z', True, 33.0, 44.0), (3, '2024-01-01T00:00:59.900001Z', False, None, None), (4, 'bad', True, 33.0, 44.0), (5, '2024-01-01T00:00:59.900001Z', False, None, None), (6, '2024-01-01T00:00:59.900002Z', True, 33.0, 44.0)]
+patched point SELECT eligible sequence [(1, 1), (1, 2), (1, 6), (3, 1)]
+patched point SELECT retained numeric out-of-bounds []
+null visit identifier (2,)
+ok    ['same.json'] sha256 7e54d072835f…
+      geo_visit      duckdb       0  surreal       0
+      geo_activity   duckdb       0  surreal       0
+      geo_path       duckdb       1  surreal       1
+      geo_point      duckdb       1  surreal       1
+      geo_exception  duckdb       0  surreal       0
+      fn::geo_build_index               0s  {"activities": 0, "points": 1, "visits": 0}
+      fn::geo_build_visits              0s  0
+      fn::geo_build_activities          0s  0
+      fn::geo_build_points              0s  {"duplicates": 0, "points": 1}
+patched loader blocked Could not cast into `duration` using input `'-Infinitys'`
+actual patched loader row serializer and insert_batches; raw, filtered expected, inserted 7 4 4
+actual readback source order and epoch nanos [(1, 1, 1704067259900001000), (1, 2, 1704067259900001000), (1, 6, 1704067259900002000), (3, 1, 1704067259900001000)]

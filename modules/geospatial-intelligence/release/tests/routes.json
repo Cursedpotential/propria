@@ -1,0 +1,32 @@
+[
+  {
+    "name": "geospatial-intelligence",
+    "prompt": "Plan a geospatial workflow from an export to a map",
+    "operation": "inspect_json"
+  },
+  {
+    "name": "geospatial-data-pipeline",
+    "prompt": "Reconcile duplicate occurrences in two JSON exports",
+    "operation": "reconcile"
+  },
+  {
+    "name": "spatial-database-engineering",
+    "prompt": "Inspect a SurrealQL spatial index plan",
+    "operation": "explain_demo"
+  },
+  {
+    "name": "spatiotemporal-analysis",
+    "prompt": "Estimate interval coverage across overlapping exports",
+    "operation": "coverage"
+  },
+  {
+    "name": "geospatial-visualization",
+    "prompt": "Simplify GeoJSON lines for a MapLibre display layer",
+    "operation": "simplify"
+  },
+  {
+    "name": "geomaster",
+    "prompt": "Calculate NDVI from satellite reflectance",
+    "operation": "ndvi"
+  }
+]
