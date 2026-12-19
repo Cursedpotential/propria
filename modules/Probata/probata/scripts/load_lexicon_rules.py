@@ -142,7 +142,7 @@ def build_records(rules_dir: Path, matter_id: str | None, matter_terms: set[str]
         for canonical, variants in var_data.items():
             canon_s = str(canonical).strip()
             is_matter = canon_s.lower() in matter_terms
-            if is_matter and not m_bucket:
+            if is_matter and m_bucket is None:
                 continue
             target_bucket, target_scope, target_pack = (
                 (m_bucket, m_scope, "matter-variants") if is_matter else (g_bucket, "global", "conflict-variants")

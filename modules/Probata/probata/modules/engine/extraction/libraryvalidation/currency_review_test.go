@@ -57,6 +57,8 @@ func currencyReviewFixture(t *testing.T) (*CurrencyReviewService, CurrencyReview
 }
 
 func TestCurrencyCreatorVerifiesRetainedEvidenceAndIndependentAuthority(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	s, approval, repo, calls := currencyReviewFixture(t)
 	evidence, err := s.CommitApprovedReview(t.Context(), approval)
 	require.NoError(t, err)

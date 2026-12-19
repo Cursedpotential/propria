@@ -25,7 +25,7 @@ func (m *memoryArtifacts) Put(_ context.Context, _ string, body []byte, _ string
 	defer m.mu.Unlock()
 	hash := Hash(body)
 	version := "fixture-" + strings.TrimPrefix(hash, "sha256:")
-	uri := "b2://fixture/validation/" + strings.TrimPrefix(hash, "sha256:") + "?versionId=" + version
+	uri := "gdrive://derivatives/validation/" + strings.TrimPrefix(hash, "sha256:") + "?versionId=" + version
 	m.bodies[uri] = append([]byte(nil), body...)
 	return ArtifactRef{URI: uri, VersionID: version, SHA256: hash, Bytes: int64(len(body))}, nil
 }
@@ -109,6 +109,8 @@ func runClaim(t *testing.T, s *Service, plan Plan, index int) StepResult {
 }
 
 func TestFullValidationOperationBindsEveryClaimAndPreservesPersonalFields(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	s, repo, _ := serviceFixture(t)
 	before, _ := json.Marshal(repo.proposal.ProposedRecord)
 	plan, err := s.Prepare(t.Context(), repo.proposal.ID)
@@ -183,6 +185,8 @@ func TestProvisionalCurrencyAndFetch403NeverPassProposal(t *testing.T) {
 }
 
 func TestFailedUnprocessedDuplicatedAndMisalignedClaims(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	s, repo, _ := serviceFixture(t)
 	repo.proposal.Citations = append(repo.proposal.Citations, repo.proposal.Citations[0])
 	plan, err := s.Prepare(t.Context(), repo.proposal.ID)
@@ -288,6 +292,8 @@ func TestAuthenticatedCheckCannotBeAlteredWithoutSigningKey(t *testing.T) {
 }
 
 func TestNewWorkflowAttemptCanReplaceBlockedReceiptAfterTrustedCurrencyReview(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	s, repo, store := serviceFixture(t)
 	currency := repo.records["library_currency:mcr3215"]
 	delete(repo.records, currency.ID)

@@ -33,7 +33,9 @@ func TestSourcePlacementAdmissionRegistrationAndFailureClassification(t *testing
 	if !errors.As(e, &app) || !app.NonRetryable() || app.Type() != "needs_placement" {
 		t.Fatalf("missing proof not actionable nonretryable %v", e)
 	}
-	in := proffer.SourcePlacementAdmissionInput{SourceRef: "b2://bucket/SourceCorpus/documents/unit/file.txt?versionId=version-1", Proof: &placement.AdmissionRequest{UnitID: "unit", ContentVersion: "received-v1", MemberRevision: 1, ReceiptID: "receipt:1", MemberIDs: []string{"file"}}}
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
+	in := proffer.SourcePlacementAdmissionInput{SourceRef: "gdrive://derivatives/SourceCorpus/documents/unit/file.txt?versionId=version-1", Proof: &placement.AdmissionRequest{UnitID: "unit", ContentVersion: "received-v1", MemberRevision: 1, ReceiptID: "receipt:1", MemberIDs: []string{"file"}}}
 	e = a.Admit(context.Background(), in)
 	if !errors.Is(e, placement.ErrUnavailable) {
 		t.Fatalf("nil gate not explicitly unavailable %v", e)

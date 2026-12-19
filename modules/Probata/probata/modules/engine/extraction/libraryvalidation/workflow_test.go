@@ -14,6 +14,8 @@ import (
 )
 
 func TestTemporalFullOperationCarriesOnlyBoundedReferences(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	s, repo, _ := serviceFixture(t)
 	var suite testsuite.WorkflowTestSuite
 	env := suite.NewTestWorkflowEnvironment()
