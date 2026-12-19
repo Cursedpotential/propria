@@ -56,7 +56,7 @@ async def _cells(request: Request, q: str, kind: str, limit: int) -> dict:
             trees[cell_id] = {item["key"]: item for item in tree["files"] if item["kind"] == "vault_file"}
         item = trees[cell_id].get(path)
         if (item is None or item["bucket"] != result["library"] or
-                (hit["size"] is not None and item["size"] != hit["size"])):
+                (hit.get("size") is not None and item["size"] != hit["size"])):
             continue
         open_query = urlencode({"path": item["path"], "operation": item["operation"]})
         rows.append({
@@ -91,6 +91,10 @@ async def _analysis(request: Request, q: str, kind: str, limit: int) -> dict:
             "engine": "surrealdb", "coverage": "message_bodies"}
 
 
+async def _empty(engine: str) -> dict:
+    return {"items": [], "has_more": False, "engine": engine}
+
+
 async def search(request: Request, subject: str, q: str, kind: str, limit: int, scope: str,
                  quality: str) -> dict:
     from app.service import holdings_search
@@ -102,9 +106,9 @@ async def search(request: Request, subject: str, q: str, kind: str, limit: int, 
         queries["external"] = holdings_search.search(
             subject=subject, query=q, kind=kind, limit=limit, quality=quality, cursor=None)
     if scope in ("file_system", "platform", "cells"):
-        queries["cells"] = _cells(request, q, kind, limit)
+        queries["cells"] = _empty("elasticsearch") if quality == "bad" else _cells(request, q, kind, limit)
     if scope in ("file_system", "platform", "analysis"):
-        queries["analysis"] = _analysis(request, q, kind, limit)
+        queries["analysis"] = _empty("surrealdb") if quality == "bad" else _analysis(request, q, kind, limit)
     pages = await asyncio.gather(*queries.values(), return_exceptions=True)
     status = {}
     batches = []
