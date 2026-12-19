@@ -1,19 +1,28 @@
 """Load a verified, immutable Timeline ledger into the dedicated fresh database.
-Usage: python3 load_fresh.py <ledger directory> <original file> <configured profile>.
-Set GEO_RUNTIME_CONFIG to the private deployment configuration.
+Usage: python3 load_fresh.py <ledger directory> <original file> <configured profile/namespace/database>.
+Set GEO_CONNECTIONS_FILE to the private hosted connection registry.
 """
 import sys, json, pathlib, hashlib, collections, requests
 
-sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "hosted"))
-from runtime_config import deployment, load_config, surreal_connection
+root = pathlib.Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(root / "hosted"), str(root / "release")]
+from adapter import credential, selection
 
 LEDGER, SOURCE = map(pathlib.Path, sys.argv[1:3])
-binding = deployment(load_config(), sys.argv[3], engine="surrealdb")
-endpoint, headers, auth = surreal_connection(binding)
+binding, profile = selection(sys.argv[3])
+if binding.engine != "surrealdb" or (binding.auth_namespace, binding.auth_database) != (profile.namespace, profile.database):
+    raise ValueError("Select the dedicated database-scoped import binding.")
+endpoint = binding.endpoint
 client = requests.Session()
 client.trust_env = False
-client.auth = auth
-client.headers.update(headers)
+client.auth = (binding.username, credential(binding))
+client.headers.update({
+    "Accept": "application/json",
+    "Surreal-NS": profile.namespace,
+    "Surreal-DB": profile.database,
+    "Surreal-Auth-NS": binding.auth_namespace,
+    "Surreal-Auth-DB": binding.auth_database,
+})
 
 def query(sql, **params):
     r = client.post(endpoint,json={'method':'query','params':[sql,params],'id':1},timeout=90,allow_redirects=False)
@@ -34,7 +43,7 @@ def rows(file):
     with (LEDGER/(file+'.ndjson')).open(encoding='utf8') as f:
         for line in f: yield json.loads(line)
 
-if query("RETURN [session::ns(), session::db()];") != [[binding["namespace"], binding["database"]]]:
+if query("RETURN [session::ns(), session::db()];") != [[profile.namespace, profile.database]]:
     raise RuntimeError("Database scope does not match the configured import target.")
 manifest=json.loads((LEDGER/'manifest.json').read_bytes())
 source,=manifest['sources']

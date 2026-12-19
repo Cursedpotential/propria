@@ -14,15 +14,9 @@ The private server uses one OAuth endpoint through ContextForge at https://geo.m
 
 ## Runtime configuration
 
-Set `GEO_RUNTIME_CONFIG` to the path of one private JSON file on the existing Geo host. Keep the file and the credentials it references outside Git and the portable package. Install `hosted/runtime_config.py` with the hosted adapter and server. The reparse command uses the same file.
+Use the [hosted connection registry](DYNAMIC-CONNECTIONS.md) for the hosted adapter and the reparse loader. The loader uses the same explicit target name and requires its existing database-scoped authentication binding.
 
-- `gateway` contains `key_file`, `allowed_hosts` and `allowed_origins`.
-- `deployments` maps operator-selected profile names to bindings. Every binding contains a `label` and an `engine`.
-- A `surrealdb` binding contains `rpc_url`, `namespace`, `database`, `username` and `password_file`. Use `password_file_key` if that private file stores the value as a single NAME=value pair.
-- A `dawarich` binding contains `places_url` and `token_file`. Use `token_file_key` for the same file format.
-- Discover the available profile names through `deployments`. Pass the selected name to `connect`, `query` or `verify_writes`. SurrealDB access remains scoped to the selected profile's existing database account.
-
-The release receipts above and below describe the December 18 deployment. Runtime configuration integration requires verification against the existing approved profiles before the next release.
+The release receipts describe the December 18 deployment. Verify runtime configuration and existing authorized targets before releasing the updated source.
 
 ## What was rebuilt
 

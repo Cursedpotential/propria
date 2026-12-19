@@ -101,7 +101,7 @@ addEventListener('message', event => {
   else request.resolve(msg.result);
 });
 const ready = embedded ? rpc('ui/initialize', {
-  appInfo:{name:'Geospatial Intelligence',version:'1.0.0'},
+  appInfo:{name:'Geospatial Intelligence',version:'1.0.3'},
   appCapabilities:{availableDisplayModes:['inline']},
   protocolVersion:'2026-01-26'
 },4500).then(() => {

@@ -6,19 +6,22 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path[:0] = [str(ROOT.parent / "lib"), str(ROOT)]
 os.environ.update(OPENBLAS_NUM_THREADS="1", OMP_NUM_THREADS="1", MKL_NUM_THREADS="1")
-from adapter import CONFIG
+import adapter
+from registry import RELEASE
 from geo import server
 from starlette.responses import JSONResponse, Response
 from starlette.middleware.base import BaseHTTPMiddleware
 from mcp.server.transport_security import TransportSecuritySettings
 
-gateway = CONFIG["gateway"]
-key = Path(gateway["key_file"]).read_text(encoding="utf-8").strip()
+settings = adapter.registry_config()
+if not settings.gateway_key_file or not settings.allowed_hosts:
+    raise RuntimeError("Configure private gateway and transport settings")
+key = Path(settings.gateway_key_file).read_text().strip()
 if len(key) < 32:
     raise RuntimeError("Missing private gateway binding")
 CARD = {
     "name": "Geospatial Intelligence",
-    "version": "1.0.2",
+    "version": RELEASE,
     "description": "Historical observation quality, cartography and spatial data operations",
     "capabilities": {
         "tools": {},
@@ -30,8 +33,8 @@ app = server.streamable_http_app(
     stateless_http=True,
     json_response=True,
     transport_security=TransportSecuritySettings(
-        allowed_hosts=gateway["allowed_hosts"],
-        allowed_origins=gateway["allowed_origins"],
+        allowed_hosts=settings.allowed_hosts,
+        allowed_origins=settings.allowed_origins,
     ),
 )
 

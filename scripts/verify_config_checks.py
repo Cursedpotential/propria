@@ -35,13 +35,21 @@ def main():
                    for message in violations(path, line)):
             raise SystemExit(f"Missed {expected} in {path}")
 
+    # The old live Geo adapter etched deployment targets into generated schemas.
+    geo_path = "modules/geospatial-intelligence/hosted/adapter.py"
+    if not check_source(geo_path):
+        raise SystemExit("Checker stopped covering Geo hosted adapter")
+    old_geo = git("show", "33652f763eace6d50f399f0b3b399a9c6c8013cf:" + geo_path)
+    if sum(message.startswith("fixed database scope schema") for line in old_geo.splitlines()
+           for message in violations(geo_path, line)) < 2:
+        raise SystemExit("Missed the two historical fixed target schema definitions")
     copies = []
     for path in ("scripts/audit_coolify_exec_env.py", "scripts/stage_coolify_provider_env.py"):
         copies.extend(key for key, name, _ in function_bodies(historical(path).encode(), path)
                       if name == "load_dotenv")
     if len(copies) != 2 or copies[0] != copies[1]:
         raise SystemExit("Missed the copied environment reader")
-    print("Detected all three historical configuration defects and the copied reader.")
+    print("Detected historical configuration defects, fixed Geo target schemas, and the copied reader.")
 
 
 if __name__ == "__main__":
