@@ -13,6 +13,9 @@ import { geoPlaceLabel } from "@/lib/geo-client";
  * layer marks the original fixes behind review signals, independently of display filters.
  */
 import { useEffect, useRef, useState } from "react";
+import { AreaSelect } from "./geo-area-select";
+import { basemapGroups, type FeatureGroup } from "./geo-basemap-features";
+import type { Batch } from "./geo-explore-model";
 import type { GeoHome, GeoLocationChoice, GeoPath, GeoPoint, GeoVisit, GeoActivity } from "@/lib/geo-client";
 import {
   ALIGNMENT_COLORS,
@@ -488,9 +491,17 @@ export function GeoMap({
   playback,
   dual = false,
   signals,
+  onSignal,
   cursorPoint,
   stadiaKey = null,
   scopeKey = "default",
+  box,
+  quiet = false,
+  opacity = 85,
+  features,
+  disabledFeatures,
+  onFeatures,
+  replaying = false,
 }: {
   visits: GeoVisit[];
   activities: GeoActivity[];
@@ -509,10 +520,18 @@ export function GeoMap({
   playback: boolean;
   dual?: boolean;
   signals?: GeoPoint[];
+  onSignal?: (id: string) => void;
   cursorPoint?: GeoPoint;
   stadiaKey?: string | null;
   /** Stable source + applied scope identity; each scope fits once when its first results arrive. */
   scopeKey?: string;
+  box?: { key: string; accept: Batch; close: () => void; partial: boolean };
+  quiet?: boolean;
+  opacity?: number;
+  features?: FeatureGroup[];
+  disabledFeatures?: string[];
+  onFeatures?: (features: FeatureGroup[]) => void;
+  replaying?: boolean;
 }) {
   const container = useRef<HTMLDivElement>(null);
   const mapRef = useRef<MLMap | null>(null);
@@ -523,14 +542,17 @@ export function GeoMap({
   const temporalRef = useRef<{ control: import("maplibre-gl").IControl; layers: string[] } | null>(null);
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
+  const [areaMap, setAreaMap] = useState<MLMap | null>(null);
   const [styleTick, setStyleTick] = useState(0);
   const appliedBasemap = useRef(basemap);
   const appliedKey = useRef(stadiaKey);
   const onSelectRef = useRef(onSelect);
+  const signalRef = useRef(onSignal);
   const locationsRef = useRef(locations);
   // Plugins call back long after mount; keep them on the latest props without recreating the map.
   useEffect(() => {
     onSelectRef.current = onSelect;
+    signalRef.current = onSignal;
     locationsRef.current = locations;
   });
 
@@ -559,6 +581,7 @@ export function GeoMap({
             if (cancelled || mapRef.current !== map) return;
             try {
               addData(map);
+              setAreaMap(map);
               setState("ready");
               setStyleTick((value) => value + 1);
               resolve();
@@ -585,6 +608,10 @@ export function GeoMap({
             const f = event.features?.[0];
             if (!f || handled.has(event.originalEvent)) return;
             handled.add(event.originalEvent);
+            if (layer === "geo-dd-dots" && signalRef.current) {
+              signalRef.current(String(f.properties?.id));
+              return;
+            }
             onSelectRef.current({ kind: f.properties?.kind, id: String(f.properties?.id) });
           });
           map.on("mouseenter", layer, () => {
@@ -771,13 +798,29 @@ export function GeoMap({
     ];
     map.setFilter("geo-track-selected", filter);
     if (map.getLayer("geo-track-direction")) map.setFilter("geo-track-direction", filter);
-    map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? 0.3 : 0.85);
+    map.setPaintProperty("geo-path-lines", "line-opacity", pathId ? Math.min(0.3, opacity / 100) : opacity / 100);
     const cursor = map.getSource("geo-track-cursor") as import("maplibre-gl").GeoJSONSource | undefined;
     const position: [number, number] | null = cursorPoint ? [cursorPoint.lng, cursorPoint.lat] : pathId ? focus : null;
     cursor?.setData(
       fc(position ? [{ type: "Feature", geometry: { type: "Point", coordinates: position }, properties: {} }] : [])
     );
-  }, [selected, cursorPoint, focus, layers.paths, playback, state, styleTick]);
+  }, [selected, cursorPoint, focus, layers.paths, playback, state, styleTick, opacity]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (map && state === "ready" && onFeatures) onFeatures(basemapGroups(map.getStyle().layers));
+  }, [state, styleTick, onFeatures]);
+
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || state !== "ready") return;
+    for (const { name, ids } of features ?? []) {
+      const v = disabledFeatures?.includes(name) ? "none" : "visible";
+      for (const id of ids)
+        if (map.getLayer(id) && (map.getLayoutProperty(id, "visibility") ?? "visible") !== v)
+          map.setLayoutProperty(id, "visibility", v);
+    }
+  }, [features, disabledFeatures, state]);
 
   /** Fit the current result coordinates on request; source refreshes and style/layer changes leave the camera alone. */
   const fitResults = () => {
@@ -914,7 +957,8 @@ export function GeoMap({
           ? (cursorPoint ?? signals?.find((p) => p.id === selected.id) ?? points.find((p) => p.id === selected.id))
           : null;
     if (coord) {
-      map.easeTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 15), duration: 240 });
+      if (replaying) map.jumpTo({ center: [coord.lng, coord.lat] });
+      else map.easeTo({ center: [coord.lng, coord.lat], zoom: Math.max(map.getZoom(), 15), duration: 240 });
       focusedSelection.current = key;
       return;
     }
@@ -933,17 +977,18 @@ export function GeoMap({
     for (const c of coordinates) bounds.extend(c);
     map.fitBounds(bounds, { padding: 64, maxZoom: 16, duration: 700 });
     focusedSelection.current = key;
-  }, [selected, cursorPoint, focus, visits, points, signals, paths, activities, homes, scopeKey, state]);
+  }, [selected, cursorPoint, focus, visits, points, signals, paths, activities, homes, scopeKey, state, replaying]);
 
   return (
-    <div className="pw-geo-map">
-      <div className="pw-geo-overlay" style={{ left: 10, bottom: 32 }}>
+    <div className="pw-geo-map" data-quiet={quiet}>
+      <div className="pw-geo-overlay" hidden={!!box || replaying || quiet} style={{ left: 10, bottom: 32 }}>
         <button
           type="button"
           className="pw-geo-btn"
           disabled={
             state !== "ready" ||
             !(
+              signals?.length ||
               visits.length ||
               paths.some((p) => p.points.length) ||
               points.length ||
@@ -958,6 +1003,17 @@ export function GeoMap({
         </button>
       </div>
       <div ref={container} className="pw-geo-map-canvas" role="region" aria-label="GPS location map" />
+      {box && state === "ready" && areaMap && (
+        <AreaSelect
+          key={box.key}
+          map={areaMap}
+          points={layers.points ? points : []}
+          visits={layers.visits ? visits : []}
+          partial={box.partial}
+          accept={box.accept}
+          close={box.close}
+        />
+      )}
       {state !== "ready" && (
         <p className="pw-geo-map-state" role={state === "error" ? "alert" : "status"}>
           {state === "loading" ? "Loading map…" : `Map failed: ${message}`}
