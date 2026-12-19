@@ -2217,3 +2217,34 @@ body:has(.pw-shell[data-workspace-view="geo"]) .pw-main {
 .gx-alert-count {color:var(--pw-color-text-primary)}
 .gx-host .pw-geo-map-canvas {isolation:isolate}
 .gx-host .pw-geo-layers-body > .gx-rings ~ button {display:block;margin-block:4px}
+
+/* Keep the basemap credits visible independently of the compact MapLibre attribution. */
+.pw-geo-google-attribution {
+  position: absolute;
+  inset: auto 26px 5px 5px;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.5rem;
+  width: fit-content;
+  max-width: calc(100% - 31px);
+  padding: 0.2rem 0.4rem;
+  border-radius: 0.2rem;
+  background: #fff;
+  color: #202124;
+  font: 12px/1.4 Roboto, Arial, sans-serif;
+  pointer-events: none;
+}
+.pw-geo-map[data-google-basemap="true"] .pw-geo-map-export {
+  display: none;
+}
+.pw-geo-basemap-error {
+  position: absolute;
+  left: 0.5rem;
+  bottom: 1.5rem;
+  margin: 0;
+  padding: 0.25rem 0.5rem;
+  background: var(--pw-bg, #1a1e26);
+  color: var(--pw-text, #fff);
+  z-index: 2;
+}
