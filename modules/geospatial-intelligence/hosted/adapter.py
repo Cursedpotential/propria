@@ -54,10 +54,9 @@ def identifier(value):
 
 
 def registry_config():
-    path = os.environ.get("GEO_CONNECTIONS_FILE")
-    if not path:
-        raise ValueError("Configure GEO_CONNECTIONS_FILE in the private hosted runtime")
-    return ConnectionRegistry.model_validate_json(Path(path).read_text())
+    # The service home is an operator-managed mount; callers may explicitly override the file.
+    path = Path(os.environ.get("GEO_CONNECTIONS_FILE", str(Path.home() / "connections.json")))
+    return ConnectionRegistry.model_validate_json(path.read_text())
 
 
 def configured():
