@@ -3,9 +3,28 @@ services:
     image: elasticsearch:8.19.26@sha256:7c241dfffb830f9603c8734dbc8d93e6e010e28bd75fececdf609736c7daeefe
     restart: unless-stopped
     mem_limit: ${SEAFILE_SEARCH_MEMORY:?Set the shared search memory budget}
+    entrypoint:
+      - /bin/bash
+      - -ec
+      - |
+        umask 077
+        mkdir -p config/http-tls
+        printf '%s' "$$ELASTIC_HTTP_KEY_B64" | base64 -d > config/http-tls/key.pem
+        printf '%s' "$$ELASTIC_HTTP_CERT_B64" | base64 -d > config/http-tls/cert.pem
+        printf '%s' "$$ELASTIC_HTTP_CA_B64" | base64 -d > config/http-tls/ca.pem
+        unset ELASTIC_HTTP_KEY_B64 ELASTIC_HTTP_CERT_B64 ELASTIC_HTTP_CA_B64
+        exec /bin/tini -- /usr/local/bin/docker-entrypoint.sh eswrapper
     environment:
       discovery.type: single-node
-      xpack.security.enabled: "false"
+      xpack.security.enabled: "true"
+      xpack.security.autoconfiguration.enabled: "false"
+      xpack.security.http.ssl.enabled: "true"
+      xpack.security.http.ssl.key: http-tls/key.pem
+      xpack.security.http.ssl.certificate: http-tls/cert.pem
+      ELASTIC_PASSWORD: ${ELASTIC_PASSWORD:?Set the Elasticsearch bootstrap password in Coolify}
+      ELASTIC_HTTP_KEY_B64: ${ELASTIC_HTTP_KEY_B64:?Set the Elasticsearch HTTP key in Coolify}
+      ELASTIC_HTTP_CERT_B64: ${ELASTIC_HTTP_CERT_B64:?Set the Elasticsearch HTTP certificate in Coolify}
+      ELASTIC_HTTP_CA_B64: ${ELASTIC_HTTP_CA_B64:?Set the Elasticsearch CA certificate in Coolify}
     volumes:
       - /data/probata/volumes/elasticsearch/data:/usr/share/elasticsearch/data
     networks: [search]
