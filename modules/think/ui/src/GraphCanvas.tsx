@@ -108,7 +108,7 @@ function makeLayout(entries: Entry[], edges: Relationship[], vertical: boolean, 
 export function GraphCanvas(props: {
   entries: Entry[];
   relationships: Relationship[];
-  tree: boolean;
+  layout: "tree" | "list";
   reasoning: boolean;
   selectedEntry?: string;
   selectedEdge?: string;
@@ -118,11 +118,13 @@ export function GraphCanvas(props: {
   onLink: (source: string, target: string) => void;
   onClear: () => void;
 }) {
-  const { entries, relationships, tree, reasoning, selectedEntry, selectedEdge } = props;
+  const { entries, relationships, layout, reasoning, selectedEntry, selectedEdge } = props;
   const entriesById = useMemo(() => new Set(entries.map((entry) => entry.id)), [entries]);
   const visible = useMemo(() => relationships.filter((edge) =>
     entriesById.has(edge.in) && entriesById.has(edge.out)), [relationships, entriesById]);
-  const planned = useMemo(() => makeLayout(entries, visible, tree, reasoning), [entries, visible, tree, reasoning]);
+  // Layout is purely visual: it never mutates edges, only positions nodes.
+  const vertical = layout === "tree";
+  const planned = useMemo(() => makeLayout(entries, visible, vertical, reasoning), [entries, visible, vertical, reasoning]);
   const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>(planned);
   const [flow, setFlow] = useState<ReactFlowInstance<GraphNode, Edge> | null>(null);
   const moved = useRef(new Map<string, GraphNode["position"]>());
@@ -166,7 +168,7 @@ export function GraphCanvas(props: {
   return (
     <ReactFlow
       colorMode="dark"
-      aria-label={tree ? "Tree of thoughts" : "Think graph"}
+      aria-label={layout === "tree" ? "Tree of thoughts" : "Think graph"}
       nodes={activeNodes}
       edges={edges}
       nodeTypes={nodeTypes}

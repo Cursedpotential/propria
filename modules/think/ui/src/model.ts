@@ -5,8 +5,15 @@ export const reasoningModes = {
   react: "ReAct",
 } as const;
 
-export const stepKinds = ["thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion"] as const;
-export const relations = ["supports", "contradicts", "relates_to", "revises"] as const;
+export const structures = {
+  chain: "Chain",
+  sequential: "Sequential",
+  tree: "Tree",
+  forest: "Forest",
+  dag: "DAG",
+  network: "Network",
+} as const;
+
 export const reasoningMethodDefaults: Record<ReasoningMode, string> = {
   "graph-of-thoughts": "graph-thinking",
   "tree-of-thoughts": "graph-thinking",
@@ -14,7 +21,19 @@ export const reasoningMethodDefaults: Record<ReasoningMode, string> = {
   react: "thinking-scientific-method",
 };
 
+export const stepKinds = ["thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion"] as const;
+export const relations = ["supports", "contradicts", "relates_to", "revises"] as const;
+export const structureMethodDefaults: Record<Structure, string> = {
+  chain: "graph-thinking",
+  sequential: "thinking-second-order",
+  tree: "graph-thinking",
+  forest: "graph-thinking",
+  dag: "graph-thinking",
+  network: "graph-thinking",
+};
+
 export type ReasoningMode = keyof typeof reasoningModes;
+export type Structure = keyof typeof structures;
 export type ViewMode = "memory" | "reasoning";
 export type ToolArguments = Record<string, unknown>;
 
@@ -84,6 +103,17 @@ export interface Method {
   description: string;
 }
 
+export interface ChatMessage {
+  id: string;
+  entry: string;
+  kind: "message" | "correction" | "revision";
+  role: string;
+  text: string;
+  attribution: string;
+  revision: number;
+  created: string;
+}
+
 export interface RunResume {
   run: Entry;
   checkpoint: (Entry & { frontier?: string[]; evidence?: string[] }) | null;
@@ -91,13 +121,30 @@ export interface RunResume {
   process?: RunProcess;
 }
 
+export interface Subtask {
+  id: string;
+  title: string;
+  status: "open" | "done" | "cancelled";
+  dependencies: string[];
+  revision: number;
+  verification: string;
+}
+
 export interface RunProcess {
   mode: ReasoningMode;
+  structure?: Structure;
+  react_enabled?: boolean;
+  sequential_orchestration?: boolean;
   stage: string;
   sequence: number;
   iteration?: number;
   estimated_steps?: number;
   allowed: string[];
+  objective?: string;
+  deliverable?: string;
+  constraints?: string[];
+  success_criteria?: string[];
+  subtasks?: Subtask[];
   decision?: { root: string; next: string; comparison?: string; result?: string;
     options: { title: string; branch: string; tip: string; stage: string; next: string }[] };
   todos?: Record<string, { title: string; status: string; step: string }>;

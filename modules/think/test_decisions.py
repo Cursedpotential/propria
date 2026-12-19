@@ -111,3 +111,105 @@ class DecisionTests(unittest.TestCase):
         legacy = process.start("graph-of-thoughts", "root", {"method": "plan"})
         self.assertIn("conclusion", process.allowed(legacy))
         self.assertNotIn("decision", legacy)
+
+
+class OrthogonalStateTests(unittest.TestCase):
+    def test_react_composes_with_every_structure(self):
+        for structure in ("graph-of-thoughts", "tree", "sequential", "forest", "network"):
+            state = process.start("graph-of-thoughts", "root", {
+                "method": "graph-thinking", "structure": structure, "react_enabled": True,
+            })
+            self.assertEqual(state["structure"], structure)
+            self.assertTrue(state["react_enabled"])
+            self.assertNotEqual(state["stage"], "complete")
+            # ReAct is an orthogonal layer: it is on by default regardless of structure.
+            self.assertTrue(state.get("react_enabled"))
+
+    def test_react_defaults_on(self):
+        state = process.start("graph-of-thoughts", "root", {"method": "graph-thinking"})
+        self.assertTrue(state.get("react_enabled", False))
+
+    def test_sequential_dual_role_shares_one_run_state(self):
+        state = process.start("sequential-thinking", "root", {
+            "method": "thinking-second-order", "structure": "sequential",
+            "sequential_orchestration": True,
+        })
+        self.assertTrue(state["sequential_orchestration"])
+        self.assertIn("tips", state)
+        self.assertEqual(state["tips"], {"main": "root"})
+        # A second step continues the same branch rather than spawning a run.
+        root = type("R", (), {"id": "root"})()
+        state2, _, _ = process.advance(state, {"kind": "thought", "title": "next"}, "step-2",
+                                       [{"id": root, "kind": "start", "branch": "main"}])
+        self.assertEqual(state2["tips"]["main"], "step-2")
+
+    def test_failed_step_records_revision_keeps_task_open(self):
+        # ReAct loop: thought -> action -> failed observation -> revision, task stays open.
+        state = process.start("react", "root", {"method": "graph-thinking", "react_enabled": True})
+        root = type("R", (), {"id": "root"})()
+        state, _, _ = process.advance(state, {"kind": "thought", "title": "Consider"}, "thought-a",
+                                      [{"id": root, "kind": "start"}])
+        state, _, _ = process.advance(state, {"kind": "action", "title": "Check"}, "action-a",
+                                      [{"id": type("R", (), {"id": "thought-a"})(), "kind": "thought"}])
+        state, _, _ = process.advance(state, {"kind": "observation", "title": "Result", "text": "failed",
+                                            "attempt": {"outcome": "failed"}}, "obs-a",
+                                      [{"id": type("R", (), {"id": "action-a"})(), "kind": "action"}])
+        self.assertNotEqual(state["stage"], "complete")
+        state, _, _ = process.advance(state, {"kind": "revision", "title": "Retry"}, "rev-a",
+                                      [{"id": type("R", (), {"id": "obs-a"})(), "kind": "observation"}])
+        self.assertEqual(state["iteration"], 2)
+        self.assertNotEqual(state["stage"], "complete")
+
+    def test_network_allows_cycles_no_cycle_ban(self):
+        for structure in ("network", "dag", "forest"):
+            state = process.start("graph-of-thoughts", "root", {"method": "thinking-first-principles",
+                                                                "structure": structure})
+            # Network (and graph-family) topologies impose no cycle ban: all step
+            # kinds remain available, including merge for many-to-many links.
+            self.assertIn("branch", process.allowed(state))
+            self.assertIn("merge", process.allowed(state))
+
+    def test_objective_anchoring_and_subtasks(self):
+        subtasks = [{"id": "s1", "title": "Review option A", "status": "open", "dependencies": [],
+                     "revision": 0, "verification": "cited evidence"},
+                    {"id": "s2", "title": "Review option B", "status": "open", "dependencies": ["s1"],
+                     "revision": 0, "verification": ""}]
+        state = process.start("graph-of-thoughts", "root", {
+            "method": "thinking-first-principles", "structure": "network",
+            "objective": "Pick the cheaper schedule.",
+            "deliverable": "Pricing decision memo.",
+            "constraints": ["cite a source"],
+            "success_criteria": ["both options reviewed"],
+            "subtasks": subtasks,
+        })
+        self.assertEqual(state["objective"], "Pick the cheaper schedule.")
+        self.assertEqual(state["deliverable"], "Pricing decision memo.")
+        self.assertEqual(state["constraints"], ["cite a source"])
+        self.assertEqual(state["success_criteria"], ["both options reviewed"])
+        self.assertEqual(len(state["subtasks"]), 2)
+        self.assertEqual(state["subtasks"][0]["verification"], "cited evidence")
+        # Graph completion does not complete the task; subtasks persist untouched.
+        state2, _, _ = process.advance(state, {"kind": "thought", "title": "Done"}, "thought-x",
+                                       [{"id": type("R", (), {"id": "root"})(), "kind": "start"}])
+        self.assertNotEqual(state2["stage"], "complete")
+        self.assertEqual(state2["subtasks"], state["subtasks"])
+        # Subtasks can be revised independently of the graph.
+        state3, _, _ = process.advance(state2, {"kind": "thought", "title": "revise",
+                                                "subtasks": [{"id": "s1", "status": "done"}]}, "thought-y",
+                                     [{"id": type("R", (), {"id": "thought-x"})(), "kind": "thought"}])
+        self.assertEqual(state3["subtasks"][0]["status"], "done")
+
+
+class ProcessStepTests(unittest.TestCase):
+    def setUp(self):
+        self.root = process.start("graph-of-thoughts", "root", {"method": "graph-thinking"})
+
+    def test_parents_for_sequential_uses_tips(self):
+        state = process.start("sequential-thinking", "root", {"method": "thinking-second-order",
+                                                              "structure": "sequential"})
+        parents = process.parents_for(state, {"kind": "thought"})
+        self.assertEqual(parents, ["root"])
+
+
+if __name__ == "__main__":
+    unittest.main()

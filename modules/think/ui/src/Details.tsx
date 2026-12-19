@@ -42,8 +42,15 @@ export function RunStatus({ graph, latest, resolved, process, checkedAt, syncErr
       {(process || latest) && <span className="stage-chip" aria-label="Current process stage">{label(process?.stage ?? latest!.kind)}</span>}
       {process && <span>Step {process.sequence}{process.estimated_steps ? ` of ${process.estimated_steps}` : ""}</span>}
       {process?.iteration !== undefined && <span>Iteration {process.iteration}</span>}
+      {process && <>
+        <span>Structure {process.structure ?? graph.mode}</span>
+        {process.react_enabled !== undefined && <span>{process.react_enabled ? "ReAct on" : "ReAct off"}</span>}
+        {process.sequential_orchestration !== undefined && <span>{process.sequential_orchestration ? "Orchestrating" : "Orchestration off"}</span>}
+      </>}
     </div>
     <div>{(graph.method ?? latest?.method) && <span>{label(graph.method ?? latest!.method!)}</span>}
+      {process?.objective && <span className="quiet-chip">Objective: {process.objective}</span>}
+      {process?.deliverable && <span className="quiet-chip">Deliverable: {process.deliverable}</span>}
       {resolved?.checkpoint && <button className="text-button" onClick={() => onEntry(resolved.checkpoint!.id)}>Latest checkpoint</button>}
       {syncError ? <span>Refresh delayed</span> : checkedAt && <time dateTime={checkedAt.toISOString()}>Checked {checkedAt.toLocaleTimeString()}</time>}
     </div>
@@ -63,6 +70,14 @@ export function RunStatus({ graph, latest, resolved, process, checkedAt, syncErr
         <button className="text-button" onClick={() => onEntry(item.step)}>{item.title}</button> · {item.outcome}
         {item.retry_of && <> · <button className="text-button" onClick={() => onEntry(item.retry_of!)}>Previous attempt</button></>}
       </li>)}</ol>
+    </details>}
+    {!!process?.subtasks?.length && <details>
+      <summary>Subtasks ({process.subtasks.filter((item) => item.status === "open").length} open)</summary>
+      <ul>{process.subtasks.map((item) => <li key={item.id}>
+        <span>{item.title}</span> · {item.status}
+        {item.dependencies.length > 0 && <span> · depends: {item.dependencies.join(", ")}</span>}
+        {item.verification && <span> · {item.verification}</span>}
+      </li>)}</ul>
     </details>}
   </div>;
 }

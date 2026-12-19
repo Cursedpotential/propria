@@ -216,6 +216,7 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 		Run string `json:"run" jsonschema:"Original start step ID"`
 	}](s, code, "think_resume", "Restore the current work, latest checkpoint and any saved conclusion. Start a new run linked to a completed one to reconsider it.", true)
 	addSkillOperations(code)
+	addAuxOperation(code)
 	addOperationTools(server, code)
 	addCodeMode(server, code)
 

@@ -2,9 +2,9 @@ import { useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { tool } from "./bridge";
 import {
-  label, preferredMethod, reasoningModes, relations, stepKinds,
+  label, preferredMethod, relations, stepKinds, structures,
 } from "./model";
-import type { Entry, GraphSummary, Method, ReasoningMode, RunProcess, ToolArguments, ViewMode } from "./model";
+import type { Entry, GraphSummary, Method, ReasoningMode, RunProcess, Structure, ToolArguments, ViewMode } from "./model";
 
 export type Editor =
   | { type: "create"; method?: string }
@@ -44,14 +44,29 @@ function Footer({ busy, onCancel, children }: { busy: boolean; onCancel: () => v
 export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, process, frontier, busy, onSave, onCancel }: EditorProps) {
   const [kind, setKind] = useState("node");
   const [chosenStep, setChosenStep] = useState("");
-  const [reasoningMode, setReasoningMode] = useState<ReasoningMode>(() => {
+  const [structure, setStructure] = useState<Structure>(() => {
     const selected = editor.type === "create" && editor.method;
-    if (!selected || selected === "graph-thinking" || selected === "decide") return "graph-of-thoughts";
-    if (selected === "evaluate") return "tree-of-thoughts";
-    if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "react";
-    return "sequential-thinking";
+    if (!selected || selected === "graph-thinking" || selected === "decide") return "network";
+    if (selected === "evaluate") return "tree";
+    if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "chain";
+    return "sequential";
+  });
+  const [modeForStructure] = useState<Record<Structure, ReasoningMode>>({
+    chain: "graph-of-thoughts",
+    sequential: "sequential-thinking",
+    tree: "tree-of-thoughts",
+    forest: "graph-of-thoughts",
+    dag: "graph-of-thoughts",
+    network: "graph-of-thoughts",
   });
   const [method, setMethod] = useState(editor.type === "create" ? editor.method ?? "" : "");
+  const [reactEnabled, setReactEnabled] = useState(true);
+  const [sequentialOrchestration, setSequentialOrchestration] = useState(true);
+  const [objective, setObjective] = useState("");
+  const [deliverable, setDeliverable] = useState("");
+  const [constraints, setConstraints] = useState("");
+  const [successCriteria, setSuccessCriteria] = useState("");
+  const [subtasks, setSubtasks] = useState("");
   const choices = methods.filter(item => item.group === "core" || item.id === method);
   const [startSource, setStartSource] = useState("");
   const isStart = editor.type === "create" && mode === "reasoning";
@@ -87,7 +102,18 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     switch (editor.type) {
       case "create":
         onSave(isStart ? "think_step" : "graph_create", isStart ? {
-          title, text, kind: "start", mode: reasoningMode, method: read("method"), depth: read("depth"),
+          title, text, kind: "start", mode: modeForStructure[structure], structure,
+          method: read("method"), depth: read("depth"),
+          react_enabled: reactEnabled,
+          sequential_orchestration: sequentialOrchestration,
+          objective, deliverable,
+          ...(constraints.trim() ? { constraints: constraints.split(/\s*,\s*/).filter(Boolean) } : {}),
+          ...(successCriteria.trim() ? { success_criteria: successCriteria.split(/\s*,\s*/).filter(Boolean) } : {}),
+          ...(subtasks.trim() ? {
+            subtasks: subtasks.split(/\s*,\s*/).map((title, index) => ({
+              id: `subtask-${index}`, title, status: "open", dependencies: [], revision: 0, verification: "",
+            })),
+          } : {}),
           ...(read("graph") ? { graph: read("graph") } : {}),
           ...(evidence.length ? { evidence } : {}),
           ...(todos ? { todos } : {}),
@@ -129,25 +155,32 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     <form className="graph-editor" aria-label={editorTitle} onSubmit={submit}>
       <h2>{editorTitle}</h2>
       {isStart && <>
-        <label>Reasoning mode
-          <select value={reasoningMode} onChange={(event) => {
-            setReasoningMode(event.target.value as ReasoningMode);
-            // A user-selected method is independent of the reasoning mode.
-          }}>{Object.entries(reasoningModes).map(([mode, title]) => <option key={mode} value={mode}>{title}</option>)}</select>
+        <label>Structure
+          <select value={structure} onChange={(event) => {
+            setStructure(event.target.value as Structure);
+            // A user-selected method is independent of the semantic structure.
+          }}>{Object.entries(structures).map(([structureId, title]) => <option key={structureId} value={structureId}>{title}</option>)}</select>
         </label>
+        <label><input type="checkbox" checked={reactEnabled} onChange={(event) => setReactEnabled(event.target.checked)} /> ReAct loop (default on; orthogonal to structure)</label>
+        {structure === "sequential" && <label><input type="checkbox" checked={sequentialOrchestration} onChange={(event) => setSequentialOrchestration(event.target.checked)} /> Sequential orchestration (share one run state)</label>}
         <label>Thinking method
-          <select name="method" required value={method || preferredMethod(reasoningMode, choices)} onChange={(event) => setMethod(event.target.value)}>
+          <select name="method" required value={method || preferredMethod(modeForStructure[structure], choices)} onChange={(event) => setMethod(event.target.value)}>
             {!choices.length && <option value="">No methods available</option>}
             {choices.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
           </select>
         </label>
-        {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description &&
-          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description}</p>}
+        {methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description &&
+          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description}</p>}
         <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
-        {reasoningMode === "sequential-thinking" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
+        {structure === "sequential" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
         <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>
           {graphs.map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
         </select></label>
+        <label>Objective<textarea name="objective" defaultValue={objective} onChange={(event) => setObjective(event.target.value)} maxLength={2000} /></label>
+        <label>Deliverable<textarea name="deliverable" defaultValue={deliverable} onChange={(event) => setDeliverable(event.target.value)} maxLength={2000} /></label>
+        <label>Constraints (comma separated)<input name="constraints" defaultValue={constraints} onChange={(event) => setConstraints(event.target.value)} maxLength={1000} /></label>
+        <label>Success criteria (comma separated)<input name="success_criteria" defaultValue={successCriteria} onChange={(event) => setSuccessCriteria(event.target.value)} maxLength={1000} /></label>
+        <label>Subtasks (comma separated, revisable)<textarea name="subtasks" defaultValue={subtasks} onChange={(event) => setSubtasks(event.target.value)} rows={2} maxLength={2000} /></label>
       </>}
       {editor.type === "entry" && <label>Entry type<select value={kind} onChange={(event) => setKind(event.target.value)}>
         <option value="node">Node</option><option value="memory">Memory</option><option value="document">Source document</option>

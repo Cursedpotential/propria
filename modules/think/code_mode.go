@@ -19,8 +19,13 @@ type codeOperation struct {
 	Description string             `json:"description"`
 	Input       *jsonschema.Schema `json:"input_schema"`
 	ReadOnly    bool               `json:"read_only"`
-	validate    func(any) error
-	run         func(map[string]any) (map[string]any, error)
+	// CodeOnly operations are discoverable and callable through code mode
+	// (think_code_search / think_code_execute) but are not exposed as noisy
+	// top-level MCP tools. Auxiliary inference and orchestration internals
+	// live here.
+	CodeOnly bool `json:"-"`
+	validate func(any) error
+	run      func(map[string]any) (map[string]any, error)
 }
 
 func registerCodeOperation[T any](operations map[string]codeOperation, name, description string, readOnly bool, run func(map[string]any) (map[string]any, error)) {
@@ -69,6 +74,11 @@ func callOperation(ctx context.Context, operations map[string]codeOperation, nam
 func addOperationTools(server *mcp.Server, operations map[string]codeOperation) {
 	closedWorld := false
 	for name, operation := range operations {
+		if operation.CodeOnly {
+			// Buried behind code mode: discoverable via think_code_search and
+			// callable via think_code_execute, but not a top-level MCP tool.
+			continue
+		}
 		mcp.AddTool(server, &mcp.Tool{
 			Name: name, Description: operation.Description, InputSchema: operation.Input,
 			Annotations: &mcp.ToolAnnotations{ReadOnlyHint: operation.ReadOnly, DestructiveHint: &closedWorld, OpenWorldHint: &closedWorld},
@@ -207,4 +217,44 @@ func executeThinkCode(ctx context.Context, operations map[string]codeOperation, 
 		}
 	}
 	return map[string]any{"value": output, "completed": completed}, nil
+}
+
+// auxAssistInput is the typed input for the code-mode-only think.aux_assist
+// operation. It is deliberately not exposed as a top-level MCP tool.
+type auxAssistInput struct {
+	Graph          string `json:"graph,omitempty" jsonschema:"Graph or run scope for this assist request (informational)"`
+	Run            string `json:"run,omitempty" jsonschema:"Reasoning run ID for scoped context (informational)"`
+	Prompt         string `json:"prompt" jsonschema:"Question or task for the auxiliary model"`
+}
+
+func addAuxOperation(operations map[string]codeOperation) {
+	registerCodeOperation[auxAssistInput](operations, "think.aux_assist", "Auxiliary model assist (code mode only). Calls the env-configured auxiliary OpenAI-compatible model (/chat/completions; LiteLLM / NVIDIA NIM compatible) and returns a concise structured result with the model used, latency and token usage. Configured from THINK_AUX_API_BASE, THINK_AUX_API_KEY, THINK_AUX_MODEL and THINK_AUX_FALLBACK_MODEL; disabled gracefully when unset. Not exposed as a top-level MCP tool.", true, func(args map[string]any) (map[string]any, error) {
+		prompt, _ := args["prompt"].(string)
+		graph, _ := args["graph"].(string)
+		run, _ := args["run"].(string)
+		if strings.TrimSpace(prompt) == "" {
+			return nil, errors.New("prompt is required")
+		}
+		client := auxClientFromEnv()
+		outcome, latency, err := client.chat(context.Background(), prompt)
+		result := map[string]any{
+			"graph":           graph,
+			"run":             run,
+			"disabled":        !client.enabled,
+			"model":           outcome.Model,
+			"latency_ms":      latency.Milliseconds(),
+			"prompt_tokens":   outcome.PromptTokens,
+			"completion_tokens": outcome.CompletionTokens,
+			"total_tokens":    outcome.TotalTokens,
+		}
+		if err != nil {
+			result["error"] = err.Error()
+			return result, nil
+		}
+		result["result"] = outcome.Text
+		return result, nil
+	})
+	op := operations["think.aux_assist"]
+	op.CodeOnly = true
+	operations["think.aux_assist"] = op
 }

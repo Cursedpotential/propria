@@ -10,6 +10,7 @@ import { Comparison, MethodList } from "./Decision";
 import { GraphEditor } from "./Editors";
 import type { Editor } from "./Editors";
 import { GraphCanvas } from "./GraphCanvas";
+import { GraphChat } from "./GraphChat";
 import { label } from "./model";
 import type {
   Entry, EntryDetails, GraphData, GraphSummary, Method, Passage, Relationship, RunResume, ToolArguments, ViewMode,
@@ -30,6 +31,9 @@ function ThinkGraph() {
   const [graph, setGraph] = useState<GraphSummary>();
   const [mode, setMode] = useState<ViewMode>("memory");
   const [view, setView] = useState<CanvasView>("graph");
+  // Layout is purely visual: toggling it never mutates edges, only node positions.
+  const [layout, setLayout] = useState<"tree" | "list">("tree");
+  const [chatOpen, setChatOpen] = useState(false);
   const [library, setLibrary] = useState(false);
   const [methods, setMethods] = useState<Method[]>([]);
   const [layoutVersion, setLayoutVersion] = useState(0);
@@ -445,6 +449,7 @@ function ThinkGraph() {
             <div className="mode-tabs" role="group" aria-label="Reasoning view">{(Object.keys(views) as CanvasView[]).map((choice) =>
               <button key={choice} aria-pressed={view === choice} onClick={() => setView(choice)}>{views[choice]}</button>)}</div>
             {host.canMessage && !complete && <button onClick={() => void continueInChat()}>Continue in chat</button>}
+            <button onClick={() => setLayout((current) => (current === "tree" ? "list" : "tree"))}>{layout === "tree" ? "List layout" : "Tree layout"}</button>
             <button onClick={() => setEditor({ type: "checkpoint" })} disabled={!currentStep || saving}>Checkpoint</button>
             {!complete && <button onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>}
           </div>
@@ -459,7 +464,7 @@ function ThinkGraph() {
           </div> : view === "steps" && reasoning
             ? <StepList entries={steps} current={currentStep?.id} selected={selected} onEntry={(id) => void inspect(id)}/>
             : <GraphCanvas key={`${graph.id}/${view}/${layoutVersion}`} entries={entries} relationships={edges}
-              tree={view === "tree"} reasoning={reasoning} selectedEntry={selected} selectedEdge={selectedEdge?.id}
+              layout={layout} reasoning={reasoning} selectedEntry={selected} selectedEdge={selectedEdge?.id}
               editable={!reasoning && !legacy && !saving} onEntry={(id) => void inspect(id)} onEdge={inspectEdge}
               onClear={() => { if (!editor) clearSelection(); }} onLink={(from, to) => setEditor({ type: "relation", from, to })} />}
         </div>
@@ -492,6 +497,7 @@ function ThinkGraph() {
                   </dl>}
                 </div>}
       </aside>
+      <GraphChat graph={graphReady ? graph : undefined} runID={runID} selectedEntry={selected} selectedEdge={selectedEdge} open={chatOpen} onToggle={() => setChatOpen((o) => !o)} onEntry={(id) => void inspect(id)} />
     </div>
   </main>;
 }
