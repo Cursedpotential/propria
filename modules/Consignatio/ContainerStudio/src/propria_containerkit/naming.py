@@ -94,15 +94,18 @@ def name_collisions(ws, name: str, kind: str, exclude: frozenset[str] | set[str]
             if row.get("unit_id") not in exclude and isinstance(row.get("name"), str) and row["name"].casefold() == key]
 
 
-def home_folder_name(container_id: str, label: str) -> str:
-    """The home folder of a NEW container: ``<Name>__<ctr_id first 8 hex>``, e.g. ``SMS-M_SALEM__ctr_d9feba22``.
+def home_folder_name(_container_id: str, label: str) -> str:
+    """Use the approved label once when creating a Cell in the existing Propria Cells library."""
+    from .membership import MembershipError
 
-    Inputs: the container ID (``ctr_`` + hex) and its label. Output: the folder name under
-    ``vault/propria-containers/``. The label passes ``check_name`` (A-Z a-z 0-9 _ - only, so it is already
-    filesystem-safe) and is used as typed. Called once at creation and the result is STORED on the container
-    (``listing.HOME_FOLDER_FIELD``); a later label change never moves bytes and no reader recomputes it. Pure.
-    """
-    return f"{check_name(label, 'container')}__{container_id[:12]}"
+    name = check_name(label, "container")
+    if is_metadata_path(name) or _windows_device_name(name):
+        raise MembershipError("invalid_name", f"The Cell folder name {name!r} is reserved", 422)
+    return name
+
+
+def _windows_device_name(name: str) -> bool:
+    return bool(re.fullmatch(r"(?i:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])", name))
 
 
 def safe_folder_name(label) -> str:
@@ -149,25 +152,64 @@ def chat_service_path(definition: dict) -> dict | None:
     return {"path": path, "service": service, "account": account, "account_known": bool(account)}
 
 
-def package_folder_name(name: str, package_id: str, taken, parent: str | None = None) -> str:
-    """The folder a package gets inside its container home: the package's own name, as typed.
+def package_folder_name(name: str, taken, parent: str | None = None, *, dated: bool = False) -> str:
+    """Assign new package folders with human-readable names and refuse path conflicts."""
+    from .membership import MembershipError
 
-    Matt 2026-11-23 17:03-17:06 (``docs/OWNER-RULES.md``): the package goes into a new folder inside the container,
-    named after the package, with ``.PACK/`` and the original file or directory beside it. Inputs: the package's name
-    (its label), its ID, the paths already used in that container home (other packages' folders and the top-level
-    names of loose files), compared ignoring case, and ``parent``: the ``<service>/<account>`` path of an AI-chat
-    package (``chat_service_path``), else None. Output: ``[parent/]name`` when the name passes ``check_name`` and the
-    path is free; on a clash, ``<...>__<package ID first 12 characters>`` (as container folders carry
-    ``__ctr_xxxxxxxx``).
-    The result is stored on the package definition (``folder``) once and never recomputed. Raises MembershipError 422
-    ``invalid_name`` for a name the guard refuses (Matt renames the package). Pure.
-    """
-    folder = safe_folder_name(name)
-    used = {str(item).casefold() for item in taken}
+    folder = name if dated else safe_folder_name(name)
     full = f"{parent}/{folder}" if parent else folder
-    if full.casefold() in used or is_metadata_path(folder):
-        full = f"{full}__{package_id[:12]}"
+    key = full.casefold()
+    used = {str(item).casefold() for item in taken if item}
+    if (any(key == item or key.startswith(item + "/") or item.startswith(key + "/") for item in used)
+            or is_metadata_path(full) or any(_windows_device_name(part) for part in full.split("/"))):
+        raise MembershipError("duplicate_package_folder", f"The Package folder {full!r} is unavailable", 409,
+                              folder=full)
     return full
+
+
+def dated_package_layout(definition: dict, approved_label: str = "") -> tuple[str, dict[str, str]] | None:
+    """Return a date folder and exact destination names for a recognized whole-file backup."""
+    identity = definition.get("identity") or {}
+    fmt = (definition.get("package_format") or identity.get("format")
+           or (identity.get("fingerprint") or {}).get("format") or "")
+    members = {m["path"]: m.get("role") for m in definition.get("members") or [] if m.get("path")}
+    backup_formats = {"smsbackuprestore_sms_xml", "smsbackuprestore_calls_xml",
+                      "smsbackuprestore_xml", "callsbackuprestore_xml"}
+    if fmt in backup_formats or "sms_backup_xml" in members.values():
+        originals = [p for p, role in members.items() if role == "sms_backup_xml"]
+        if not originals:
+            originals = [p for p in members if p.lower().endswith(".xml")]
+        if len(originals) != 1 or any(role != "attachment" for p, role in members.items() if p not in originals):
+            return None
+        original = originals[0]
+        name = original.rsplit("/", 1)[-1]
+        stamp = re.fullmatch(r"(?:sms|calls?)[-_](\d{8})[-_ ]?(\d{6})\.xml", name, re.IGNORECASE)
+        if not stamp:
+            return None
+        try:
+            moment = datetime.strptime("".join(stamp.groups()), "%Y%m%d%H%M%S")
+        except ValueError:
+            return None
+        paths = {original: "Original.xml"}
+        for path in members.keys() - {original}:
+            parts = path.split("/")
+            index = next((i + 1 for i, value in enumerate(parts[:-1]) if value.casefold() == "attachments"),
+                         len(parts) - 1)
+            paths[path] = "Attachments/" + "/".join(parts[index:])
+        return moment.strftime("%Y-%m-%d %H%M%S"), paths
+    chat = chat_service_path(definition)
+    if chat and chat["service"] == "chatgpt" and len(members) == 1:
+        original = next(iter(members))
+        if not original.lower().endswith(".zip"):
+            return None
+        named_date = re.fullmatch(r"Export[-_ ](\d{4}-\d{2}-\d{2})", approved_label, re.IGNORECASE)
+        value = named_date[1] if named_date else identity.get("export_date")
+        try:
+            date = datetime.strptime(str(value), "%Y-%m-%d").date()
+        except ValueError:
+            return None
+        return f"Export {date.isoformat()}", {original: "Original.zip"}
+    return None
 
 
 def check_unique(ws, name: str, what: str, *, kind: str, exclude: frozenset[str] | set[str] = frozenset()) -> None:

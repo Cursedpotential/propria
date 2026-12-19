@@ -82,7 +82,7 @@ def test_a_batch_is_placed_as_one_pinned_package_of_the_chosen_type_in_a_new_con
     assert pid and body["batch_id"] == bid
     head = ws.get_created_container(cid)
     assert head["label"] == "UPLOAD-CTR-k1"
-    assert head["payload"]["home_folder"].startswith("UPLOAD-CTR-k1__ctr_")
+    assert head["payload"]["home_folder"] == "UPLOAD-CTR-k1"
     entries = MembershipStore(ws).page(cid)["entries"]
     assert len(entries) == len(FILES)
     for entry in entries:

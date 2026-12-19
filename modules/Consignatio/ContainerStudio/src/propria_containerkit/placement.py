@@ -124,18 +124,27 @@ def placement_members(home: str, associations: list[dict], definitions: dict,
             folder = package_folder_of(definitions[pid])
             path = in_package_folder(path, folder)
             relative_path(path)
-        if unquote(path).rsplit("/", 1)[-1] != unquote(key).rsplit("/", 1)[-1]:
-            # Files are never renamed (Matt 2026-11-16 11:24): a placement copies a file under its own name; only
-            # the package folder above it is named. Task studio, Claude Code · Opus 5.5 · 2026-11-16.
-            raise MembershipError("file_rename_refused", f"A file keeps its own name: {key.rsplit('/', 1)[-1]!r}; "
-                                  f"its container path {path!r} would rename it", 422,
-                                  association_id=association["association_id"])
+        source_name = unquote(key).rsplit("/", 1)[-1]
+        destination_name = unquote(path).rsplit("/", 1)[-1]
+        if destination_name != source_name:
+            basis = (definitions[pid].get("folder_basis") or {}) if pid else {}
+            approved_destinations = basis.get("destinations") or {}
+            known_original = (basis.get("kind") == "dated_backup"
+                              and destination_name in {"Original.xml", "Original.zip"}
+                              and any(unquote(old).rsplit("/", 1)[-1] == source_name
+                                      and unquote(path) == f"{folder}/{new}"
+                                      for old, new in approved_destinations.items()))
+            if not known_original:
+                raise MembershipError("file_rename_refused", f"A file keeps its own name: {source_name!r}; "
+                                      f"its container path {path!r} would rename it", 422,
+                                      association_id=association["association_id"])
         destination = home + path
         physical = (key, pin)
         old = objects.get(physical)
         if old and old["destination"] != destination:
             raise MembershipError("physical_layout_conflict", "Shared source object has conflicting destination paths")
-        if destination in destinations and destinations[destination] != physical:
+        destination_key = unquote(destination).casefold()
+        if destination_key in destinations and destinations[destination_key] != physical:
             raise MembershipError("destination_collision", "Distinct source objects have the same destination path")
         if old and old["size"] != size:
             raise MembershipError("source_size_conflict", "Shared source version has conflicting sizes")
@@ -146,7 +155,7 @@ def placement_members(home: str, associations: list[dict], definitions: dict,
         if indexed:
             member["indexed_source"] = indexed
         member["association_ids"].append(association["association_id"])
-        destinations[destination] = physical
+        destinations[destination_key] = physical
     if not objects:
         raise MembershipError("empty_membership", "Adopt at least one package or supporting file before placement", 422)
     return sorted(objects.values(), key=lambda row: (row["destination"], row["key"], row["b2_version"]))

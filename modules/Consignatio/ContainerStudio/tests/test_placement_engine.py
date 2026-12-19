@@ -217,16 +217,16 @@ def test_published_members_can_be_reused_by_later_revision(placement):
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 (fixtures follow the B2 prefix rename consignatio/ -> archive/)
 
 
-def test_new_container_stores_name_plus_id_home_and_old_ones_keep_theirs(placement):
-    """A new container's home is Name__ctr_<8 hex>, stored once; a head without it keeps <ctr_id> (Matt 2026-11-23)."""
+def test_new_container_stores_approved_home_and_old_ones_keep_theirs(placement):
+    """Store the approved home name once and preserve ID-only legacy homes."""
     from propria_containerkit.listing import ContainerListing, home_for, home_of, stored_home_folder
 
     head = target(placement, "sms-m")
     cid = head["container_id"]
     row = placement.ws.get_container(cid)
-    assert row["payload"]["home_folder"] == f"sms-m__{cid[:12]}" and len(cid[4:12]) == 8
+    assert row["payload"]["home_folder"] == "sms-m"
     home = home_for(placement.ws, cid)
-    assert home["prefix"] == f"vault/propria-containers/sms-m__{cid[:12]}/" and home["folder"] == f"sms-m__{cid[:12]}"
+    assert home["prefix"] == "vault/propria-containers/sms-m/" and home["folder"] == "sms-m"
     assert ContainerListing(placement.ws).container(cid)["home"]["prefix"] == home["prefix"]
     # A container created before Name + ID folders has no stored folder: it keeps its <ctr_id> folder.
     legacy = {k: v for k, v in row.items() if k != "payload"} | {"payload": {"export_key": "x"}}
