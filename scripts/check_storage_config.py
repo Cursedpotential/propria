@@ -373,6 +373,11 @@ def violations(path: str, line: str):
         yield "model gateway URL literal: use project.LITELLM_BASE_URL"
     if "." in line and path != "config/shared-variables.json" and DEPLOYMENT_HOST.search(line):
         yield "deployment host literal: use a shared setting"
+    # Hosted connection selectors must accept runtime-discovered targets, not schema enums.
+    if re.search(r"(?:^|/)(?:hosted|connections?|adapters?)(?:/|\.py$)", path, re.I) and re.search(
+        r"\b(?:Database|Namespace|DatabaseName|NamespaceName|TargetName|name|database|namespace)\s*(?::|=)\s*Literal\s*\[", line, re.I
+    ):
+        yield "fixed database scope schema: use runtime-discovered profiles and targets"
     if "://" in line and URL_DEFAULT.search(line):
         yield "service URL fallback: resolve the configured endpoint"
     if path == "config/shared-variables.json":

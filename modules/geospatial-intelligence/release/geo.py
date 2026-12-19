@@ -4,14 +4,14 @@ import ast, json, sys
 from typing import Any
 from mcp.server.mcpserver import MCPServer
 from pydantic import ValidationError
-from registry import OPS
+from registry import OPS, RELEASE
 import quality, spatial  # noqa: F401
 from library import SKILLS, FILES, ROOT, SkillsExtension
 from mcp.types import ToolAnnotations
 from typing import Literal
 
 server = MCPServer(
-    "geospatial-intelligence", version="1.0.2", extensions=[SkillsExtension()]
+    "geospatial-intelligence", version=RELEASE, extensions=[SkillsExtension()]
 )
 
 
@@ -68,7 +68,7 @@ def geo_code_search(
 )
 def geo_open_workspace() -> dict[str, Any]:
     """Open the interactive geospatial data quality workspace, Code Mode editor and skill library."""
-    return {"operation": "episodes", "skills": sorted(SKILLS), "version": "1.0.2"}
+    return {"operation": "episodes", "skills": sorted(SKILLS), "version": RELEASE}
 
 
 @server.resource(
