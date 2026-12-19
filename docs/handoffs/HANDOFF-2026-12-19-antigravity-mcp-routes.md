@@ -30,5 +30,6 @@ The gateway management API timed out before changing the existing SurrealDB virt
 
 - `agy mcp list` read back all 17 enabled named product registrations. Replaced the stale Coolify and SurrealDB transport URLs, keeping unrelated entries and preserving the complete prior config in the existing backup directory.
 - All 17 product URLs returned an HTTP 401 OAuth challenge and HTTP 200 protected-resource metadata naming that exact same MCP URL and active Logto issuer. Logto advertises dynamic client registration and S256 PKCE. Owner-scoped data and write grants were preserved.
+- After the gateway worker recovered, the existing authenticated Codex plugin again returned `analysis/main` from the canonical endpoint.
 - The two old public Surreal aliases still fall through to the generic Bearer-only gateway. The new alias rules preserve the same upstream virtual server and exact per-URL metadata. Do not activate until the corresponding audience is approved and read back.
 - Native Docstore exact retained-document read returned HTTP 200 and 8,129 bytes. One-result recall returned HTTP 200 and one hit in about 8.4 seconds. The failed sync status is a separate freshness issue.
