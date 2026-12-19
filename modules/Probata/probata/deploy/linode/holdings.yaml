@@ -1,11 +1,18 @@
 services:
   holdings:
-    image: propria-holdings:ovh-20261209-36b754c
+    image: ${HOLDINGS_RUNTIME_IMAGE:?Set the exact Holdings runtime image in Coolify}
     pull_policy: never
     restart: unless-stopped
     env_file:
     - path: /data/probata/secrets/linode-holdings/holdings.env
       format: raw
+    environment:
+      HOLDINGS_CURRENT_RELATION: ${HOLDINGS_CURRENT_RELATION:-}
+      HOLDINGS_CURRENT_DATA_PATH: ${HOLDINGS_CURRENT_DATA_PATH:-}
+      HOLDINGS_ELASTICSEARCH_URL: ${HOLDINGS_ELASTICSEARCH_URL:-}
+      HOLDINGS_ELASTICSEARCH_INDEX: ${HOLDINGS_ELASTICSEARCH_INDEX:-}
+      HOLDINGS_ELASTICSEARCH_CA_FILE: ${HOLDINGS_ELASTICSEARCH_CA_FILE:-}
+      HOLDINGS_ELASTICSEARCH_API_KEY_FILE: ${HOLDINGS_ELASTICSEARCH_API_KEY_FILE:-}
     working_dir: /app
     command:
     - python
@@ -36,6 +43,7 @@ services:
         aliases:
         - holdings
         - duckdb-elt
+      shared-search: {}
     user: 10001:10001
     mem_limit: 3221225472
     cpus: 2.0
@@ -117,3 +125,6 @@ services:
 networks:
   probata:
     external: true
+  shared-search:
+    external: true
+    name: ${ELASTICSEARCH_PRIVATE_NETWORK:?Set the existing private Elasticsearch network}
