@@ -63,7 +63,7 @@ func TestRegisterAllRegistersCanonicalStagesAndReplayAliasesExactlyOnce(t *testi
 	}
 	for _, name := range []string{
 		sourcepreview.WorkflowName, proffer.PreviewAdmissionRepairWorkflowName, proffer.DocumentContextResumeWorkflowName,
-		proffer.AIContentResumeWorkflowName, proffer.BatchWorkflowName, atomictool.WorkflowName, superindex.ContainerWorkflowName,
+		proffer.BatchWorkflowName, atomictool.WorkflowName, superindex.ContainerWorkflowName,
 		packageprocess.PackageProcessWorkflowName, packageprocess.MemberExtractWorkflowName, repairplan.WorkflowName,
 		contacts.WorkflowName, dedupe.WorkflowName, superindex.IntakeUnitWorkflowName,
 		superindex.NativeChatGPTExportWorkflowName,

@@ -22,5 +22,5 @@ DEFINE FIELD OVERWRITE symlink ON file TYPE none | file DEFAULT NONE PERMISSIONS
 DEFINE FIELD OVERWRITE updated_at ON file TYPE datetime VALUE time::now() PERMISSIONS FULL;
 DEFINE INDEX OVERWRITE child_unique ON file FIELDS parent_key, filename UNIQUE;
 DEFINE INDEX OVERWRITE idx_file_content ON file FIELDS content FULLTEXT ANALYZER fts_simple BM25(1.2,0.75);
-DEFINE INDEX OVERWRITE idx_hnsw_file_embedding ON file FIELDS embedding HNSW DIMENSION 1536 DIST COSINE TYPE F32 EFC 150 M 12 M0 24 LM 0.40242960438184466f;
+DEFINE INDEX OVERWRITE idx_hnsw_file_embedding ON file FIELDS embedding HNSW DIMENSION 2048 DIST COSINE TYPE F32 EFC 150 M 12 M0 24 LM 0.40242960438184466f;
 DEFINE EVENT OVERWRITE evt_file_hash ON file WHEN $event != 'DELETE' AND $before.content != $after.content THEN (UPDATE $after.id SET hash = crypto::md5($after.content));

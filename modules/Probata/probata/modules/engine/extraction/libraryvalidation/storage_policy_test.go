@@ -104,6 +104,6 @@ func TestRetiredArtifactCannotBeReadOrUsedAsTrustedCurrencyEvidence(t *testing.T
 		{"storage": json.RawMessage(`{"provider":"r2"}`)},
 		{"source": json.RawMessage(`{"storage":{"endpoint":"https://account.r2.cloudflarestorage.com"}}`)},
 	} {
-		require.True(t, activeR2Source(fields))
+		require.True(t, retiredSource(fields))
 	}
 }

@@ -25,32 +25,14 @@ Public surface
                            duplicating its detail (ADR-0047 decision 4:
                            "one fact, one home").
 ``record_read()``        — the ``read`` INTERFACE (ADR-0047 decision 4 /
-                           S5 handoff task 5): S6 lands the per-lane hooks
-                           (Postgres wrapper, KnowledgeHandle,
-                           Graphiti client, MCP doors) that call this.
-``record_approval()``    — approval-resolution logging. agno's native
-                           ``/approvals`` router is auto-mounted from
-                           installed ``agno.os.routers.approvals.router``
-                           (NOT vendored, not in this repo's file scope) and
-                           has no hook parameter — wiring this helper in
-                           cleanly needs either a thin wrapper around the
-                           ``os_db`` handed to ``AgentOS(db=admin_db, ...)``
-                           in ``server/api/main.py`` (wrap
-                           ``admin_db.update_approval`` to call
-                           ``record_approval()`` after a successful
-                           resolve) or ASGI middleware on
-                           ``POST /approvals/{id}/resolve``. That edit is
-                           OUTSIDE this module's file scope (S5 handoff:
-                           "if the native /approvals surface has no clean
-                           hook point without invasive changes, implement
-                           the helper + document the call site for S6") —
-                           documented here for S6, not wired.
-``audit_tool_hook()``    — the agno-native ``tool_hooks`` callable (ADR-0047
-                           decision 4: "tool invocations via agno tool_hooks
-                           — native, never a custom interception layer").
-                           Wired onto every Agent/Team ``server.agents.
-                           factory.build_agent_team()`` constructs — see
-                           that function's integration-point comment.
+                           S5 handoff task 5): per-lane hooks call this for
+                           audited reads.
+``record_approval()``    — approval-resolution logging helper (previously
+                           documented for Agno's retired ``/approvals`` router;
+                           retained for future callers, not currently wired).
+``audit_tool_hook()``    — legacy sync tool-call logging hook (previously wired
+                           to retired Agno ``tool_hooks``; retained for
+                           compatibility, no active caller).
 
 No raw case content — ever
 ---------------------------
@@ -347,7 +329,7 @@ def record_read(
       ``sql/0018_retrieval_axes.sql``).
     * ``KnowledgeHandle`` — around every ``search``/``asearch``
       that returns results to an agent.
-    * Graphiti client — around every query against the evidence graph.
+    * Graph client — around every query against the evidence graph.
     * MCP doors — around every tool call that crosses an MCP boundary into
       a read.
 
@@ -381,44 +363,19 @@ def record_approval(
     payload_hash: str | None = None,
     engine: Any = None,
 ) -> int:
-    """Log an ``approval`` ledger row for one resolved agno native approval.
+    """Log an ``approval`` ledger row for one resolved human approval.
 
-    NOT WIRED in S5 — documented for S6 (S5 handoff task 4: "if the native
-    /approvals surface has no clean hook point without invasive changes,
-    implement the helper + document the call site ... rather than forcing
-    it"). agno auto-mounts ``POST /approvals/{id}/resolve`` from the
-    INSTALLED ``agno.os.routers.approvals.router`` (verified against
-    installed agno==2.8.7 — not a file in this repo, not vendored) with no
-    hook parameter of its own; the resolve handler calls
-    ``os_db.update_approval(...)`` (``os_db`` = the ``admin_db`` passed to
-    ``AgentOS(db=admin_db, ...)`` in ``server/api/main.py``).
-
-    The clean call site for S6 is therefore one of:
-
-    1. Wrap ``admin_db.update_approval`` at construction time in
-       ``server/api/main.py`` (monkeypatch-by-composition: keep the
-       original bound method, call it, then call ``record_approval()``
-       with its return value's ``status``/``resolved_by`` on success) — the
-       least invasive option since it touches one call site, not agno's
-       installed package.
-    2. ASGI middleware in ``server/api/main.py`` matching
-       ``POST /approvals/{id}/resolve`` responses.
-
-    Neither touches this module's file scope (``server/core/audit.py``),
-    which is why this is a helper + a documented call site rather than a
-    wired hook.
+    Not currently wired (formerly documented for Agno's retired ``/approvals``
+    router). Retained as a helper for future approval surfaces.
 
     Parameters
     ----------
     approval_id:
-        The agno approval row's id.
+        The approval row's id.
     status:
         The resolution (``"approved"`` / ``"rejected"`` / ...).
     actor:
-        The human who resolved it (``resolved_by`` from the approval row —
-        NEVER the JWT/user id verbatim if that would be PII beyond what
-        this single-operator platform already treats as the owner's own
-        identity).
+        The human who resolved it.
     """
     return record(
         "approval",
@@ -438,36 +395,14 @@ def audit_tool_hook(
     agent: Any = None,
     team: Any = None,
 ) -> Any:
-    """agno-native ``tool_hooks`` callable (ADR-0047 decision 4: "tool
-    invocations via agno ``tool_hooks`` — native, never a custom
-    interception layer").
-
-    Wired onto every ``Agent``/``Team`` ``server/agents/factory.py``
-    constructs (see that module's ``build_agent_team()`` integration-point
-    comment) via ``obj.tool_hooks = [*(obj.tool_hooks or []), audit_tool_hook]``.
-
-    Signature confirmed against the INSTALLED ``agno==2.8.7`` package
-    (``agno/tools/function.py``, ``FunctionCall._build_hook_args`` +
-    ``_build_nested_execution_chain`` — not vendored in this repo; read
-    inside the container per the handoff): a tool hook is a plain callable;
-    agno introspects its parameter NAMES (not types, not decorators) and
-    injects whichever of ``{agent, team, run_context, name, function_name,
-    function, func, function_call, args, arguments}`` it declares.
-    ``function``/``func``/``function_call`` is the CONTINUATION — the hook
-    MUST call it (here: ``function(**arguments)``) and return its result,
-    or the tool never actually executes and no result is ever produced.
-    Hooks run wrapped-innermost-first when more than one is registered
-    (``_build_nested_execution_chain``'s ``reduce`` over reversed hooks).
-    Sync-only: agno silently skips async hooks when the tool call itself is
-    sync (``execute()``'s ``iscoroutinefunction`` filter) — this hook is
-    synchronous so it always runs.
+    """Legacy synchronous tool-call audit hook (no active caller after Agno retirement).
 
     Logs ONE ``tool_call`` ledger row per invocation: the tool name, a
     sha256 of the CANONICALIZED (sorted-keys JSON) arguments — never the
     raw arguments, which may carry case content (ADR-0047 decision 3) — and
     the result size (``len()`` of the stringified result, never the result
-    itself). Actor is the calling agent/team id when agno supplies one,
-    else the tool name.
+    itself). Actor is the calling agent/team id when supplied, else the tool
+    name.
 
     Audit-write failures are NOT swallowed: ADR-0047's "no sampling, no
     tiering, no exceptions — an exception list is where audit trails go to

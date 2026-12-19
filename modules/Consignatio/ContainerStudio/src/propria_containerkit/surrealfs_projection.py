@@ -75,8 +75,12 @@ async def remove_projection(db: Any, container_id: str) -> int:
     return await fs.rm(path, recursive=True) if await fs.exists(path) else 0
 
 
-async def ensure_schema(db: Any) -> None:
-    """Apply the SurrealFS ``file`` schema (idempotent ``DEFINE ... OVERWRITE``/``IF NOT EXISTS``)."""
+async def ensure_schema(db: Any, embedding_dim: int = 2048) -> None:
+    """Apply the SurrealFS ``file`` schema and keep ``idx_hnsw_file_embedding`` aligned with Propria's embedder."""
     from surrealfs import apply_schema
 
     await apply_schema(db)
+    await db.query(
+        f"DEFINE INDEX OVERWRITE idx_hnsw_file_embedding ON file FIELDS embedding "
+        f"HNSW DIMENSION {int(embedding_dim)} DIST COSINE TYPE F32 EFC 150 M 12 M0 24 LM 0.40242960438184466f;"
+    )

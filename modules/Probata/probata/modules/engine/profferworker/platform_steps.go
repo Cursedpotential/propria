@@ -119,14 +119,13 @@ func platformSteps() []steprunner.Step {
 	}
 }
 
-// platformInternalSteps are the two steps a Go Activity of this worker calls through the shared runner, so that the
+// platformInternalSteps holds the step a Go Activity of this worker calls through the shared runner, so that the
 // Activity can send its own Temporal identity (the child has no Temporal context): the human chunk receipt records
-// the attempt, start time and activity ID, and the graph preparation receipt names the workflow and run.
+// the attempt, start time and activity ID. (ai_prepare_context_graph_step was retired with ai_context_graph_activities.py.)
 func platformInternalSteps() []steprunner.Step {
 	return []steprunner.Step{
 		{Name: chunkContextHumanSourceStep, MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
 			Env: joinEnv(platformDatabaseEnv, humanContextEnv)},
-		{Name: prepareContextGraphStep, MemoryMB: 1024, MaxParallel: 1, Env: joinEnv(platformDatabaseEnv, contextGraphEnv)},
 	}
 }
 
@@ -172,9 +171,13 @@ func (a identityActivities) ChunkContextHumanSource(ctx context.Context, in json
 	return a.run(ctx, chunkContextHumanSourceStep, in)
 }
 
-// PrepareContextGraph is the Activity contextgraphflow.PrepareActivityName.
+// PrepareContextGraph is the retired Activity contextgraphflow.PrepareActivityName.
 func (a identityActivities) PrepareContextGraph(ctx context.Context, in json.RawMessage) (json.RawMessage, error) {
-	return a.run(ctx, prepareContextGraphStep, in)
+	return nil, temporal.NewNonRetryableApplicationError(
+		"ai_prepare_context_graph_step is retired (removed with ai_context_graph_activities.py)",
+		steprunner.ErrTypeUnconfigured,
+		nil,
+	)
 }
 
 // registerIdentitySteps registers the two identity-bound Activities. Inputs: the registrar. Effects: registry only.

@@ -27,7 +27,7 @@ func TestRegisterConversationExtractionInstallsFourWorkflowsAndEveryActivityOnce
 	}
 	// The external extractors are Python steps of this worker (platform_steps.go).
 	for _, name := range recorder.names {
-		if name == flow.SemanticaExtractActivity || name == flow.LangExtractExtractActivity {
+		if name == flow.LangExtractExtractActivity {
 			t.Fatalf("%s belongs to the Python worker's queue, not the proffer worker", name)
 		}
 	}

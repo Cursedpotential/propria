@@ -1,0 +1,13 @@
+DEFINE TABLE OVERWRITE lexicon_pack TYPE NORMAL SCHEMAFULL COMMENT 'Header metadata for a shared Reference dictionary, rule pack, or streamed online lexicon dataset.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE dataset_revision ON lexicon_pack TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE description ON lexicon_pack TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE entry_count ON lexicon_pack TYPE int DEFAULT 0 PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE loaded_at ON lexicon_pack TYPE datetime VALUE time::now() PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE origin ON lexicon_pack TYPE 'owner_custom' | 'reference_library' | 'streamed_dataset' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE pack_id ON lexicon_pack TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE pack_version ON lexicon_pack TYPE string DEFAULT '1' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE scope ON lexicon_pack TYPE string DEFAULT 'global' COMMENT 'global or matter:<id>' PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE sha256 ON lexicon_pack TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_url ON lexicon_pack TYPE none | string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE status ON lexicon_pack TYPE 'active' | 'draft' | 'retired' DEFAULT 'active' PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE lexicon_pack_unique ON lexicon_pack FIELDS pack_id, pack_version, scope UNIQUE;

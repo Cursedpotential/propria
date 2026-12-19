@@ -1,10 +1,10 @@
-"""Entity and event extractors: the shared page, Semantica, LangExtract's NIM rules, and the two Temporal Activities.
+"""Entity and event extractors: the shared page, LangExtract's NIM rules, and the Temporal Activity.
 
 Byline: Claude Code · Sonnet 5.5 · 2026-10-02
 
-Semantica runs the real vendored library. The LangExtract tests run its real data classes and its real provider code
-with a recording HTTP client standing in for the NIM endpoint (the wire shape is what is asserted); a live kimi-k3
-call is a separate receipt, not a unit test.
+The LangExtract tests run its real data classes and its real provider code with a recording HTTP
+client standing in for the NIM endpoint (the wire shape is what is asserted); a live kimi-k3 call
+is a separate receipt, not a unit test. Semantica was retired and removed.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from temporalio.testing import ActivityEnvironment
 
 from server.temporal import entity_event_activities as activities
 from server.tools.extractors.entity_events import langextract_extractor as lx_module
-from server.tools.extractors.entity_events import pages, semantica_extractor
+from server.tools.extractors.entity_events import pages
 
 AT = datetime(2025, 6, 1, 14, 46, tzinfo=timezone.utc)
 
@@ -37,7 +37,7 @@ def message(
 
 
 def test_page_merges_a_name_across_messages_and_reports_where_the_window_ended():
-    builder = pages.PageBuilder("semantica", "1")
+    builder = pages.PageBuilder("fixture", "1")
     builder.add_entity("people", "Katherine Doe", "r1", "Katherine Doe")
     builder.add_entity("people", "katherine  doe", "r2")
     builder.add_entity("places", "Flint", "r2")
@@ -102,30 +102,6 @@ def test_read_window_reads_the_same_keyset_page_the_engine_does():
         and "record_type = 'message'" in seen["sql"]
     )
     assert window[0].sender == "self" and window[0].recipients == ("+1810",)
-
-
-# --------------------------------------------------------------------------- semantica
-
-
-def test_semantica_finds_names_and_ties_each_to_its_message():
-    window = [
-        message(0, "Morning Katherine Doe, can you get Emma from Lincoln Elementary School at 3?"),
-        message(1, "Meet at Flint City on June 5, 2025. Call Acme Corp Inc about it."),
-        message(2, "ok thanks"),
-        message(3, ""),
-    ]
-    page = semantica_extractor.extract_page(window, -1)
-    assert page["extractor"] == "semantica" and page["extractor_version"].startswith("vendored-")
-    names = {p["name"] for p in page["people"]}
-    assert any("Katherine Doe" in name for name in names)
-    assert any(o["name"].endswith("Acme Corp Inc") for o in page["organizations"])
-    by_record = {m["record_id"] for p in page["people"] for m in p["mentions"]}
-    assert by_record <= {w.record_id for w in window[:2]}
-    for person in page["people"]:
-        for mention in person["mentions"]:
-            body = next(w.body for w in window if w.record_id == mention["record_id"])
-            assert mention["text"] in body, "a mention's text must be copied from its message"
-    assert page["messages"] == 4 and page["last_ordinal"] == 3
 
 
 # --------------------------------------------------------------------------- langextract
@@ -285,15 +261,6 @@ def test_two_bad_replies_fail_loudly_with_the_reason():
 # --------------------------------------------------------------------------- the Activities
 
 
-def test_semantica_activity_returns_the_shared_page(monkeypatch):
-    monkeypatch.setattr(activities, "_window", lambda params: [message(0, "Call Acme Corp Inc today")])
-    page = ActivityEnvironment().run(
-        activities.extract_entities_events_semantica_activity,
-        activities.ExternalPageParams(generation_id="g", after_ordinal=-1),
-    )
-    assert page["extractor"] == "semantica" and page["messages"] == 1 and page["done"] is True
-
-
 def test_langextract_activity_is_skipped_with_a_reason_when_no_key_is_mounted(monkeypatch):
     monkeypatch.delenv(lx_module.ENV_API_KEY_FILE, raising=False)
     page = ActivityEnvironment().run(
@@ -320,9 +287,9 @@ def test_langextract_activity_fails_non_retryably_on_a_glm_model(tmp_path, monke
 def test_the_activities_are_steps_of_the_go_worker():
     from server import pystep
 
-    assert activities.SEMANTICA_ACTIVITY in pystep.STEPS and activities.LANGEXTRACT_ACTIVITY in pystep.STEPS
+    assert activities.LANGEXTRACT_ACTIVITY in pystep.STEPS
 
 
 def test_the_python_activity_names_match_the_go_registry():
     go = open("modules/engine/extraction/flow/conversation.go", encoding="utf-8").read()
-    assert f'"{activities.SEMANTICA_ACTIVITY}"' in go and f'"{activities.LANGEXTRACT_ACTIVITY}"' in go
+    assert f'"{activities.LANGEXTRACT_ACTIVITY}"' in go
