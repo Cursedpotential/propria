@@ -1,10 +1,12 @@
 """Read-only Intake discovery endpoints. Byline: Codex · 2026-09-20."""
-import base64
 import hashlib
+import re
+from urllib.parse import quote
 from propria_containerkit.locations import primary_storage_bucket
 from typing import Literal
 
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -19,7 +21,8 @@ from app.repo.intake_discovery import (
     units_for_roots,
     units_under_prefix,
 )
-from app.service import holdings_search, search_core, search_scopes
+from app.service import holdings_search, holdings_source, search_core, search_scopes
+from app.service.holdings_search import HoldingsSearchError
 from app.service.intake_discovery import capabilities
 
 router = APIRouter(prefix="/api/intake/discovery", tags=["intake-discovery"])
@@ -54,21 +57,68 @@ async def holdings_browse_endpoint(request: Request, body: HoldingsBrowseRequest
 @router.post("/holdings/read")
 async def holdings_read_endpoint(request: Request, body: HoldingsReadRequest):
     try:
-        payload = await holdings_search.request_operation(
-            "read", subject=getattr(request.state, "subject_uid", ""), payload=body.model_dump(),
-        )
-        selected = holdings_search.ReadRange.model_validate(payload)
-        data = base64.b64decode(selected.data, validate=True)
-        if len(data) != selected.content_length or hashlib.sha256(data).hexdigest() != selected.range_sha256:
-            raise ValueError("Range media integrity check failed")
+        pin = await holdings_source.pinned_source(getattr(request.state, "subject_uid", ""),
+                                                   body.occurrence_id, body.observation_id)
+        length = min(body.length, pin["size"] - body.offset)
+        data = await holdings_source.read_range(pin, body.offset, length)
     except holdings_search.HoldingsSearchError as error:
         raise HTTPException(error.status, {"code": error.code}) from None
-    except ValueError:
-        raise HTTPException(502, {"code": "holdings_upstream_error"}) from None
     return Response(data, status_code=206, media_type="application/octet-stream", headers={
-        "Content-Range": selected.content_range, "Cache-Control": "no-store", "Content-Disposition": "attachment",
-        "X-Content-Type-Options": "nosniff", "X-Holdings-Range-Sha256": selected.range_sha256,
+        "Content-Range": f"bytes {body.offset}-{body.offset + length - 1}/{pin['size']}",
+        "Cache-Control": "no-store", "Content-Disposition": "attachment",
+        "X-Content-Type-Options": "nosniff", "X-Holdings-Range-Sha256": hashlib.sha256(data).hexdigest(),
     })
+
+
+def _source_range(value: str | None, size: int) -> tuple[int, int]:
+    if value is None:
+        return 0, size
+    match = re.fullmatch(r"bytes=([0-9]{0,20})-([0-9]{0,20})", value)
+    if match is None:
+        raise HoldingsSearchError(416, "invalid_range")
+    start, end = match.groups()
+    if not start:
+        if not end or not int(end):
+            raise HoldingsSearchError(416, "invalid_range")
+        return max(0, size - int(end)), size
+    offset = int(start)
+    stop = min(size, int(end) + 1) if end else size
+    if offset >= stop:
+        raise HoldingsSearchError(416, "invalid_range")
+    return offset, stop
+
+
+@router.get("/holdings/read")
+async def holdings_open_endpoint(request: Request,
+                                 occurrence_id: str = Query(..., min_length=1, max_length=1024),
+                                 observation_id: str = Query(..., min_length=1, max_length=1024)):
+    """Open an exact Holdings observation with the caller's existing root grant."""
+    try:
+        pin = await holdings_source.pinned_source(getattr(request.state, "subject_uid", ""),
+                                                   occurrence_id, observation_id)
+        requested_range = request.headers.get("range")
+        start, stop = _source_range(requested_range, pin["size"])
+        first = await holdings_source.read_range(pin, start, min(stop - start, holdings_source.MAX_RANGE))
+    except holdings_search.HoldingsSearchError as error:
+        headers = {"Content-Range": f"bytes */{pin['size']}"} if error.status == 416 else None
+        raise HTTPException(error.status, {"code": error.code}, headers=headers) from None
+    status = 206 if requested_range is not None else 200
+    headers = {"Accept-Ranges": "bytes", "Content-Length": str(stop - start), "Cache-Control": "no-store",
+               "Content-Disposition": f"attachment; filename*=UTF-8''{quote(pin['key'].rsplit('/', 1)[-1], safe='')}",
+               "X-Content-Type-Options": "nosniff"}
+    if status == 206:
+        headers["Content-Range"] = f"bytes {start}-{stop - 1}/{pin['size']}"
+    if len(first) == stop - start:
+        headers["X-Holdings-Range-Sha256"] = hashlib.sha256(first).hexdigest()
+        return Response(first, status_code=status, media_type="application/octet-stream", headers=headers)
+
+    async def chunks():
+        yield first
+        for position in range(start + len(first), stop, holdings_source.MAX_RANGE):
+            yield await holdings_source.read_range(pin, position, min(stop - position, holdings_source.MAX_RANGE))
+
+    return StreamingResponse(chunks(), status_code=status, media_type="application/octet-stream", headers=headers)
+
 
 
 class UnitLookupRequest(BaseModel):

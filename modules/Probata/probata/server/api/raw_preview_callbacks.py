@@ -8,7 +8,8 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from app.service import source_message_preview as preview
+from app.service import holdings_source, source_message_preview as preview
+from app.service.holdings_search import HoldingsSearchError
 from app.service.proffer_errors import ProfferError
 from server.api.vault_worker import require_worker
 
@@ -57,3 +58,25 @@ async def result(page_id: str, request: Request):
     except (ValueError, UnicodeError):
         raise HTTPException(400, "Invalid message preview result JSON") from None
     return _response(preview.worker_result, page_id, payload)
+
+
+@router.get("/holdings/{job_id}/task", dependencies=[Depends(require_worker)])
+async def holdings_task(job_id: str):
+    try:
+        return holdings_source.worker_task(job_id)
+    except HoldingsSearchError as exc:
+        raise HTTPException(exc.status, {"code": exc.code}) from None
+
+
+@router.post("/holdings/{job_id}/result", dependencies=[Depends(require_worker)])
+async def holdings_result(job_id: str, request: Request):
+    raw = bytearray()
+    async for chunk in request.stream():
+        if len(raw) + len(chunk) > holdings_source.MAX_RANGE:
+            raise HTTPException(413, "Holdings range is too large")
+        raw.extend(chunk)
+    try:
+        holdings_source.worker_result(job_id, request.headers, bytes(raw))
+    except HoldingsSearchError as exc:
+        raise HTTPException(exc.status, {"code": exc.code}) from None
+    return JSONResponse({"status": "accepted"}, headers={"Cache-Control": "no-store"})
