@@ -24,12 +24,18 @@ The compatibility proxy source is on Propria main at `f524e376b9a447cb61dd549426
 
 Antigravity CLI 1.5.29 reached Google account verification before it could connect to an MCP server. The account now needs verification or an eligible sign-in. Config listing and server-side protocol checks passed, so consent and actual Antigravity tool invocations remain to be verified.
 
-The gateway management API timed out before changing the existing SurrealDB virtual server from its sole canonical OAuth audience. Approval remains true, version 5. Logto has both compatibility resource indicators, canonical-equivalent `mcp:access` scopes, existing role membership and DCR eligibility verified. The compatibility routes have yet to be activated. A restart of the existing shared ContextForge service was requested because it can interrupt active sessions. Hetzner is memory constrained and the ContextForge cgroup recorded two OOM kills. Avoid another full app import in that cgroup.
+The owner approved one ContextForge restart. The earlier management timeout and legacy route activation are resolved. Antigravity account eligibility and client consent remain the open acceptance items.
 
 ## Verified
 
 - `agy mcp list` read back all 17 enabled named product registrations. Replaced the stale Coolify and SurrealDB transport URLs, keeping unrelated entries and preserving the complete prior config in the existing backup directory.
 - All 17 product URLs returned an HTTP 401 OAuth challenge and HTTP 200 protected-resource metadata naming that exact same MCP URL and active Logto issuer. Logto advertises dynamic client registration and S256 PKCE. Owner-scoped data and write grants were preserved.
 - After the gateway worker recovered, the existing authenticated Codex plugin again returned `analysis/main` from the canonical endpoint.
-- The two old public Surreal aliases still fall through to the generic Bearer-only gateway. The new alias rules preserve the same upstream virtual server and exact per-URL metadata. Do not activate until the corresponding audience is approved and read back.
+- Both old SurrealDB public URLs now use the existing Analysis virtual server. The per-URL resource metadata matches each public URL. Both passed separate OAuth sign-ins and authenticated MCP calls without expanding the underlying team or database grants.
 - Native Docstore exact retained-document read returned HTTP 200 and 8,129 bytes. One-result recall returned HTTP 200 and one hit in about 8.4 seconds. The failed sync status is a separate freshness issue.
+
+## Live recovery after approval
+
+- One Coolify restart `gvdqzqrmhxie8a9aqnyalfg7` finished at 08:32:52 UTC on the unchanged gateway revision `463409b72350e928906cc7c0f7911d6ca5f618f7`. The sanctioned administration API advanced the Analysis virtual server from v5 to approved v6 with exactly three resource audiences. The existing issuer, team, scopes and three tools read back unchanged.
+- The existing Coolify proxy now routes `https://surreal.mcp.mitechconsult.com/mcp` and `https://mcp.mitechconsult.com/surreal/mcp` to the same Analysis virtual server. The named canonical URL remains active. Both exact legacy URLs passed real Codex OAuth logins, each exposed three authenticated MCP tools, and each executed `RETURN [session::ns(), session::db()];` and returned `["analysis","main"]`. The path login was retried with a fresh client after an invalid-client response. The successful test authenticated using each exact resource.
+- Updated the existing `surrealdb` entry in the Antigravity global config to the restored short hostname. CLI readback showed the same 17 enabled Propria registrations and 29 other configuration entries preserved. All 17 passed a fresh exact-URL discovery check after the restart and routing change. The Antigravity runtime still needs an eligible Google account and any Logto authorizations shown by its MCP manager.
