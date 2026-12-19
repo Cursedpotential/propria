@@ -18,8 +18,27 @@ from __future__ import annotations
 import argparse
 import datetime
 import json
+import os
 import subprocess
 from urllib.request import urlopen
+
+
+def _forward_target() -> str:
+    """Declared forward target from the environment.
+
+    The former public Coolify API target (closed 2026-09-14) is intentionally
+    not hardcoded here; the operator sets the tailnet target through
+    COOLIFY_TAILNET_FORWARD_TARGET, e.g. TCP:<tailnet-coolify-api>:<port>.
+    """
+    target = os.environ.get("COOLIFY_TAILNET_FORWARD_TARGET")
+    if not target:
+        raise SystemExit(
+            "COOLIFY_TAILNET_FORWARD_TARGET must be set "
+            "(e.g. TCP:<tailnet-coolify-api>:<port>); the former public "
+            "controller target is intentionally not hardcoded"
+        )
+    return target
+
 
 SPEC = {
     "name": "coolify-tailnet-forward",
@@ -27,7 +46,7 @@ SPEC = {
     "host_ip": "127.0.0.1",
     "host_port": "8001",
     "container_port": "8000/tcp",
-    "target": "TCP:100.98.98.38:8000",
+    "target": _forward_target(),
     "restart_policy": "unless-stopped",
 }
 

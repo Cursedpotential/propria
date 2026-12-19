@@ -4,7 +4,12 @@ services:
     pull_policy: never
     restart: unless-stopped
     environment:
-      COOLIFY_API: http://100.98.98.38:8000/api/v1
+      # COOLIFY_API_URL must be set to the tailnet Coolify API base
+      # (e.g. https://coolify.int.mitechconsult.com/api/v1). The stale public
+      # http://100.98.98.38:8000/api/v1 endpoint was closed 2026-09-14 and is
+      # intentionally not hardcoded here; without the var the container fails
+      # fast instead of calling a dead address.
+      COOLIFY_API: ${COOLIFY_API_URL}
       COOLIFY_ENV_FILE: /dev/null
       MCP_TRANSPORT: http
       MCP_HOST: 0.0.0.0

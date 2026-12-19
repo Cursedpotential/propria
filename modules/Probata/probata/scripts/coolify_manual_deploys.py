@@ -27,7 +27,12 @@ import re
 import urllib.error
 import urllib.request
 
-API = "http://100.98.98.38:8000/api/v1"
+API = os.environ.get("COOLIFY_API_URL")
+if not API:
+    raise SystemExit(
+        "COOLIFY_API_URL must be set (tailnet Coolify API base); the former "
+        "public default is intentionally not used"
+    )
 OLD_REPO = "Cursedpotential/mcp-platform-agno-mvp"
 NEW_REPO = "Cursedpotential/probata"
 

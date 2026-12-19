@@ -358,6 +358,17 @@ DEPLOYMENT_HOST = re.compile(
     r"|(?<![\w.])10(?:\.\d{1,3}){3}(?![\w.])"
     r"|\.(?:ts\.net|mitechconsult\.com)\b", re.I
 )
+
+# TASK-346 (approved CoreDNS migration): the deploy/dns/ route-target
+# configuration intentionally publishes Tailscale service identities (*.ts.net)
+# and the int.mitechconsult.com targets. These are deployment configuration
+# data for the DNS migration, not hardcoded application targets, so they are
+# exempt from the DEPLOYMENT_HOST rule; every other rule still applies.
+TASK346_DNS_CONFIG_PATHS = {
+    "modules/Probata/probata/deploy/dns/check_routes.py",
+    "modules/Probata/probata/deploy/dns/route-targets.json",
+}
+
 URL_DEFAULT = re.compile(
     r"""(?:getenv|environ\.get|env\.get)\s*\(\s*['"][\w]+['"]\s*,\s*['"](?:https?|wss?|postgres(?:ql)?|redis|s3)://"""
     r"""|(?:process\.env\.[\w]+\s*(?:\|\||\?\?)\s*['"`]|\$\{\w+:-)(?:https?|wss?|postgres(?:ql)?|redis|s3)://""", re.I
@@ -371,7 +382,12 @@ def violations(path: str, line: str):
         r"https?://(?:litellm(?:[.:/]|\b)|[\w.-]+:4110\b)", line, re.I
     ):
         yield "model gateway URL literal: use project.LITELLM_BASE_URL"
-    if "." in line and path != "config/shared-variables.json" and DEPLOYMENT_HOST.search(line):
+    if (
+        "." in line
+        and path not in TASK346_DNS_CONFIG_PATHS
+        and path != "config/shared-variables.json"
+        and DEPLOYMENT_HOST.search(line)
+    ):
         yield "deployment host literal: use a shared setting"
     # Hosted connection selectors must accept runtime-discovered targets, not schema enums.
     if re.search(r"(?:^|/)(?:hosted|connections?|adapters?)(?:/|\.py$)", path, re.I) and re.search(

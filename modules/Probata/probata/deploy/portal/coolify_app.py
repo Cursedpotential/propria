@@ -5,12 +5,16 @@ Byline: Claude Code · Opus 5.5 · 2026-09-26
 The portal (deploy/portal.yaml, deploy/portal/) is one Coolify application, `propria-portal`, built
 from Cursedpotential/propria@main on ovh-app. This script is the declared record of that
 application: SPEC and WATCH_PATHS below are what Coolify holds, and `create` / `sync` put them
-there through the Coolify API (tailnet address; the public URL in the secrets file is dead).
+there through the Coolify API at the tailnet base configured in COOLIFY_API_URL.
 
     python coolify_app.py create     # create the app if absent (no deploy), then sync
     python coolify_app.py sync       # re-apply watch paths, base directory, compose location
     python coolify_app.py status     # app status + the last deployments
     python coolify_app.py deploy     # POST /deploy {"uuid": ...} for this app only, then wait
+
+The API base is read from COOLIFY_API_URL (the tailnet Coolify API). The former
+public endpoint (closed 2026-09-14) is intentionally not a default here; without
+the variable the script exits instead of calling a dead address.
 
 The API token is read from ~/.secrets/coolify-ionos-api.env (COOLIFY_API_TOKEN) by pattern
 matching; it is never printed. Coolify 4.1.2 creates apps only through
@@ -25,7 +29,12 @@ import time
 import urllib.error
 import urllib.request
 
-API = os.environ.get("COOLIFY_API_URL", "http://100.98.98.38:8000/api/v1")
+API = os.environ.get("COOLIFY_API_URL")
+if not API:
+    raise SystemExit(
+        "COOLIFY_API_URL must be set (tailnet Coolify API base); the former "
+        "public default is intentionally removed"
+    )
 NAME = "propria-portal"
 SPEC = {
     "name": NAME,
