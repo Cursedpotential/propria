@@ -56,10 +56,13 @@ services:
       SEARCH_ENGINE: elasticsearch
       ENABLE_FULL_TEXT_SEARCH: "true"
       WORKBENCH_URL: ${WORKBENCH_URL:-}
-    configs:
-      - source: propria-seahub-navigation
-        target: /run/propria-seahub-navigation.py
     volumes:
+      - type: bind
+        source: /data/probata/config/seafile/seahub_navigation.py
+        target: /run/propria-seahub-navigation.py
+        read_only: true
+        bind:
+          create_host_path: false
       - /data/probata/config/seafile/runtime.env:/run/seafile.env:ro
       - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
       - type: bind
@@ -89,10 +92,6 @@ services:
       timeout: 5s
       start_period: 60s
       retries: 10
-
-configs:
-  propria-seahub-navigation:
-    file: ./seahub_navigation.py
 
 networks:
   seafile-sql:
