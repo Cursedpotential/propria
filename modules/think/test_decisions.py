@@ -200,6 +200,34 @@ class OrthogonalStateTests(unittest.TestCase):
         self.assertEqual(state3["subtasks"][0]["status"], "done")
 
 
+class TaxonomyTests(unittest.TestCase):
+    def test_new_structure_and_categories_persist(self):
+        state = process.start("graph-of-thoughts", "root", {"method": "graph-thinking",
+            "structure": "cognitive_orchestration", "thinking_modes": ["systems", "second_order", "bogus"],
+            "techniques": ["pre_mortem", "not-a-technique"], "depth": "adaptive", "manual_lock": True})
+        self.assertEqual(state["structure"], "cognitive_orchestration")
+        self.assertEqual(state["thinking_modes"], ["systems", "second_order"])
+        self.assertEqual(state["techniques"], ["pre_mortem"])
+        self.assertEqual(state["depth"], "adaptive")
+        self.assertTrue(state["manual_lock"])
+        self.assertIn("merge", process.allowed(state))
+
+    def test_legacy_react_maps_to_react_enabled(self):
+        state = process.start("graph-of-thoughts", "root", {"method": "graph-thinking", "structure": "react"})
+        self.assertEqual(state["structure"], "react")
+        self.assertTrue(state["react_enabled"])
+        self.assertIn("action", process.allowed(state))
+
+    def test_defaults_stay_silent_and_orthogonal(self):
+        state = process.start("graph-of-thoughts", "root", {"method": "graph-thinking"})
+        self.assertEqual(state["thinking_modes"], [])
+        self.assertEqual(state["techniques"], [])
+        self.assertEqual(state["depth"], "micro")
+        self.assertFalse(state["manual_lock"])
+        self.assertTrue(state["react_enabled"])
+        self.assertTrue(state["sequential_orchestration"])
+
+
 class ProcessStepTests(unittest.TestCase):
     def setUp(self):
         self.root = process.start("graph-of-thoughts", "root", {"method": "graph-thinking"})

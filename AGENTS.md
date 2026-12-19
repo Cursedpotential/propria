@@ -98,6 +98,10 @@ Check `docs/DEAD-PIVOTED.md` before using any legacy system name. Do not resurre
 | Family-court | `modules/family-court/` | FL-MCP workbench |
 | tool-runner | `modules/tool-runner/` | Domain MCP tools |
 
+## Primary skill: Unified Thinking (`modules/think`)
+
+Reasoning and execution for this module go through the **Unified Thinking** skill — `modules/think/skills/think/SKILL.md` (`unified-thinking`). Sequential orchestration + ReAct loop; thinking structures are instruments for the task — never substitutes for deliverables; minimal progressive loading; delta reads. Structures: chain, sequential, tree, forest, dag, network, cognitive_orchestration (`react` removed from the active dropdown; legacy `react` runs still load with `react_enabled` forced on). Thinking modes and techniques are typed multi-selects; execution controls are `react_enabled` (default on), `sequential_orchestration` (default on, dual-role), `depth` (adaptive/micro/focused/full) and `manual_lock`. CodeOnly operations (`think.orchestrate`, `think.ultrathink`, `think.multi_perspective`, `think.constructive_dissent`, `think.aux_assist` with the ten `task_kind`s, `think.commands_list`) plus selective slash commands (`/think`, `/sequential`, `/graph`, `/second-order`, `/counterfactual`, `/hypothesis`, `/experiment`, `/compare`, `/resume`, `/history`, `/menu`) and the searchable CommandMenu live behind `think_code_search` / `think_code_execute` — never top-level MCP tools. Auxiliary inference resolves only from `THINK_AUX_API_BASE`, `THINK_AUX_API_KEY`, `THINK_AUX_MODEL` and `THINK_AUX_FALLBACK_MODEL`; nothing is hardcoded.
+
 ## Build / Test Quick Reference
 
 See module AGENTS.md for commands. All run on VPS devbox.

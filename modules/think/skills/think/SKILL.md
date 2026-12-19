@@ -19,15 +19,23 @@ Choose the structure that matches how the question connects, not how it should l
 | `forest` | Multiple independent trees side by side. |
 | `dag` | Many-to-one dependencies with no cycles. |
 | `network` | True many-to-many with cycles allowed; no accidental cycle ban. |
+| `cognitive_orchestration` | Combine a structure with the orthogonal layers and revise as evidence arrives. |
 
 Cognitive Orchestration is the overarching practice of combining a structure with the orthogonal layers below and revising as evidence arrives.
+
+## Cognitive Orchestration operations (code mode only)
+
+`think.orchestrate`, `think.ultrathink`, `think.multi_perspective`, `think.constructive_dissent` coordinate structure + thinking modes + techniques + specialist roles onto the shared run state. They make zero mandatory LLM calls and every stage is persisted to the active graph/run. `think.commands_list` (query + category filter) discovers the selective slash commands below. All are CodeOnly: reachable through `think_code_search` / `think_code_execute`, never top-level MCP tools.
 
 ## Orthogonal layers (independent of structure)
 
 These compose with any structure above and share a single run state — never duplicate runs.
 
 - **ReAct loop** (`react_enabled`, default **on**): a standing thought → action → observation loop. It is NOT a mutually exclusive reasoning structure; it composes with `chain`, `sequential`, `tree`, `forest`, `dag`, and `network`.
-- **Sequential orchestration** (`sequential_orchestration`, default **on** for substantive tasks): when `sequential` is the structure and orchestration is on, all steps share one run state (single tips/frontier) instead of spawning duplicate runs.
+- **Sequential orchestration** (`sequential_orchestration`, default **on** for substantive tasks): when `sequential` is the structure and orchestration is on, all steps share one run state (single tips/frontier) instead of spawning duplicate runs. Dual role: `sequential` is also a selectable structure; the flag is the overlay on any structure.
+- **Depth** (`depth`): `adaptive` | `micro` | `focused` | `full`. `micro` runs silently.
+- **Manual lock** (`manual_lock`): a manual choice is never overridden by the router.
+- Layout stays strictly separate from structure: layout changes never mutate edges.
 
 ## Objective anchoring
 
@@ -40,12 +48,24 @@ Every run preserves the task outcome separately from graph completion. Completin
 
 ## Thinking modes & techniques
 
-Modes: `graph-of-thoughts` (compare alternatives), `tree-of-thoughts` (sibling evaluation), `sequential-thinking` (dependent steps), `react` (act-observe loop).
+Thinking modes (multi-select, composable with any structure): `systems`, `second_order`, `first_principles`, `critical`, `lateral`, `divergent`, `convergent`, `causal`, `counterfactual`, `analogical`, `abductive`, `deductive`, `inductive`, `reflective`.
 
-Composite presets:
-- **migration**: sequential + ReAct on, subtasks for each migrated component, success criteria = verified behavior parity.
-- **troubleshooting**: graph-of-thoughts + decision comparison, fault-tree / current-reality-tree techniques, observation evidence required.
-- **brainstorming**: network structure (many-to-many, cycles allowed) + tree-of-thoughts to prune, then merge to a conclusion.
+Analytical techniques (composable): `pre_mortem`, `thought_experiment`, `hypothesis_testing`, `devils_advocate`, `five_whys`, `scenario_analysis`, `assumption_testing`, `decision_matrix`.
+
+Run envelope modes (legacy `mode`, kept for saved-run compatibility; `react` is no longer a user-chosen structure): `graph-of-thoughts`, `tree-of-thoughts`, `sequential-thinking`, `react`.
+
+Clickable workflow presets pre-fill structure, thinking modes, techniques, sequential orchestration and ReAct:
+
+- **architecture_design** — network + Systems + Second-order + Pre-mortem
+- **troubleshooting** — network + Abductive + Causal + Hypothesis Testing
+- **complex_implementation** — sequential + Systems + Five whys
+- **infrastructure_migration** — network + Systems + Second-order + Pre-mortem + Scenario
+- **strategic_decisions** — DAG + Decision Matrix + Counterfactual + Second-order
+- **brainstorming** — tree + Divergent + Convergent
+- **evidence_analysis** — network + Abductive + Hypothesis Testing
+- **critical_review** — sequential + First Principles + Devil's Advocate + Reflective
+- **research** — DAG + Hypothesis Testing + Reflective
+- **risk_assessment** — network + Pre-mortem + Scenario + Second-order
 
 **Karpathy** reasoning guidelines are built into every run and individually callable; **Matt Pocock** thinking techniques remain independent (select explicitly when wanted).
 
@@ -69,22 +89,26 @@ An auxiliary OpenAI-compatible model client (`/chat/completions`; LiteLLM / NVID
 
 Nothing is hardcoded: no host, model id, or credential. When unset, the client reports `disabled: true` and deterministic graph operations never require inference.
 
-Call it through code mode only — never a top-level MCP tool:
+Call it through code mode only — never a top-level MCP tool. Every assist carries a strict `task_kind`: `graph_build`, `graph_organize`, `background_reason`, `decompose_tasks`, `recommend_methods`, `compress_context`, `retrieve_memory`, `monitor_progress`, `second_opinion`, `review`.
 
 ```js
 const assist = think.aux_assist({
   graph: vars.graphId,
   run: vars.runId,
+  task_kind: "second_opinion",
   prompt: "Summarize the unresolved options and their strongest objections for run " + vars.runId,
 });
-return { assistant: assist.result, model: assist.model, latency_ms: assist.latency_ms, tokens: assist.total_tokens };
 ```
 
-Each result includes `model`, `latency_ms`, `prompt_tokens`, `completion_tokens`, `total_tokens`, and `disabled` when inference is unavailable.
+The typed result is `{ status: "ok" | "disabled" | "error", task_kind, result, model_used, fallback_used, latency_ms, input_tokens, output_tokens, error? }`. Disabled (no network call) when `THINK_AUX_API_BASE`, `THINK_AUX_API_KEY` and `THINK_AUX_MODEL` are unset; a fallback model is tried when `THINK_AUX_FALLBACK_MODEL` is set.
 
 ## Graph chat panel (collapsible, dark)
 
 Inside the graph app, a collapsible dark chat panel persists messages alongside the run. It supports asking about the selected node/edge/branch or the full run, clickable node/edge references, visible edit/revision history, and submitting corrections/task revisions with attribution and an optimistic revision check (no silent overwrites on concurrent updates). Messages are stored additively (new `chat` table in schema.surql) and included in export.
+
+## Selective slash commands and command menu
+
+`/think`, `/sequential`, `/graph`, `/second-order`, `/counterfactual`, `/hypothesis`, `/experiment`, `/compare`, `/resume`, `/history`, `/menu` — the selective high-value shortcuts, mirrored in Go (`think.commands_list`) and TypeScript (`COMMANDS`). The dark, searchable CommandMenu (`/menu` or the header button) lets the user click a shortcut, apply a workflow preset, or jump to history/resume.
 
 ## Code Mode discovery examples
 

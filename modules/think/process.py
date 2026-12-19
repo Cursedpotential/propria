@@ -7,6 +7,26 @@ VERSION = 1
 KINDS = ("thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion")
 SUBTASK_STATUSES = ("open", "done", "cancelled")
 
+# Strict 4-category taxonomy: structures, thinking modes, techniques and the
+# execution/orchestration controls. Structures compose with the orthogonal
+# layers (ReAct, sequential orchestration); nothing here mutates visual layout.
+THINKING_MODES = ("systems", "second_order", "first_principles", "critical", "lateral", "divergent",
+                  "convergent", "causal", "counterfactual", "analogical", "abductive", "deductive",
+                  "inductive", "reflective")
+TECHNIQUES = ("pre_mortem", "thought_experiment", "hypothesis_testing", "devils_advocate",
+              "five_whys", "scenario_analysis", "assumption_testing", "decision_matrix")
+DEPTHS = ("adaptive", "micro", "focused", "full")
+
+
+def _categories(values):
+    """Return thinking modes and techniques filtered to the strict vocabularies.
+
+    Unknown values are dropped silently so older runs keep loading cleanly.
+    """
+    modes = [item for item in (values.get("thinking_modes") or []) if item in THINKING_MODES]
+    techniques = [item for item in (values.get("techniques") or []) if item in TECHNIQUES]
+    return modes, techniques
+
 
 def _normalize_subtasks(items):
     """Return an ordered, revisable list of subtask items.
@@ -160,6 +180,16 @@ def start(mode, root, values):
     state["structure"] = values.get("structure") or mode
     state["react_enabled"] = bool(values.get("react_enabled", True))
     state["sequential_orchestration"] = bool(values.get("sequential_orchestration", True))
+    state["thinking_modes"], state["techniques"] = _categories(values)
+    depth = values.get("depth") or "micro"
+    if depth not in DEPTHS:
+        depth = "micro"
+    state["depth"] = depth
+    state["manual_lock"] = bool(values.get("manual_lock", False))
+    # Legacy read-only compatibility: saved runs with structure "react" keep
+    # ReAct semantics and their orthogonality flag is forced on.
+    if state["structure"] == "react":
+        state["react_enabled"] = True
     # Objective anchoring: the task outcome is tracked separately from graph
     # completion. Completing a graph must not auto-mark the task complete.
     state["objective"] = values.get("objective", "") or ""

@@ -186,6 +186,26 @@ code { font-size: .82rem; white-space: normal; overflow-wrap: anywhere; }
   .board-header { border-top: 1px solid var(--line); }
 }
 
+.command-menu {
+  position: fixed; top: 120px; right: 12px; width: min(480px, 94vw); max-height: 82vh;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  padding: 12px 14px 14px; overflow-y: auto; z-index: 50; display: flex; flex-direction: column; gap: 10px;
+  box-shadow: -4px 0 24px #0004;
+}
+.command-menu h2 { font-size: 1rem; margin: 0 0 2px; }
+.command-close { position: absolute; top: 10px; right: 10px; padding: 4px 8px; font-size: 1.3rem; line-height: 1; border: 0; border-radius: 4px; }
+.command-close:hover { background: var(--active); }
+.command-search { display: flex; gap: 6px; }
+.command-search input { flex: 1; }
+.command-list { display: flex; flex-direction: column; gap: 4px; max-height: 42vh; overflow-y: auto; margin: 0; padding: 0; list-style: none; }
+.command-item { margin: 0; }
+.command-button { width: 100%; display: flex; align-items: baseline; gap: 8px; text-align: left; padding: 8px 10px; border-radius: 6px; }
+.command-button:hover { background: var(--active); }
+.command-button .command-name { font-family: ui-monospace, monospace; font-weight: 700; }
+.command-button .command-kind { font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.command-button .command-description { color: var(--quiet); font-size: .82rem; font-weight: 450; overflow-wrap: anywhere; }
+.command-empty { color: var(--quiet); font-size: .84rem; }
+
 .graph-chat { position: fixed; top: 130px; right: 0; width: 0; overflow: hidden; transition: width .22s ease; z-index: 40; display: flex; flex-direction: column; border-left: 1px solid var(--line); background: var(--panel); }
 .graph-chat.open { width: min(420px, 44vw); box-shadow: -4px 0 24px #0004; }
 .graph-chat .chat-toggle { width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 0; border-top: 1px solid var(--line); background: var(--workspace); color: var(--ink); font-weight: 650; cursor: pointer; text-align: left; }

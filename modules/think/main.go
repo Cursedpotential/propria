@@ -217,6 +217,7 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 	}](s, code, "think_resume", "Restore the current work, latest checkpoint and any saved conclusion. Start a new run linked to a completed one to reconsider it.", true)
 	addSkillOperations(code)
 	addAuxOperation(code)
+	registerOrchestrationOperations(s, code)
 	addOperationTools(server, code)
 	addCodeMode(server, code)
 

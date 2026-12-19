@@ -30,13 +30,13 @@ type auxMessage struct {
 }
 
 type auxChatRequest struct {
-	Model    string        `json:"model"`
-	Messages []auxMessage  `json:"messages"`
-	Stream   bool          `json:"stream"`
+	Model    string       `json:"model"`
+	Messages []auxMessage `json:"messages"`
+	Stream   bool         `json:"stream"`
 }
 
 type auxChatResponse struct {
-	Model string `json:"model"`
+	Model   string `json:"model"`
 	Choices []struct {
 		Message auxMessage `json:"message"`
 	} `json:"choices"`
@@ -57,11 +57,12 @@ type auxClient struct {
 }
 
 type auxOutcome struct {
-	Text            string
-	Model           string
-	PromptTokens    int
+	Text             string
+	Model            string
+	FallbackUsed     bool
+	PromptTokens     int
 	CompletionTokens int
-	TotalTokens     int
+	TotalTokens      int
 }
 
 var (
@@ -92,10 +93,10 @@ func auxClientFromEnv() *auxClient {
 
 // chat sends a single user turn to the auxiliary model, trying the primary
 // model then the fallback, and returns the chosen text, the model actually
-// used, token usage and the elapsed latency.
-func (c *auxClient) chat(ctx context.Context, prompt string) (auxOutcome, time.Duration, error) {
+// used, whether the fallback served the request, token usage and latency.
+func (c *auxClient) chat(ctx context.Context, prompt string) (auxOutcome, time.Duration, bool, error) {
 	if !c.enabled {
-		return auxOutcome{}, 0, errors.New("auxiliary inference is disabled; set THINK_AUX_API_BASE, THINK_AUX_API_KEY and THINK_AUX_MODEL (optionally THINK_AUX_FALLBACK_MODEL)")
+		return auxOutcome{}, 0, false, errors.New("auxiliary inference is disabled; set THINK_AUX_API_BASE, THINK_AUX_API_KEY and THINK_AUX_MODEL (optionally THINK_AUX_FALLBACK_MODEL)")
 	}
 	attempts := []string{c.model, c.fallback}
 	seen := make(map[string]bool)
@@ -108,25 +109,28 @@ func (c *auxClient) chat(ctx context.Context, prompt string) (auxOutcome, time.D
 		ordered = append(ordered, m)
 	}
 	if len(ordered) == 0 {
-		return auxOutcome{}, 0, errors.New("auxiliary inference is configured but no model id is set")
+		return auxOutcome{}, 0, false, errors.New("auxiliary inference is configured but no model id is set")
 	}
 	start := time.Now()
 	var lastErr error
-	for _, m := range ordered {
+	for index, m := range ordered {
 		out, callErr := c.call(ctx, m, prompt)
 		if callErr == nil {
-			return out, time.Since(start), nil
+			if index > 0 {
+				out.FallbackUsed = true
+			}
+			return out, time.Since(start), out.FallbackUsed, nil
 		}
 		lastErr = callErr
 	}
-	return auxOutcome{}, time.Since(start), lastErr
+	return auxOutcome{}, time.Since(start), false, lastErr
 }
 
 func (c *auxClient) call(ctx context.Context, model, prompt string) (auxOutcome, error) {
 	body, err := json.Marshal(auxChatRequest{
-		Model: model,
+		Model:    model,
 		Messages: []auxMessage{{Role: "user", Content: prompt}},
-		Stream:  false,
+		Stream:   false,
 	})
 	if err != nil {
 		return auxOutcome{}, fmt.Errorf("marshal auxiliary request: %w", err)

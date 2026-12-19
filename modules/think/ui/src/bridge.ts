@@ -25,7 +25,7 @@ export function unpack<T>(result: BridgeResult): T {
 const reads = new Set([
   "corpus_coverage", "corpus_search", "document_read", "document_search", "graph_list",
   "graph_read", "graph_read_node", "graph_search", "memory_recall", "think_chat_read",
-  "think_methods", "think_resume", "think_skill",
+  "think.aux_assist", "think.commands_list", "think_methods", "think_resume", "think_skill",
 ]);
 
 export function tool<T>(operation: string, args: ToolArguments = {}): Promise<T> {

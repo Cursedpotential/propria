@@ -167,7 +167,7 @@ class ThinkStore:
             content["run"] = str(graph.id)
             method = values.get("method") or (records[0]["method"] if records else "")
             depth = values.get("depth") or (records[0]["depth"] if records else "micro")
-            if method not in METHODS or depth not in {"micro", "focused", "full"}:
+            if method not in METHODS or depth not in {"adaptive", "micro", "focused", "full"}:
                 raise ValueError("choose a method from think_methods and a supported depth")
             content.update(method=method, depth=depth)
             links.extend({"to": record["id"], "relation": PARENT_RELATION[kind]} for record in records)
@@ -660,7 +660,7 @@ class ThinkRouter:
             raise ValueError("a start step does not have parents")
         method = values.get("method")
         depth = values.get("depth") or "micro"
-        if method not in METHODS or depth not in {"micro", "focused", "full"}:
+        if method not in METHODS or depth not in {"adaptive", "micro", "focused", "full"}:
             raise ValueError("choose a method from think_methods and a supported depth")
         key = uuid4().hex
         graph = RecordID("graph", key)

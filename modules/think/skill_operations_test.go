@@ -88,8 +88,8 @@ func TestAuxAssistDisabledWhenEnvUnset(t *testing.T) {
 	if err != nil {
 		t.Fatalf("aux_assist should return a structured disabled result, not error: %v", err)
 	}
-	if out["disabled"] != true {
-		t.Fatalf("expected disabled:true, got %v", out["disabled"])
+	if out["status"] != "disabled" {
+		t.Fatalf("expected status:disabled, got %v", out["status"])
 	}
 	if out["error"] == nil || out["error"] == "" {
 		t.Fatal("expected an error explaining inference is disabled")
@@ -97,7 +97,40 @@ func TestAuxAssistDisabledWhenEnvUnset(t *testing.T) {
 	if out["result"] != nil {
 		t.Fatal("no result text should be produced when inference is disabled")
 	}
-	if out["model"] != nil && out["model"] != "" {
-		t.Fatalf("no model should be reported when disabled, got %v", out["model"])
+	if out["model_used"] != nil && out["model_used"] != "" {
+		t.Fatalf("no model should be reported when disabled, got %v", out["model_used"])
+	}
+}
+
+func TestAuxAssistRejectsInvalidTaskKind(t *testing.T) {
+	for _, name := range []string{"THINK_AUX_API_BASE", "THINK_AUX_API_KEY", "THINK_AUX_MODEL", "THINK_AUX_FALLBACK_MODEL"} {
+		os.Unsetenv(name)
+	}
+	ops := auxOps(t)
+	if _, err := ops["think.aux_assist"].run(map[string]any{"prompt": "hello", "task_kind": "not_a_real_kind"}); err == nil {
+		t.Fatal("aux_assist should reject an unknown task_kind")
+	}
+	if _, err := ops["think.aux_assist"].run(map[string]any{"prompt": "hello", "task_kind": "second_opinion"}); err != nil {
+		t.Fatalf("valid task_kind should be accepted: %v", err)
+	}
+}
+
+func TestOrchestrationOpsRegistered(t *testing.T) {
+	ops := auxOps(t)
+	registerOrchestrationOperations(&store{}, ops) // store is only closed over; no calls are exercised here
+	for _, name := range []string{"think.orchestrate", "think.ultrathink", "think.multi_perspective", "think.constructive_dissent"} {
+		op, ok := ops[name]
+		if !ok {
+			t.Fatalf("%s not registered", name)
+		}
+		if op.CodeOnly {
+			t.Fatalf("%s must not be code-only? (orchestration ops are executed through code mode)", name)
+		}
+		if op.Input == nil {
+			t.Fatalf("%s must have an input schema", name)
+		}
+	}
+	if _, ok := ops["think.commands_list"]; !ok {
+		t.Fatal("think.commands_list not registered")
 	}
 }
