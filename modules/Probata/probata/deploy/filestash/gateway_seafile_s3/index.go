@@ -347,7 +347,7 @@ func (b *blocks) PutObject(ctx context.Context, bucket, key string, _ map[string
 	var info os.FileInfo
 	var e error
 	if d, ok := backend.(*driveRoot); ok {
-		info, e = d.putWithParents(dest, body, createParents)
+		info, e = d.putBlock(ctx, dest, body, size, createParents)
 	} else {
 		if e = createParents(); e != nil {
 			return result, e
