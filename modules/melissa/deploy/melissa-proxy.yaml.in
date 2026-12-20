@@ -1,0 +1,20 @@
+# ContextForge virtual-server proxy template for Melissa Cloud APIs (no hardcoded hosts/UUIDs).
+http:
+  routers:
+    melissa-mcp:
+      rule: Host(`${MELISSA_MCP_HOST}`) && (Path(`/mcp`) || Path(`/mcp/`))
+      service: melissa-mcp
+      middlewares: [melissa-mcp-resource]
+      tls: {}
+  services:
+    melissa-mcp:
+      loadBalancer:
+        servers:
+          - url: ${MELISSA_MCP_UPSTREAM_URL}
+  middlewares:
+    melissa-mcp-resource:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: ${MELISSA_MCP_ENDPOINT}
+        customResponseHeaders:
+          WWW-Authenticate: 'Bearer resource_metadata="${MELISSA_MCP_METADATA_URL}"'

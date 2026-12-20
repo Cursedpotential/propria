@@ -1,0 +1,86 @@
+[
+  {
+    "command": "/melissa",
+    "category": "Discovery",
+    "description": "Open the interactive Melissa Cloud API workspace UI",
+    "action": "open_workspace",
+    "api_slug": ""
+  },
+  {
+    "command": "/person",
+    "category": "Identity & People",
+    "description": "Verify and append US consumer identity/address data (Personator Consumer)",
+    "action": "select_api",
+    "api_slug": "personator-consumer"
+  },
+  {
+    "command": "/identity",
+    "category": "Identity & People",
+    "description": "Global identity verification (Personator Identity)",
+    "action": "select_api",
+    "api_slug": "personator-identity"
+  },
+  {
+    "command": "/search",
+    "category": "Identity & People",
+    "description": "Search people and contact records (Personator Search)",
+    "action": "select_api",
+    "api_slug": "personator-search"
+  },
+  {
+    "command": "/business",
+    "category": "Identity & People",
+    "description": "People & Business contact search",
+    "action": "select_api",
+    "api_slug": "people-business-search"
+  },
+  {
+    "command": "/smartmover",
+    "category": "Address & Move",
+    "description": "US NCOA change-of-address detection (SmartMover US)",
+    "action": "select_api",
+    "api_slug": "smartmover-us"
+  },
+  {
+    "command": "/property",
+    "category": "Property & Geo",
+    "description": "Property ownership, valuation, and parcel lookup",
+    "action": "select_api",
+    "api_slug": "property"
+  },
+  {
+    "command": "/reverse-geo",
+    "category": "Property & Geo",
+    "description": "Convert latitude/longitude coordinates to addresses",
+    "action": "select_api",
+    "api_slug": "reverse-geocoder"
+  },
+  {
+    "command": "/email",
+    "category": "Contact Verification",
+    "description": "Verify and validate email addresses (Global Email)",
+    "action": "select_api",
+    "api_slug": "global-email"
+  },
+  {
+    "command": "/phone",
+    "category": "Contact Verification",
+    "description": "Verify phone number validity, carrier, and caller ID (Global Phone)",
+    "action": "select_api",
+    "api_slug": "global-phone"
+  },
+  {
+    "command": "/usage",
+    "category": "Account & Meta",
+    "description": "Check Melissa API credit usage and reporting",
+    "action": "select_api",
+    "api_slug": "usage"
+  },
+  {
+    "command": "/menu",
+    "category": "Discovery",
+    "description": "Open the searchable command and API selector menu",
+    "action": "open_menu",
+    "api_slug": ""
+  }
+]
