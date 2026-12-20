@@ -1,0 +1,430 @@
+# Unified Coolify Compose stack for the Linode runtime (platform-api + proffer-worker).
+# Replaces separate `propria-platform-api-linode` (oltuvcuurvahvbzjfgfwwa92) and
+# `propria-proffer-worker-linode` (jsup1hdwzsylhdipu9ikkhzu) apps once cut over on `main`.
+# Reuses existing Dockerfiles and their matching `.dockerignore` files — do not duplicate them.
+# Required Coolify env vars: all keys preserved from both legacy apps, plus
+# LINODE_TAILNET_IP and TRUSTED_AUTH_PROXY_CIDRS (no hardcoded endpoints or CIDRs).
+# Non-secret *_COMPILED_IMAGE and *_BASE_IMAGE pins require both build-time and runtime flags.
+name: propria-platform-linode
+services:
+  platform-api:
+    image: platform-api:linode-workbench
+    pull_policy: never
+    build:
+      context: .
+      args:
+        PLATFORM_API_COMPILED_IMAGE: "${PLATFORM_API_COMPILED_IMAGE:?Set PLATFORM_API_COMPILED_IMAGE to the verified build output}"
+        PLATFORM_API_BASE_IMAGE: "${PLATFORM_API_BASE_IMAGE:?Set project.PLATFORM_API_BASE_IMAGE}"
+      dockerfile: modules/Probata/probata/deploy/linode/platform-api.linode.Dockerfile
+    container_name: propria-platform-api
+    init: true
+    env_file:
+      - path: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/platform-api/runtime.env
+        format: raw
+    volumes:
+      - type: bind
+        source: &vault_worker_token ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/vault-worker/token
+        target: *vault_worker_token
+        read_only: true
+        bind:
+          create_host_path: false
+      # Only the dedicated library is visible through the managed reader.
+      - type: bind
+        source: /mnt/seadrive/My Libraries/Propria Cells
+        target: &cell_vault /mnt/cell-vault
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/ingest/receipts/seafile-moves
+        target: &cell_receipts /run/cell-receipts
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/derive-scratch/sms-cache
+        target: &sms_cache_root /data/proffer/derive-scratch/sms-cache
+        read_only: true
+        bind:
+          create_host_path: false
+      # Coolify's Compose validator requires literal bind paths.
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/run/studio
+        target: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/run/studio
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/workbench/r2-nexus
+        target: /r2
+        read_only: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/workbench/copilot
+        target: /data/copilot
+        read_only: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/workbench/inbox
+        target: /data/inbox
+        read_only: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/ingest
+        target: /data/ingest
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/ingest-staging
+        target: /data/ingest-staging
+        read_only: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/workbench/r2-sorted
+        target: /data/r2-sorted
+        read_only: true
+      - type: bind
+        source: /srv/storage
+        target: /srv/storage
+        read_only: false
+        bind:
+          propagation: rslave
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/gdrive
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/gdrive
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/linode-object
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/linode-object
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/container-studio/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/container-studio-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/duckdb-elt/token
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/duckdb-elt-token
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/holdings/workbench
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/holdings
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/progress-board/metabase-ro
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/intake-catalog-readonly
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/platform/database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/platform-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/workspace/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/propria-workspace-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/analysis-main/api-reader-password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/s5-analysis-reader-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/search/litellm-key
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/search-litellm-key
+        read_only: true
+      - type: bind
+        source: &opencode_auth ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/devbox/home/.local/share/opencode-worker/server-password
+        target: *opencode_auth
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/search/surreal-case-pass
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/search-surreal-pass
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/vestigia-geo/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/vestigia-geo-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/workbench/pg-reader
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/workbench-pg-reader
+        read_only: true
+    ports:
+      - "${LINODE_TAILNET_IP:?Set LINODE_TAILNET_IP}:8000:8000"
+      - "${LINODE_TAILNET_IP:?Set LINODE_TAILNET_IP}:9071:8000"
+    networks:
+      probata:
+        aliases:
+          - platform-api
+          - workbench
+    mem_limit: 1536m
+    restart: unless-stopped
+    secrets:
+      - legal-records-token
+    environment:
+      HOLDINGS_FILESTASH_PROFILES_JSON: "${HOLDINGS_FILESTASH_PROFILES_JSON:-[]}"
+      LEGAL_RECORDS_TOKEN_FILE: "${LEGAL_RECORDS_TOKEN_FILE:?Set LEGAL_RECORDS_TOKEN_FILE in Coolify}"
+      PROFFER_SOURCE_PREVIEW_WORKER_HOST: "${PROFFER_SOURCE_PREVIEW_WORKER_HOST:?Set PROFFER_SOURCE_PREVIEW_WORKER_HOST in Coolify}"
+      PROPRIA_SOURCE_PREVIEW_FILESTASH_PROFILE: "${PROPRIA_SOURCE_PREVIEW_FILESTASH_PROFILE:-}"
+      PROPRIA_CELL_VAULT: *cell_vault
+      PROPRIA_CELL_RECEIPTS: *cell_receipts
+      PROPRIA_VAULT_WORKER_TOKEN_FILE: *vault_worker_token
+      BRAIN_BASE_URL: ""
+      BRAIN_REVIEW_KEY_FILE: ""
+      SMSRAW_CACHE_ROOT: *sms_cache_root
+      LITELLM_BASE_URL: &gateway "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
+      OPENCODE_PASSWORD_FILE: *opencode_auth
+      OPENCODE_MODEL: "propria/${AGENT_CHAT_MODEL:?Set project.AGENT_CHAT_MODEL}"
+      OPENCODE_WORKSPACE_DIR: "${OPENCODE_WORKSPACE_DIR:-/home/kasm-user/agent-sandbox}"
+      AGENT_CHAT_MODEL: "${AGENT_CHAT_MODEL:?Set project.AGENT_CHAT_MODEL}"
+      NVIDIA_MODEL_ID: "${AI_UTILITY_MODEL:?Set project.AI_UTILITY_MODEL}"
+      SMS_DISCOURSE_DECISION_MODEL: "${SMS_DISCOURSE_DECISION_MODEL:-}"
+      OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"
+      CS_SCAN_ROOTS_JSON: "${CS_SCAN_ROOTS_JSON:?Set project.CS_SCAN_ROOTS_JSON}"
+      SOURCE_ROOTS_JSON: "${SOURCE_ROOTS_JSON:?Set project.SOURCE_ROOTS_JSON}"
+      PROPRIA_PRIMARY_STORAGE_SCHEME: "${PROPRIA_PRIMARY_STORAGE_SCHEME:?Set project.PROPRIA_PRIMARY_STORAGE_SCHEME}"
+      PROPRIA_PRIMARY_STORAGE_BUCKET: "${PROPRIA_PRIMARY_STORAGE_BUCKET:?Set project.PROPRIA_PRIMARY_STORAGE_BUCKET}"
+      PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES: "${PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES:?Set project.PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES}"
+      PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT: "${PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT:?Set project.PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT}"
+      PROPRIA_PRIMARY_STORAGE_VOLUME_NAME: "${PROPRIA_PRIMARY_STORAGE_VOLUME_NAME:?Set project.PROPRIA_PRIMARY_STORAGE_VOLUME_NAME}"
+      PROPRIA_PRIMARY_STORAGE_HOME_PREFIX: "${PROPRIA_PRIMARY_STORAGE_HOME_PREFIX:?Set project.PROPRIA_PRIMARY_STORAGE_HOME_PREFIX}"
+      PROPRIA_UPLOAD_STORAGE_SCHEME: "${PROPRIA_UPLOAD_STORAGE_SCHEME:?Set project.PROPRIA_UPLOAD_STORAGE_SCHEME}"
+      PROPRIA_UPLOAD_STORAGE_BUCKET: "${PROPRIA_UPLOAD_STORAGE_BUCKET:?Set project.PROPRIA_UPLOAD_STORAGE_BUCKET}"
+      PROPRIA_UPLOAD_STORAGE_VOLUME_NAME: "${PROPRIA_UPLOAD_STORAGE_VOLUME_NAME:?Set project.PROPRIA_UPLOAD_STORAGE_VOLUME_NAME}"
+      PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
+      TRUSTED_AUTH_PROXY_CIDRS: "${TRUSTED_AUTH_PROXY_CIDRS:?Set TRUSTED_AUTH_PROXY_CIDRS}"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:${PLATFORM_API_PORT:-8000}/health >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  proffer-worker:
+    image: platform-proffer-worker:linode-coolify
+    pull_policy: never
+    build:
+      context: .
+      args:
+        PROFFER_WORKER_COMPILED_IMAGE: "${PROFFER_WORKER_COMPILED_IMAGE:?Set PROFFER_WORKER_COMPILED_IMAGE to the verified build output}"
+        PROFFER_WORKER_BASE_IMAGE: "${PROFFER_WORKER_BASE_IMAGE:?Set project.PROFFER_WORKER_BASE_IMAGE}"
+      dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
+    container_name: propria-proffer-worker
+    env_file:
+      - path: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/linode-core/proffer-worker.env
+        format: raw
+    environment:
+      PROFFER_PLACEMENT_URL: ""
+      SOURCE_PREVIEW_CALLBACK_URL: "${PROFFER_SOURCE_PREVIEW_CALLBACK_URL:?Set PROFFER_SOURCE_PREVIEW_CALLBACK_URL in Coolify}"
+      TOOLKIT_VALIDATION_PREFIX: "${TOOLKIT_VALIDATION_PREFIX:?Set TOOLKIT_VALIDATION_PREFIX for retained validation artifacts}"
+      BRAIN_BASE_URL: ""
+      BRAIN_REVIEW_KEY_FILE: ""
+      BRAIN_API_KEY_FILE: ""
+      PACKAGE_BRAIN_KEY_FILE: ""
+      PACKAGE_BRAIN_STAGES: "off"
+      PROFFER_RETRIEVAL_BATCH_ROWS: "${PROFFER_RETRIEVAL_BATCH_ROWS:-}"
+      PROFFER_RETRIEVAL_MAX_BYTES: "${PROFFER_RETRIEVAL_MAX_BYTES:-}"
+      PROFFER_RETRIEVAL_MAX_INDEX_ROWS: "${PROFFER_RETRIEVAL_MAX_INDEX_ROWS:-}"
+      PROFFER_RAGFLOW_GO_MEMORY: "${PROFFER_RAGFLOW_GO_MEMORY:-}"
+      PROFFER_MAX_CONCURRENT_ACTIVITIES: "${PROFFER_MAX_CONCURRENT_ACTIVITIES:-3}"
+      PROFFER_ACTIVITY_BUDGET_FILE: "${PROFFER_ACTIVITY_BUDGET_FILE:-/etc/propria/activity-budget.json}"
+      LITELLM_BASE_URL: *gateway
+      AI_CONTEXT_MODEL_BASE_URL: *gateway
+      AI_CONTEXT_SEGMENT_BASE_URL: *gateway
+      ENTITY_MODEL_BASE_URL: *gateway
+      OBJECT_STORES_JSON: "${OBJECT_STORES_JSON:?Set project.OBJECT_STORES_JSON}"
+      CS_SCAN_ROOTS_JSON: "${CS_SCAN_ROOTS_JSON:?Set project.CS_SCAN_ROOTS_JSON}"
+      SOURCE_ROOTS_JSON: "${SOURCE_ROOTS_JSON:?Set project.SOURCE_ROOTS_JSON}"
+      PROPRIA_PRIMARY_STORAGE_SCHEME: "${PROPRIA_PRIMARY_STORAGE_SCHEME:?Set project.PROPRIA_PRIMARY_STORAGE_SCHEME}"
+      PROPRIA_PRIMARY_STORAGE_BUCKET: "${PROPRIA_PRIMARY_STORAGE_BUCKET:?Set project.PROPRIA_PRIMARY_STORAGE_BUCKET}"
+      PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES: "${PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES:?Set project.PROPRIA_PRIMARY_STORAGE_SOURCE_PREFIXES}"
+      PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT: "${PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT:?Set project.PROPRIA_PRIMARY_STORAGE_VOLUME_ROOT}"
+      PROPRIA_PRIMARY_STORAGE_VOLUME_NAME: "${PROPRIA_PRIMARY_STORAGE_VOLUME_NAME:?Set project.PROPRIA_PRIMARY_STORAGE_VOLUME_NAME}"
+      PROPRIA_PRIMARY_STORAGE_HOME_PREFIX: "${PROPRIA_PRIMARY_STORAGE_HOME_PREFIX:?Set project.PROPRIA_PRIMARY_STORAGE_HOME_PREFIX}"
+      PROPRIA_UPLOAD_STORAGE_SCHEME: "${PROPRIA_UPLOAD_STORAGE_SCHEME:?Set project.PROPRIA_UPLOAD_STORAGE_SCHEME}"
+      PROPRIA_UPLOAD_STORAGE_BUCKET: "${PROPRIA_UPLOAD_STORAGE_BUCKET:?Set project.PROPRIA_UPLOAD_STORAGE_BUCKET}"
+      PROPRIA_UPLOAD_STORAGE_VOLUME_NAME: "${PROPRIA_UPLOAD_STORAGE_VOLUME_NAME:?Set project.PROPRIA_UPLOAD_STORAGE_VOLUME_NAME}"
+      PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
+    volumes:
+      # Coolify's Compose validator requires literal bind paths.
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/run/studio
+        target: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/run/studio
+        bind:
+          create_host_path: false
+      - type: bind
+        source: /srv/storage
+        target: /srv/storage
+        read_only: true
+        bind:
+          propagation: rslave
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/derive-scratch
+        target: /data/proffer/derive-scratch
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/inventory-manifests
+        target: /data/proffer/inventory-manifests
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/library-validation
+        target: /data/proffer/library-validation
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/normalized-bundles
+        target: /data/proffer/normalized-bundles
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/parser-bundles
+        target: /data/proffer/parser-bundles
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/source-objects
+        target: /data/proffer/source-objects
+        read_only: false
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/casebible-recovery-database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/ai-context-catalog-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/analysis-graph/analysis-surreal-password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/analysis-surreal-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/analysis-graph/analysis-surreal-user
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/analysis-surreal-user
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/case-mcp-token
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/case-mcp-token
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/casebible-recovery-database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/casebible-recovery-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/casebible-toolkit-working-database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/casebible-toolkit-working-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/container-studio/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/container-studio-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/currency-approval-key
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/currency-approval-key
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/currency-review-password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/currency-review-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/currency-review-user
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/currency-review-user
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/currency-signing-key
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/currency-signing-key
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/duckdb-elt/token
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/duckdb-elt-token
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/gdrive
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/gdrive
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/linode-object
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/linode-object
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/intake-engine/metabase-ro
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/intake-catalog-readonly
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/intake-engine/litellm-api-key
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/litellm-api-key
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/n8n/proffer-auth
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/n8n-proffer-auth
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/platform/database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/platform-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/workspace/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/propria-workspace-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/analysis-main/s5-writer
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/s5-analysis-writer
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/source-placement/database-url
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/source-placement-database-url
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/surreal-case/password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/surreal-case-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/surreal-case/user
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/surreal-case-user
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/tool-gateway/service-token
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/tool-gateway-service-token
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/library-sync-token
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/toolkit-library-sync-token
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/validation-signing-key
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/validation-signing-key
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/validator-password
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/validator-password
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_SECRETS_ROOT:?Set PROPRIA_SECRETS_ROOT}/family-court/validator-user
+        target: ${CONTAINER_SECRETS_DIR:?Set CONTAINER_SECRETS_DIR}/validator-user
+        read_only: true
+      - type: bind
+        source: ${PROPRIA_DATA_ROOT:?Set PROPRIA_DATA_ROOT}/volumes/proffer/derive-scratch/source-placement
+        target: /data/proffer/derive-scratch/source-placement
+        read_only: false
+        bind:
+          create_host_path: false
+    command: null
+    networks:
+      probata:
+        aliases:
+          - proffer-worker
+    restart: unless-stopped
+    init: true
+    mem_limit: 4g
+    cpus: 2
+    user: "10001:10001"
+    working_dir: /
+    entrypoint: ["/usr/local/bin/proffer-worker"]
+
+networks:
+  probata:
+    external: true
+    name: probata
+
+secrets:
+  legal-records-token:
+    environment: PROPRIA_LEGAL_RECORDS_SERVICE_TOKEN
