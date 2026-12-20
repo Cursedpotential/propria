@@ -1,20 +1,19 @@
 $ORIGIN int.mitechconsult.com.
 $TTL 60
+; Technitium migration deferred to TASK-347; CoreDNS remains authoritative here.
+; Service records point at Tailscale service identities (resolved via tailnet DNS)
+; instead of hardcoded physical 100.x addresses. The catch-all wildcard is removed.
 @ IN SOA ns1.int.mitechconsult.com. hostmaster.mitechconsult.com. (2026121803 300 60 86400 60)
 @ IN NS ns1.int.mitechconsult.com.
 @ IN NS ns2.int.mitechconsult.com.
 ns1 IN A 100.77.129.19
 ns2 IN A 100.124.0.81
-logto IN A 100.77.129.19
-coolify IN A 100.77.129.19
-contextforge IN A 100.77.129.19
-contextforge-ui IN A 100.77.129.19
-devbox IN A 100.124.0.81
-filestash IN CNAME ns1
-seafile IN CNAME ns1
-legal IN A 100.124.0.81
-court-filing-system IN A 100.77.129.19
-opencode IN A 100.124.0.81
-temporal IN A 100.124.0.81
-workbench IN A 100.124.0.81
-* IN A 100.124.0.81
+logto        IN CNAME logto.tilapia-skilift.ts.net.
+coolify      IN CNAME coolify.tilapia-skilift.ts.net.
+contextforge IN CNAME contextforge.tilapia-skilift.ts.net.
+contextforge-ui IN CNAME contextforge.tilapia-skilift.ts.net.
+devbox       IN CNAME devbox.tilapia-skilift.ts.net.
+filestash    IN CNAME filestash.tilapia-skilift.ts.net.
+opencode     IN CNAME opencode.tilapia-skilift.ts.net.
+workbench    IN CNAME workbench.tilapia-skilift.ts.net.
+temporal     IN CNAME temporal.tilapia-skilift.ts.net.
