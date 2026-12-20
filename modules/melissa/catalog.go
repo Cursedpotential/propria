@@ -35,6 +35,7 @@ type APISpec struct {
 	Servers          []string        `json:"servers"`
 	OpenAPIURL       string          `json:"openapi_url"`
 	DocsURL          string          `json:"docs_url"`
+	SpecURI          string          `json:"spec_uri,omitempty"`
 	OperationCount   int             `json:"operation_count"`
 	Operations       []OperationSpec `json:"operations"`
 }
@@ -49,8 +50,11 @@ type OperationSpec struct {
 	Summary     string      `json:"summary"`
 	Description string      `json:"description"`
 	Tags        []string    `json:"tags"`
-	HasBody     bool        `json:"has_body"`
-	Parameters  []ParamSpec `json:"parameters"`
+	HasBody            bool        `json:"has_body"`
+	RequestBodySchema  any         `json:"request_body_schema,omitempty"`
+	RequestBodyExample any         `json:"request_body_example,omitempty"`
+	ResponseSchema     any         `json:"response_schema,omitempty"`
+	Parameters         []ParamSpec `json:"parameters"`
 }
 
 // ParamSpec describes one query/path parameter.

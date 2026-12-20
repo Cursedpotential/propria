@@ -141,4 +141,17 @@ func TestMCPToolsAndResources(t *testing.T) {
 	if uiResp.Error != nil {
 		t.Fatalf("resources/read ui error: %+v", uiResp.Error)
 	}
+	resListResp := callRPC(`{"jsonrpc":"2.0","id":5,"method":"resources/list"}`)
+	if resListResp.Error != nil {
+		t.Fatalf("resources/list error: %+v", resListResp.Error)
+	}
+	specResp := callRPC(`{"jsonrpc":"2.0","id":6,"method":"resources/read","params":{"uri":"melissa://specs/smartmover-us.yaml"}}`)
+	if specResp.Error != nil {
+		t.Fatalf("resources/read spec error: %+v", specResp.Error)
+	}
+	for _, api := range cat.APIs {
+		if txt, err := ReadSpecYAML(api.Slug); err != nil || len(txt) < 100 {
+			t.Fatalf("embedded spec missing or empty for %s: err=%v len=%d", api.Slug, err, len(txt))
+		}
+	}
 }

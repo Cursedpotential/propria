@@ -57,6 +57,17 @@ func main() {
 		_ = json.NewEncoder(w).Encode(cmds)
 	})
 
+	mux.HandleFunc("/api/specs/", func(w http.ResponseWriter, r *http.Request) {
+		slug := r.URL.Path[len("/api/specs/"):]
+		text, err := ReadSpecYAML(slug)
+		if err != nil {
+			writeJSON(w, http.StatusNotFound, map[string]any{"error": err.Error()})
+			return
+		}
+		w.Header().Set("Content-Type", "application/yaml; charset=utf-8")
+		_, _ = w.Write([]byte(text))
+	})
+
 	mux.HandleFunc("/api/execute", func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
 			w.WriteHeader(http.StatusMethodNotAllowed)

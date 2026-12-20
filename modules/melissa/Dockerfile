@@ -9,6 +9,7 @@ FROM golang:1.24-alpine AS go-build
 WORKDIR /src
 COPY go.mod ./
 COPY catalog/ ./catalog/
+COPY specs/ ./specs/
 COPY skills/ ./skills/
 COPY *.go ./
 COPY --from=ui-build /src/ui/dist ./ui/dist

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"embed"
 	_ "embed"
 	"encoding/json"
 	"fmt"
@@ -13,6 +14,22 @@ var embeddedSkillMD string
 
 //go:embed ui/dist/index.html
 var embeddedUIHTML []byte
+
+//go:embed specs/*.yaml
+var embeddedSpecsFS embed.FS
+
+// ReadSpecYAML returns the embedded raw OpenAPI YAML for the given API slug.
+func ReadSpecYAML(slug string) (string, error) {
+	clean := strings.TrimSuffix(strings.TrimSpace(slug), ".yaml")
+	if clean == "" || strings.ContainsAny(clean, `/\..`) {
+		return "", fmt.Errorf("invalid spec slug: %q", slug)
+	}
+	b, err := embeddedSpecsFS.ReadFile("specs/" + clean + ".yaml")
+	if err != nil {
+		return "", fmt.Errorf("spec not found for %q", clean)
+	}
+	return string(b), nil
+}
 
 const (
 	mcpProtocolVersion = "2025-03-26"
@@ -85,25 +102,32 @@ func (h *MCPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case "tools/call":
 		h.handleToolCall(w, r, req)
 	case "resources/list":
+		resources := []map[string]any{
+			{
+				"uri":         uiResourceURI,
+				"name":        "Melissa Cloud API Workspace",
+				"description": "Interactive dark-mode UI for searching, previewing, and executing all 17 Melissa Cloud APIs.",
+				"mimeType":    "text/html;profile=mcp-app",
+			},
+			{
+				"uri":         skillResourceURI,
+				"name":        "Melissa Cloud API Entry-Point Skill",
+				"description": "Discovery guide, Code Mode examples, slash commands, and capability map for all 17 Melissa APIs.",
+				"mimeType":    "text/markdown",
+			},
+		}
+		for _, api := range h.Catalog.APIs {
+			resources = append(resources, map[string]any{
+				"uri":         "melissa://specs/" + api.Slug + ".yaml",
+				"name":        api.Title + " OpenAPI 3.0.3 Spec",
+				"description": fmt.Sprintf("Full embedded OpenAPI YAML specification for %s (%d operations).", api.Title, api.OperationCount),
+				"mimeType":    "application/yaml",
+			})
+		}
 		writeRPC(w, rpcResponse{
 			JSONRPC: "2.0",
 			ID:      req.ID,
-			Result: map[string]any{
-				"resources": []map[string]any{
-					{
-						"uri":         uiResourceURI,
-						"name":        "Melissa Cloud API Workspace",
-						"description": "Interactive dark-mode UI for searching, previewing, and executing all 17 Melissa Cloud APIs.",
-						"mimeType":    "text/html;profile=mcp-app",
-					},
-					{
-						"uri":         skillResourceURI,
-						"name":        "Melissa Cloud API Entry-Point Skill",
-						"description": "Discovery guide, Code Mode examples, slash commands, and capability map for all 17 Melissa APIs.",
-						"mimeType":    "text/markdown",
-					},
-				},
-			},
+			Result:  map[string]any{"resources": resources},
 		})
 	case "resources/read":
 		var params struct {
@@ -113,8 +137,8 @@ func (h *MCPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32602, Message: "invalid params"}})
 			return
 		}
-		switch params.URI {
-		case uiResourceURI:
+		switch {
+		case params.URI == uiResourceURI:
 			writeRPC(w, rpcResponse{
 				JSONRPC: "2.0",
 				ID:      req.ID,
@@ -126,7 +150,7 @@ func (h *MCPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 					}},
 				},
 			})
-		case skillResourceURI:
+		case params.URI == skillResourceURI:
 			writeRPC(w, rpcResponse{
 				JSONRPC: "2.0",
 				ID:      req.ID,
@@ -135,6 +159,24 @@ func (h *MCPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 						"uri":      skillResourceURI,
 						"mimeType": "text/markdown",
 						"text":     embeddedSkillMD,
+					}},
+				},
+			})
+		case strings.HasPrefix(params.URI, "melissa://specs/"):
+			slug := strings.TrimPrefix(params.URI, "melissa://specs/")
+			text, err := ReadSpecYAML(slug)
+			if err != nil {
+				writeRPC(w, rpcResponse{JSONRPC: "2.0", ID: req.ID, Error: &rpcError{Code: -32002, Message: err.Error()}})
+				return
+			}
+			writeRPC(w, rpcResponse{
+				JSONRPC: "2.0",
+				ID:      req.ID,
+				Result: map[string]any{
+					"contents": []map[string]any{{
+						"uri":      params.URI,
+						"mimeType": "application/yaml",
+						"text":     text,
 					}},
 				},
 			})

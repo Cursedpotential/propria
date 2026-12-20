@@ -19,6 +19,9 @@ export interface OperationSpec {
   description: string;
   tags: string[];
   has_body: boolean;
+  request_body_schema?: unknown;
+  request_body_example?: unknown;
+  response_schema?: unknown;
   parameters: ParamSpec[];
 }
 
@@ -31,6 +34,7 @@ export interface APISpec {
   servers: string[];
   openapi_url: string;
   docs_url: string;
+  spec_uri?: string;
   operation_count: number;
   operations: OperationSpec[];
 }

@@ -33,6 +33,11 @@ export default function App() {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [history, setHistory] = useState<HistoryEntry[]>([]);
   const [copied, setCopied] = useState(false);
+  const [specOpen, setSpecOpen] = useState(false);
+  const [specText, setSpecText] = useState("");
+  const [specLoading, setSpecLoading] = useState(false);
+  const [specCopied, setSpecCopied] = useState(false);
+  const [schemaOpen, setSchemaOpen] = useState(false);
 
   useEffect(() => {
     Promise.all([
@@ -92,20 +97,48 @@ export default function App() {
     const api = catalog?.apis.find((a) => a.slug === slug);
     if (!api) return;
     setSelectedSlug(api.slug);
-    setSelectedOpID(api.operations[0]?.id ?? "");
+    const firstOp = api.operations[0];
+    setSelectedOpID(firstOp?.id ?? "");
     setParamValues({});
-    setBodyText("{}");
+    setBodyText(
+      firstOp?.request_body_example
+        ? JSON.stringify(firstOp.request_body_example, null, 2)
+        : "{}"
+    );
     setResult(null);
     setExecError("");
     setShowOptional(false);
+    setSpecOpen(false);
+    setSpecText("");
+    setSchemaOpen(false);
   };
 
   const selectOp = (op: OperationSpec) => {
     setSelectedOpID(op.id);
     setParamValues({});
-    setBodyText("{}");
+    setBodyText(
+      op.request_body_example
+        ? JSON.stringify(op.request_body_example, null, 2)
+        : "{}"
+    );
     setResult(null);
     setExecError("");
+    setSchemaOpen(false);
+  };
+
+  const openSpecViewer = async (slug: string) => {
+    setSpecOpen(true);
+    setSpecLoading(true);
+    setSpecText("");
+    try {
+      const res = await fetch(`/api/specs/${encodeURIComponent(slug)}`);
+      const txt = await res.text();
+      setSpecText(txt);
+    } catch (err) {
+      setSpecText(`Failed to load spec: ${String(err)}`);
+    } finally {
+      setSpecLoading(false);
+    }
   };
 
   const visibleParams = useMemo(() => {
@@ -307,6 +340,9 @@ export default function App() {
                     <p className="api-desc">{activeAPI.description}</p>
                   </div>
                   <div className="api-links">
+                    <button className="btn sm" onClick={() => openSpecViewer(activeAPI.slug)}>
+                      Full OpenAPI Spec
+                    </button>
                     <a href={activeAPI.docs_url} target="_blank" rel="noreferrer">Docs ↗</a>
                     <a href={activeAPI.openapi_url} target="_blank" rel="noreferrer">OpenAPI ↗</a>
                   </div>
@@ -402,14 +438,43 @@ export default function App() {
                         className="btn sm"
                         onClick={() => {
                           setParamValues({});
-                          setBodyText("{}");
+                          setBodyText(
+                            activeOp.request_body_example
+                              ? JSON.stringify(activeOp.request_body_example, null, 2)
+                              : "{}"
+                          );
                           setResult(null);
                           setExecError("");
                         }}
                       >
                         Reset
                       </button>
+                      {(activeOp.request_body_schema != null || activeOp.response_schema != null) && (
+                        <button className="btn sm" onClick={() => setSchemaOpen((v) => !v)}>
+                          {schemaOpen ? "Hide Schemas" : "View Schemas"}
+                        </button>
+                      )}
                     </div>
+                    {schemaOpen && (
+                      <div style={{ marginTop: 12, display: "grid", gap: 10 }}>
+                        {activeOp.request_body_schema != null && (
+                          <div>
+                            <div className="cat-label" style={{ paddingLeft: 0 }}>Request Body Schema</div>
+                            <pre className="json-out" style={{ maxHeight: 240 }}>
+                              {JSON.stringify(activeOp.request_body_schema, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                        {activeOp.response_schema != null && (
+                          <div>
+                            <div className="cat-label" style={{ paddingLeft: 0 }}>200 Response Schema</div>
+                            <pre className="json-out" style={{ maxHeight: 240 }}>
+                              {JSON.stringify(activeOp.response_schema, null, 2)}
+                            </pre>
+                          </div>
+                        )}
+                      </div>
+                    )}
                   </>
                 )}
               </section>
@@ -454,6 +519,37 @@ export default function App() {
           )}
         </main>
       </div>
+
+      {specOpen && activeAPI && (
+        <div className="modal-backdrop" onClick={() => setSpecOpen(false)}>
+          <div className="modal" style={{ width: "min(900px, 95vw)" }} onClick={(e) => e.stopPropagation()}>
+            <div className="modal-head" style={{ justifyContent: "space-between" }}>
+              <div>
+                <strong>{activeAPI.title} — OpenAPI 3.0.3 YAML</strong>
+                <div className="brand-sub">melissa://specs/{activeAPI.slug}.yaml</div>
+              </div>
+              <div style={{ display: "flex", gap: 8 }}>
+                <button
+                  className="btn sm"
+                  onClick={async () => {
+                    await navigator.clipboard.writeText(specText);
+                    setSpecCopied(true);
+                    setTimeout(() => setSpecCopied(false), 1200);
+                  }}
+                >
+                  {specCopied ? "Copied" : "Copy YAML"}
+                </button>
+                <button className="btn sm" onClick={() => setSpecOpen(false)}>Esc</button>
+              </div>
+            </div>
+            <div style={{ padding: 12 }}>
+              <pre className="json-out" style={{ maxHeight: "70vh" }}>
+                {specLoading ? "Loading embedded OpenAPI YAML…" : specText}
+              </pre>
+            </div>
+          </div>
+        </div>
+      )}
 
       {menuOpen && (
         <div className="modal-backdrop" onClick={() => setMenuOpen(false)}>
