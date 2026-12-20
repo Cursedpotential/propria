@@ -342,13 +342,13 @@ RUN set -eu; \
         server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
         server/pkg/sdk/index.go server/pkg/sdk/utils.go
 
-# Native Backblaze uses the scoped provider grant and the owner profile minted by Proxy.
-COPY patches/backblaze-b2-v4-scoped-auth.patch \
-     patches/backblaze-b2-pagination-save.patch \
-     patches/backblaze-b2-managed-profile.patch /tmp/backblaze-patches/
-RUN git apply /tmp/backblaze-patches/backblaze-b2-v4-scoped-auth.patch && \
-    git apply /tmp/backblaze-patches/backblaze-b2-pagination-save.patch && \
-    git apply /tmp/backblaze-patches/backblaze-b2-managed-profile.patch
+# Backblaze B2 retired 2026-12-19 (see docs/DEAD-PIVOTED.md). patches/backblaze-b2-*.patch no longer applied.
+# Owner-approved next-build plugin manifest (see docs/handoffs/HANDOFF-2026-12-19-filestash-fdrive-p3-pass2.md):
+#   Active starter: plg_starter_httpsfs (P0 Tailscale/ACME mounted certs); fallbacks: starter_https, starter_http2.
+#   Primary storage: Google Drive via Filestash + fdrive; Seafile FUSE mounted with :rslave propagation.
+#   Priority search add: plg_search_es (shared Elasticsearch, env-driven) + plg_search_semantic.
+#   Config: plg_config_env (primary), plg_config_s3, plg_config_log (verify secret redaction).
+#   Add/verify backends, viewers, media, gateways, widgets, and audit/compliance picks (Rust plugin fallback) on VPS build.
 
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
     GOMAXPROCS=2 GOFLAGS=-p=2 go get github.com/rclone/gofakes3@v0.0.12 && \

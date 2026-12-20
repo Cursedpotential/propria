@@ -1,6 +1,7 @@
+# DEPRECATED / DEAD (2026-12-19): Dead openlist mount stopped & removed on ovh-app; see docs/DEAD-PIVOTED.md.
 # OpenList mount on ovh-app (100.72.169.40): the platform's one storage layer, mounted at its top level at
-# /srv/openlist, the same way ovh-files mounts it (systemd rclone-openlist.service there:
-# `rclone mount openlist: /srv/openlist --allow-other --vfs-cache-mode writes --dir-cache-time 5m --attr-timeout 1m
+# /srv/storage, the same way ovh-files mounts it (systemd rclone-openlist.service there:
+# `rclone mount openlist: /srv/storage --allow-other --vfs-cache-mode writes --dir-cache-time 5m --attr-timeout 1m
 # --umask 022`). Container Studio, mounted in the Platform API at /api/studio, reads every root through it.
 # Owner, 2026-11-13 10:00-10:07 EST: "go up to the top level that you can", "mimic the same mount that the rest of the
 # platform has", "why aren't we using open list", "Do the mount"; 12:04 EST: remove the old mounts, fix the redeploy.
@@ -10,17 +11,17 @@
 # The file keeps its old name so the Coolify app needs no repoint.
 #
 # The separate read-only mount of archive/vault/v1 (/mnt/b2-vault-v1) and the read-write mount of archive/casevault
-# (/mnt/b2-casevault) are gone. Studio's roots vault-v1 and casevault are now paths under /srv/openlist
+# (/mnt/b2-casevault) are gone. Studio's roots vault-v1 and casevault are now paths under /srv/storage
 # (deploy/exec.yaml CS_SCAN_ROOTS_JSON).
 #
 # Redeploy fix: the old services bound the mount point itself (/mnt/b2-x:/mnt/b2-x:rshared). When Coolify removed
 # the old container first, the host kept a dead FUSE mount there, and the next bind failed with "transport endpoint
 # is not connected" (2026-11-11 22:03Z, 2026-11-13 15:16Z and 15:51Z). This service binds the PARENT folder /srv
-# instead, so Docker never stats the dead mount point, and the entrypoint clears any dead mount at /srv/openlist
+# instead, so Docker never stats the dead mount point, and the entrypoint clears any dead mount at /srv/storage
 # (lazy unmount, propagated to the host through rshared) before mounting again. On stop it unmounts cleanly.
 #
 # Login: /data/probata/secrets/openlist/webdav.json on ovh-app (url, user, pass copied from ovh-files' rclone.conf;
-# pass is rclone-obscured). platform-api uses it with: - /srv/openlist:/srv/openlist:rslave
+# pass is rclone-obscured). platform-api uses it with: - /srv/storage:/srv/storage:rslave
 # _Byline: Claude Code · Opus 5.5 · 2026-11-13 (was vault-v1 + casevault, Claude Code · Opus 5.5 · 2026-11-11/12)_
 services:
   openlist:
@@ -45,18 +46,18 @@ services:
         rclone reveal "$$p" >/dev/null 2>&1 || p="$$(rclone obscure "$$p")"
         export RCLONE_CONFIG_OPENLIST_TYPE=webdav RCLONE_CONFIG_OPENLIST_VENDOR=other
         export RCLONE_CONFIG_OPENLIST_URL="$$(val url)" RCLONE_CONFIG_OPENLIST_USER="$$(val user)" RCLONE_CONFIG_OPENLIST_PASS="$$p"
-        if grep -q ' /srv/openlist fuse' /proc/mounts; then fusermount3 -uz /srv/openlist 2>/dev/null || umount -l /srv/openlist || true; fi
-        mkdir -p /srv/openlist
-        rclone mount openlist: /srv/openlist --allow-other --allow-non-empty --vfs-cache-mode writes \
+        if grep -q ' /srv/storage fuse' /proc/mounts; then fusermount3 -uz /srv/storage 2>/dev/null || umount -l /srv/storage || true; fi
+        mkdir -p /srv/storage
+        rclone mount openlist: /srv/storage --allow-other --allow-non-empty --vfs-cache-mode writes \
           --dir-cache-time 5m --attr-timeout 1m --umask 022 --log-level NOTICE &
         pid=$$!
-        trap 'fusermount3 -uz /srv/openlist 2>/dev/null || true; kill -TERM $$pid 2>/dev/null; wait $$pid' TERM INT
+        trap 'fusermount3 -uz /srv/storage 2>/dev/null || true; kill -TERM $$pid 2>/dev/null; wait $$pid' TERM INT
         wait $$pid
     volumes:
       - /srv:/srv:rshared
       - /data/probata/secrets/openlist/webdav.json:/run/secrets/openlist.json:ro
     healthcheck:
-      test: ["CMD-SHELL", "grep -q ' /srv/openlist fuse' /proc/mounts && ls /srv/openlist >/dev/null"]
+      test: ["CMD-SHELL", "grep -q ' /srv/storage fuse' /proc/mounts && ls /srv/storage >/dev/null"]
       interval: 30s
       timeout: 10s
       retries: 3

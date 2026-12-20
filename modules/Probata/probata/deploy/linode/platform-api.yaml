@@ -74,8 +74,8 @@ services:
         target: /data/r2-sorted
         read_only: true
       - type: bind
-        source: /srv/openlist
-        target: /srv/openlist
+        source: /srv/storage
+        target: /srv/storage
         read_only: false
         bind:
           propagation: rslave

@@ -34,7 +34,7 @@ import time
 import zipfile
 from pathlib import Path
 
-B2 = Path(os.environ.get("B2_ROOT", "/srv/openlist/b2/salem-data"))
+B2 = Path(os.environ.get("STORAGE_ROOT", "/srv/storage"))
 HEAD = int(os.environ.get("HEAD_BYTES", "16384"))
 WORKERS = int(os.environ.get("WORKERS", "24"))
 MEMBER_HEAD = int(os.environ.get("MEMBER_HEAD_BYTES", "16384"))
