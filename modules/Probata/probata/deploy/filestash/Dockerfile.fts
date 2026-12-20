@@ -252,14 +252,14 @@ COPY gateway_seafile_s3/*.go /src/server/plugin/plg_gateway_seafile_s3/
 COPY patches/gdrive-managed.patch /tmp/gdrive-managed.patch
 RUN git apply --unidiff-zero /tmp/gdrive-managed.patch
 ADD --checksum=sha256:473131409ae3c1f1c401bc8f32d9ac75ee4e542030bb63a739a4b1004f9f7fc6 https://downloads.filestash.app/latest/plugins/plg_backend_virtualfs.zip /tmp/vendor/virtualfs.zip
-ADD --checksum=sha256:0d973657a889ef211e356d6e3d7e0988821db5626b74dbd40ad42e31d16e9829 https://downloads.filestash.app/latest/plugins/plg_middleware_antivirus.zip /tmp/vendor/middleware_antivirus.zip
-ADD --checksum=sha256:75c8941357a5ff02678af0e2f611e524deea34874d96149f54ea84dd761f848c https://downloads.filestash.app/latest/plugins/plg_tracer_zipkin.zip /tmp/vendor/tracer_zipkin.zip
-ADD --checksum=sha256:22ecf490b8df4666bca6bb1acf56a7b8086cb24775435572d886e6cc70a7b903 https://downloads.filestash.app/latest/plugins/plg_widget_banner.zip /tmp/vendor/widget_banner.zip
+ADD --checksum=sha256:0d973657a889ef211e356d6e3d7e0988821db5626b74dbd40ad42e31d16e9829 https://downloads.filestash.app/latest/plugins/plg_middleware_antivirus.zip /tmp/optional-plugins/plg_middleware_antivirus.zip
+ADD --checksum=sha256:75c8941357a5ff02678af0e2f611e524deea34874d96149f54ea84dd761f848c https://downloads.filestash.app/latest/plugins/plg_tracer_zipkin.zip /tmp/optional-plugins/plg_tracer_zipkin.zip
+ADD --checksum=sha256:22ecf490b8df4666bca6bb1acf56a7b8086cb24775435572d886e6cc70a7b903 https://downloads.filestash.app/latest/plugins/plg_widget_banner.zip /tmp/optional-plugins/plg_widget_banner.zip
 ADD --checksum=sha256:3995105374e8ccde905db6a580bf8b62afb97dba946ab036d42df4fc33ef87da https://downloads.filestash.app/upload/libresize_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libresize_linux_amd64.a
 ADD --checksum=sha256:68161ea0fb903cb69683286db148c36bd3f89e23f5ac1adafdb9117b3ba78600 https://downloads.filestash.app/upload/libtranscode_Linux-x86_64.a /src/server/plugin/plg_image_light/deps/libtranscode_linux_amd64.a
 RUN set -eu; \
     mkdir -p /vendor-notices; \
-    for archive in /tmp/vendor/*.zip; do \
+    for archive in /tmp/vendor/*.zip /tmp/optional-plugins/*.zip; do \
         unzip -oq "$archive" -d /src/server/plugin; \
     done; \
     for plugin in authenticate_openid authenticate_proxy backend_virtualfs gateway_sftp middleware_antivirus middleware_versioning gateway_s3 opener_htmlframe tracer_zipkin workflow_base; do \
@@ -346,12 +346,14 @@ RUN set -eu; \
         server/plugin/plg_image_light/index.go server/plugin/plg_application_office/middleware.go \
         server/pkg/sdk/index.go server/pkg/sdk/utils.go
 
-# Backblaze B2 retired 2026-12-19 (see docs/DEAD-PIVOTED.md). patches/backblaze-b2-*.patch no longer applied.
+# Backblaze B2 retired 2026-12-19 (see docs/DEAD-PIVOTED.md). plg_backend_backblaze stripped from server/plugin/index.go.
 # Owner-approved next-build plugin manifest (see docs/handoffs/HANDOFF-2026-12-19-filestash-fdrive-p3-pass2.md):
 #   Active starter: plg_starter_httpsfs (P0 Tailscale/ACME mounted certs); fallbacks: starter_https, starter_http2.
 #   Primary storage: Google Drive via Filestash + fdrive; Seafile FUSE mounted with :rslave propagation.
 #   Priority search add: plg_search_es (shared Elasticsearch, env-driven) + plg_search_semantic.
 #   Config: plg_config_env (primary), plg_config_s3, plg_config_log (verify secret redaction).
+#   Wired Go source plugins (verified checksums, ADD --checksum into /tmp/optional-plugins/):
+#     plg_middleware_antivirus (ClamAV), plg_tracer_zipkin, plg_widget_banner.
 #   Add/verify backends, viewers, media, gateways, widgets, and audit/compliance picks (Rust plugin fallback) on VPS build.
 
 RUN --mount=type=cache,target=/go/pkg/mod --mount=type=cache,target=/root/.cache/go-build \
