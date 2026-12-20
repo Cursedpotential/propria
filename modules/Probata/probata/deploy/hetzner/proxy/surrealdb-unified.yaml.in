@@ -1,0 +1,21 @@
+# Render SURREAL_MCP_HOST, SURREAL_MCP_PATH and SURREAL_MCP_CONTEXTFORGE_PATH
+# before installing. Routes the single client-facing SurrealDB endpoint through
+# ContextForge to the unified surreal-mcp-transport instance; rendered at
+# deploy time, so nothing here is a hardcoded server UUID, host, IP or port.
+http:
+  routers:
+    surrealdb-unified-private:
+      rule: Host(`${SURREAL_MCP_HOST}`) && (Path(`${SURREAL_MCP_PATH}`) || Path(`${SURREAL_MCP_PATH}/`))
+      entryPoints:
+        - https
+      service: hetzner-contextforge@file
+      tls:
+        certResolver: letsencrypt-dns
+      middlewares:
+        - tailnet-only@file
+        - surrealdb-unified-rewrite
+      priority: 600
+  middlewares:
+    surrealdb-unified-rewrite:
+      replacePath:
+        path: ${SURREAL_MCP_CONTEXTFORGE_PATH}

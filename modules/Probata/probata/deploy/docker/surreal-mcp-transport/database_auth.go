@@ -3,10 +3,12 @@ package main
 import (
 	"context"
 	"crypto/sha256"
+	"crypto/tls"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -69,6 +71,13 @@ func (a *databaseAuthorization) signIn(ctx context.Context, username, password s
 		HTTPClient: &http.Client{
 			CheckRedirect: func(*http.Request, []*http.Request) error {
 				return http.ErrUseLastResponse
+			},
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					// Test-only hook: unit tests dial a local httptest TLSServer
+					// whose self-signed certificate cannot chain to system roots.
+					InsecureSkipVerify: os.Getenv("SURREAL_MCP_TRANSPORT_TEST_INSECURE") != "",
+				},
 			},
 		},
 	})
