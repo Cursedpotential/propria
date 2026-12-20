@@ -11,19 +11,22 @@ import (
 	"time"
 )
 
-func TestCatalogLoaded17APIs(t *testing.T) {
+func TestCatalogLoaded23APIs(t *testing.T) {
 	cat, err := LoadCatalog()
 	if err != nil {
 		t.Fatalf("LoadCatalog failed: %v", err)
 	}
-	if cat.APICount != 17 || len(cat.APIs) != 17 {
-		t.Fatalf("expected 17 APIs, got api_count=%d len=%d", cat.APICount, len(cat.APIs))
+	if cat.APICount != 23 || len(cat.APIs) != 23 {
+		t.Fatalf("expected 23 APIs, got api_count=%d len=%d", cat.APICount, len(cat.APIs))
 	}
-	if cat.OperationCount != 77 {
-		t.Fatalf("expected 77 operations, got %d", cat.OperationCount)
+	if cat.OperationCount != 93 {
+		t.Fatalf("expected 93 operations, got %d", cat.OperationCount)
 	}
 	if ref := cat.LookupOperation("smartmover-us.doSmartMoverGET"); ref == nil {
 		t.Fatalf("expected smartmover-us.doSmartMoverGET to exist")
+	}
+	if api := cat.LookupAPI("us-business-coder"); api == nil {
+		t.Fatalf("expected us-business-coder (Firmographic Data) to exist")
 	}
 }
 

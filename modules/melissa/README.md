@@ -1,12 +1,13 @@
 # Melissa Cloud APIs — Unified MCP Plugin + UI
 
-One self-contained Go + React/Vite MCP App covering **all 17 Melissa Cloud APIs (77 operations)** compiled from the official OpenAPI 3.0.3 specs (`MelissaData/MelissaCloudAPI-OpenAPI-Specifications`).
+One self-contained Go + React/Vite MCP App covering **23 Melissa Cloud APIs (93 operations)** compiled from the official OpenAPI specs (`MelissaData/MelissaCloudAPI-OpenAPI-Specifications`), with all 23 raw YAML specs embedded at `melissa://specs/<slug>.yaml`. Excludes `smartmover-ca` and `elected-officials`.
 
-## Included APIs (17)
+## Included APIs (23)
 - **Identity & People:** Personator Consumer, Personator Identity, Personator Search, People Business Search, SSN Name Match, Global Name
-- **Contact Verification:** Global Email, Global Phone
-- **Address & Move:** SmartMover US, Street Route
-- **Property & Geo:** Property, Reverse GeoCoder
+- **Business & Firmographics:** US Business Coder *(Firmographic Data)*, LeadGen - Business
+- **Contact Verification:** Global Email, Global Phone, Global IP
+- **Address & Move:** SmartMover US, Street Route, Global Address Verification, Global Express Entry
+- **Property & Geo:** Property, Reverse GeoCoder, LeadGen - Property
 - **LeadGen & Reference:** LeadGen - Consumer, LeadGen - Occupant, Data Retriever
 - **Account & Meta:** Melissa Releases, Usage API
 

@@ -270,7 +270,7 @@ export default function App() {
           <div className="sidebar-search">
             <input
               type="text"
-              placeholder="Filter 17 Melissa APIs…"
+              placeholder="Filter 23 Melissa APIs…"
               value={sidebarQuery}
               onChange={(e) => setSidebarQuery(e.target.value)}
             />

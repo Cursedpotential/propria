@@ -35,6 +35,20 @@
     "api_slug": "people-business-search"
   },
   {
+    "command": "/firmographics",
+    "category": "Business & Firmographics",
+    "description": "US Business Coder firmographic data (25M+ US businesses)",
+    "action": "select_api",
+    "api_slug": "us-business-coder"
+  },
+  {
+    "command": "/ip",
+    "category": "Contact Verification",
+    "description": "Global IP geolocation and proxy/ISP lookup",
+    "action": "select_api",
+    "api_slug": "global-ip"
+  },
+  {
     "command": "/smartmover",
     "category": "Address & Move",
     "description": "US NCOA change-of-address detection (SmartMover US)",
