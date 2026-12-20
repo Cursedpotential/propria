@@ -1,9 +1,0 @@
-Read-only reconciliation task. You are one of several agents in an existing shared Propria repository. Other agents own other files. Do not edit, delete, install, run tests, change branches, commit, deploy, or alter databases. Output your report as your final response only.
-
-Working directory /home/kasm-user/desktop maps to the owner's existing E:/AI_Workspace/Projects/Propria checkout. Worktree .git files contain Windows paths and may not work on Linux; do not repair them. Read files directly and use diff where useful.
-
-Assignment: reconcile the selected-unit workspace implementation retained at _worktrees/wb-unit-workspace-20261028 with current main files. Locate its selected-source-workspace.tsx and API runtime/unit_workspace.py and their actual source-selection, revision/receipt, exact original-member reader, and navigation helpers. Inspect those specific implementations and current counterparts. Check docs/planning/donor-reconciliation-20261029/WORKTREES.json for recorded commits and dirty paths. Do not rescan the whole repository recursively.
-
-Return a bounded source-backed table: existing feature; retained path and line/function; counterpart in main; exact missing wiring or conflicting work; KEEP/ADAPT/ALREADY PRESENT; next small implementation task. Include whether main commits a41de3f3a, aba98beab and 3c1e8e01e supply the needed context/ingestion/range pieces if source evidence permits. No assumption that any code is live. Preserve current deployed reader behavior and provider version pins. One application, existing hosted SurrealDB, originals in B2, no new containers/worktrees.
-
-Use at most 10 focused shell reads/searches, then finish with concrete findings, source references and limits. Do not build extra verification machinery or make generic architecture proposals. No provider/model calls from inside the task.

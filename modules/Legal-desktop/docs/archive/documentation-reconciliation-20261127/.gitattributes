@@ -1,2 +1,0 @@
-# Preserve verified snapshot bytes; do not apply live-source filters or EOL conversion.
-* -text -filter -ident !working-tree-encoding !eol

@@ -1,9 +1,0 @@
-# ADR numbers that resolve outside docs/adr/ (read by scripts/validate.sh).
-# One per line: NNNN <tab-or-space> status and where the record lives.
-# Do not add a number here to silence a typo; only records that genuinely
-# live in Docstore or are recorded as planned. Owner decision 2026-10-31.
-0063 planned: "Write ADR-0063" in docs/planning/2026-09-03-ingest-redesign-plan-and-sequential-guide.md; not yet written
-0096 Docstore only (docs/planning/2026-09-20-TODO.md:881 - "exist only in the database")
-0097 Docstore only (same note)
-0098 Docstore only (same note)
-0099 Docstore only: adr:propria_0099 (proposed)
