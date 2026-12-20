@@ -8,10 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"net"
 	"net/http"
 	"os"
 	"os/exec"
 	"os/signal"
+	"strconv"
 	"strings"
 	"sync"
 	"syscall"
@@ -250,24 +252,21 @@ func secret(name string) (string, error) {
 
 func run(ctx context.Context) error {
 	service, err := configuration("TSNET_SERVICE")
+	hostname, _ := configuration("TSNET_HOSTNAME")
+	state, _ := configuration("TSNET_STATE_DIR")
+	tag, _ := configuration("TSNET_TAG")
+	tsnetConfigured := err == nil
 	if err != nil {
-		return err
+		// Staged deployment without Tailscale: continue with a regular
+		// HTTP listener on the configured port.
+		log.Printf("Think running in staged mode (no Tailscale config): %v", err)
 	}
-	hostname, err := configuration("TSNET_HOSTNAME")
-	if err != nil {
-		return err
-	}
-	state, err := configuration("TSNET_STATE_DIR")
-	if err != nil {
-		return err
-	}
-	tag, err := configuration("TSNET_TAG")
-	if err != nil {
-		return err
-	}
-	authKey, err := secret("TSNET_AUTHKEY_FILE")
-	if err != nil {
-		return err
+	var authKey string
+	if tsnetConfigured {
+		authKey, err = secret("TSNET_AUTHKEY_FILE")
+		if err != nil {
+			return err
+		}
 	}
 	upstreamToken, err := secret("THINK_UPSTREAM_TOKEN_FILE")
 	if err != nil {
@@ -313,29 +312,34 @@ func run(ctx context.Context) error {
 		return err
 	}
 
-	node := &tsnet.Server{Hostname: hostname, Dir: state, AuthKey: authKey, AdvertiseTags: []string{tag}}
-	defer node.Close()
-	listener, err := node.ListenService(service, tsnet.ServiceModeHTTP{HTTPS: true, Port: 443})
-	if err != nil {
-		return err
-	}
-	defer listener.Close()
-	log.Printf("Think MCP listening on Tailscale Service %s", service)
 	mcpServer := newMCP(databaseStore, graphUI)
-	// tsnet reports the service listener as loopback. Enforce the actual
-	// advertised hostname here instead of the SDK's localhost-only check.
-	serviceHost := strings.TrimSuffix(listener.FQDN, ".")
 	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{
 		Stateless:                  true,
 		JSONResponse:               true,
 		DisableLocalhostProtection: true,
 		CrossOriginProtection:      http.NewCrossOriginProtection(),
 	})
+
 	mux := http.NewServeMux()
-	mux.Handle("/mcp", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.EqualFold(r.Host, serviceHost) && !strings.EqualFold(r.Host, serviceHost+":443") {
-			http.Error(w, "Forbidden: invalid Think service host", http.StatusForbidden)
-			return
+	// Unauthenticated health endpoint.
+	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	// Serve the bundled graph UI at the root.
+	if len(graphUI) > 0 {
+		mux.HandleFunc("GET /", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.Write(graphUI)
+		})
+	}
+	// Authenticated MCP endpoint.
+	mcpHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if tsnetConfigured {
+			serviceHost := strings.TrimSuffix(hostname, ".")
+			if !strings.EqualFold(r.Host, serviceHost) && !strings.EqualFold(r.Host, serviceHost+":443") {
+				http.Error(w, "Forbidden: invalid Think service host", http.StatusForbidden)
+				return
+			}
 		}
 		presented := strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		if subtle.ConstantTimeCompare([]byte(presented), []byte(upstreamToken)) != 1 || !strings.HasPrefix(r.Header.Get("Authorization"), "Bearer ") {
@@ -344,18 +348,82 @@ func run(ctx context.Context) error {
 		}
 		r.Body = http.MaxBytesReader(w, r.Body, 8<<20)
 		handler.ServeHTTP(w, r)
-	}))
-	server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
-	go func() {
-		<-ctx.Done()
-		shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		server.Shutdown(shutdown)
-	}()
-	if err := server.Serve(listener); !errors.Is(err, http.ErrServerClosed) {
-		return err
+	})
+	mux.Handle("GET /mcp", mcpHandler)
+	mux.Handle("POST /mcp", mcpHandler)
+	mux.Handle("DELETE /mcp", mcpHandler)
+
+	serve := func(l net.Listener) error {
+		server := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+		go func() {
+			<-ctx.Done()
+			shutdown, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			server.Shutdown(shutdown)
+		}()
+		return server.Serve(l)
 	}
-	return nil
+
+	var wg sync.WaitGroup
+	errCh := make(chan error, 1)
+
+	// Regular TCP listener (always).
+	listenAddr := ":8080"
+	if port := os.Getenv("PORT"); port != "" {
+		number, err := strconv.Atoi(port)
+		if err != nil || number < 1 || number > 65535 {
+			return fmt.Errorf("PORT must be a valid TCP port")
+		}
+		listenAddr = ":" + port
+	}
+	regularListener, err := net.Listen("tcp", listenAddr)
+	if err != nil {
+		return fmt.Errorf("listen on %s: %w", listenAddr, err)
+	}
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if err := serve(regularListener); !errors.Is(err, http.ErrServerClosed) {
+			log.Printf("Think HTTP listener on %s stopped: %v", listenAddr, err)
+			select {
+			case errCh <- err:
+			default:
+			}
+		}
+	}()
+	log.Printf("Think listening on %s", listenAddr)
+
+	// Optional Tailscale listener (only when fully configured).
+	if tsnetConfigured {
+		node := &tsnet.Server{Hostname: hostname, Dir: state, AuthKey: authKey, AdvertiseTags: []string{tag}}
+		defer node.Close()
+		tlsListener, err := node.ListenService(service, tsnet.ServiceModeHTTP{HTTPS: true, Port: 443})
+		if err != nil {
+			return fmt.Errorf("tsnet listen: %w", err)
+		}
+		defer tlsListener.Close()
+		log.Printf("Think MCP listening on Tailscale Service %s", service)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := serve(tlsListener); !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("Think Tailscale listener stopped: %v", err)
+				select {
+				case errCh <- err:
+				default:
+				}
+			}
+		}()
+	}
+
+	<-ctx.Done()
+	wg.Wait()
+	select {
+	case err := <-errCh:
+		return err
+	default:
+		return nil
+	}
 }
 
 func main() {
