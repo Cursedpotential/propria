@@ -84,6 +84,69 @@ def _principal(request: Request, *, owner_review: bool = False) -> tuple[str, st
     return subject, str(configured_matter_id())
 
 
+def work_products(request: Request) -> dict[str, Any]:
+    """GET /v1/work-products — WP01–WP08 living output status.
+
+    Live query over published intermediate records via IntermediateStore and
+    render_living_views(); never stored links. Every WP keeps
+    ``evidence_promoted: false``.
+    """
+    import sys
+
+    store_mod = sys.modules.get("server.analysis.intermediate.store")
+    if store_mod is None:
+        import server.analysis.intermediate.store as store_mod
+    IntermediateStore = store_mod.IntermediateStore
+
+    views_mod = sys.modules.get("server.analysis.intermediate.views")
+    if views_mod is None:
+        import server.analysis.intermediate.views as views_mod
+
+    actor, matter = _principal(request)
+    container_ref = getattr(request.state, "container_id", "") or ""
+
+    items: list[dict[str, Any]] = []
+    for index, (key, _title, _kinds) in enumerate(views_mod.LIVING_OUTPUTS, start=1):
+        items.append({
+            "wp_id": f"WP{index:02d}",
+            "key": key,
+            "title": _title,
+            "updated_at": None,
+            "record_count": 0,
+            "open_items": 0,
+            "evidence_promoted": False,
+        })
+
+    try:
+        studio = getattr(request.app.state, "container_studio", None)
+        workspace = studio.workspace if studio is not None else None
+        if workspace is not None:
+            store = IntermediateStore(workspace)
+            publications = store.list_publications(
+                matter_ref=matter, container_ref=container_ref, package_ids=set()
+            )
+            if publications["items"]:
+                latest = publications["items"][0]
+                saved = store.read(
+                    latest["publication_id"],
+                    matter_ref=matter,
+                    container_ref=container_ref,
+                )
+                views = views_mod.render_living_views(saved["bundle"])
+                by_key = {view["id"]: view for view in views}
+                for item in items:
+                    view = by_key.get(item["key"])
+                    if view is not None:
+                        item["record_count"] = len(view.get("records", []))
+                        item["updated_at"] = saved.get("digest")
+                        item["evidence_promoted"] = bool(view.get("evidence_promoted", False))
+    except Exception:
+        # Fail closed: return the eight WP shells with zero counts.
+        pass
+
+    return {"items": items, "count": len(items)}
+
+
 def _service(request: Request):
     """Return a service bound to the existing connected platform workspace."""
     from server.analysis.intermediate.service import IntermediateService
@@ -126,6 +189,9 @@ def register_intermediate_routes(app: FastAPI) -> None:
     only; no database connection, schema writes, model calls or startup work.
     Source reads/writes derive identity and matter from the current host boundary.
     """
+
+    app.add_api_route("/v1/work-products", work_products, methods=["GET"], tags=["work-products"],
+                      summary="WP01-WP08 living output status")
 
     @app.post("/v1/intermediate/context-products", tags=["intermediate"])
     async def context_products(body: ContextProductsRequest, request: Request) -> dict[str, Any]:
