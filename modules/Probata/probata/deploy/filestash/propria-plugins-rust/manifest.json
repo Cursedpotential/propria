@@ -1,0 +1,16 @@
+{
+  "author": "Propria",
+  "version": "0.1.0",
+  "notes": "Compile WASM entrypoints against Filestash server/pkg/extension/sdk/rust (wasm32-wasip1) using server/plugin/plg_runtime_cookbook as template. All endpoints (ES URL, TSA URL, trash prefix) resolve from runtime env vars — zero hardcoding.",
+  "capabilities": [
+    "audit_compliance (SHA-256 hash-chained append-only ledger)",
+    "compliance_bagit (RFC 8493 BagIt manifest + tagmanifest)",
+    "compliance_encryption (RFC 3161 TSA request spec, env-driven TSA_URL)",
+    "middleware_bin (soft-delete .trash/<ts>_<name> + sidecar metadata)",
+    "search_es (Holdings Elasticsearch query builder, env-driven HOLDINGS_ES_URL/INDEX)"
+  ],
+  "modules": [],
+  "permissions": [
+    "file:///{{ .TMP_PATH }}"
+  ]
+}
