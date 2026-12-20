@@ -1,4 +1,10 @@
-"""Bind Brain-native outcomes to exact approved publication records."""
+"""Bind reviewed analysis_candidate records to exact approved publication records.
+
+Replaces the retired BrainOutcomeReceipt / BrainRelationshipReceipt contracts.
+Multi-type records (event, behavior_observation, pattern_hypothesis,
+contradicts_candidate, claim) publish directly from reviewed analysis_candidate
+rows decided through /v1/review/* instead of Brain-applied owner decisions.
+"""
 
 from __future__ import annotations
 
@@ -11,72 +17,50 @@ from server.contracts.intermediate_graph import StrictModel, Text
 from .committed_publication import PublicationHold, PublicationKeep
 
 
-class BrainRelationshipReceipt(StrictModel):
-    """One explicit resolver relationship and its stable readback reference."""
+class AnalysisCandidateReceipt(StrictModel):
+    """One reviewed analysis_candidate and its stable readback reference."""
 
-    kind: Literal["contradiction", "corroboration", "supersession"]
-    readback_ref: Text
-    subject_commit_ref: Text
-    object_commit_ref: Text
+    candidate_id: Text
+    commit_ref: Text
+    review_decision: Literal["keep", "modify_to_keep", "not_now", "drop"]
     reason: Text | None = None
 
 
-class BrainOutcomeReceipt(StrictModel):
-    """Normalized adapter input from Brain's applied owner decision readback."""
+class ReviewDecisionReceipt(StrictModel):
+    """One /v1/review/* owner decision on an analysis_candidate."""
 
     decision_id: Text
     candidate_id: Text
+    candidate_table: Text
     commit_ref: Text
-    selected_outcome: Literal["keep_both", "replace", "append", "add"]
-    relationships: tuple[BrainRelationshipReceipt, ...]
+    disposition: Literal["keep", "modify_to_keep", "not_now", "drop"]
+    rationale: Text | None = None
 
 
 @dataclass(frozen=True)
-class BoundBrainRelationship:
-    receipt: BrainRelationshipReceipt
-    subject: PublicationKeep
-    object: PublicationKeep
-
-
-@dataclass(frozen=True)
-class ReviewedBrainOutcome:
-    receipt: BrainOutcomeReceipt
+class BoundReviewDecision:
+    receipt: ReviewDecisionReceipt
     primary: PublicationKeep
-    relationships: tuple[BoundBrainRelationship, ...]
 
 
-def filter_reviewed_brain_outcome(
+@dataclass(frozen=True)
+class ReviewedAnalysisCandidate:
+    receipt: AnalysisCandidateReceipt
+    primary: PublicationKeep
+
+
+def filter_reviewed_analysis_candidate(
     *,
-    receipt: BrainOutcomeReceipt,
+    receipt: AnalysisCandidateReceipt,
     primary: PublicationKeep,
     resolved_keeps: Mapping[str, PublicationKeep],
-) -> ReviewedBrainOutcome | PublicationHold:
-    """Preserve the explicit owner choice and bind every returned relationship.
+) -> ReviewedAnalysisCandidate | PublicationHold:
+    """Preserve the explicit owner review decision and bind the approved record.
 
-    The caller supplies a normalized applied decision receipt from the Brain
-    adapter and authorized records accepted by the committed publication filter.
-    Relationships are bound by commitRef and retain each exact revision and
-    original span through its PublicationKeep. No outcome is inferred.
+    The caller supplies a normalized analysis_candidate receipt and an authorized
+    record accepted by the committed publication filter. No outcome is inferred;
+    kept candidates publish directly from reviewed analysis_candidate rows.
     """
-    if (receipt.decision_id, receipt.candidate_id, receipt.commit_ref) != (
-        primary.decision_id, primary.candidate_id, primary.committed_id,
-    ):
-        return PublicationHold(primary.candidate_id, "Brain outcome does not bind the approved decision and commitRef")
-
-    relationships: list[BoundBrainRelationship] = []
-    for relation in receipt.relationships:
-        subject_ref, object_ref = relation.subject_commit_ref, relation.object_commit_ref
-        if subject_ref == object_ref or receipt.commit_ref not in (subject_ref, object_ref):
-            return PublicationHold(primary.candidate_id, "Brain relationship has no distinct pair for this commitRef")
-        subject = primary if subject_ref == receipt.commit_ref else resolved_keeps.get(subject_ref)
-        object_keep = primary if object_ref == receipt.commit_ref else resolved_keeps.get(object_ref)
-        if (
-            subject is None or object_keep is None
-            or (subject.committed_id, object_keep.committed_id) != (subject_ref, object_ref)
-            or subject.record.item_id == object_keep.record.item_id
-            or subject.record.matter_ref != object_keep.record.matter_ref
-        ):
-            return PublicationHold(primary.candidate_id, "Brain relationship lacks two exact authorized Analysis pins")
-        relationships.append(BoundBrainRelationship(relation, subject, object_keep))
-
-    return ReviewedBrainOutcome(receipt, primary, tuple(relationships))
+    if (receipt.candidate_id, receipt.commit_ref) != (primary.candidate_id, primary.committed_id):
+        return PublicationHold(primary.candidate_id, "analysis_candidate receipt does not bind the approved commitRef")
+    return ReviewedAnalysisCandidate(receipt, primary)

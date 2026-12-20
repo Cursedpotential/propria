@@ -48,9 +48,9 @@ def search_status() -> dict:
     return {
         "backend": "propria_search",
         "configured": True,
-        "kinds": ["names", "both"],
+        "kinds": ["names", "vectors", "hybrid"],
         "scopes": scopes,
         "unity_configured": catalog_configured(),
-        "vectors_configured": False,
+        "vectors_configured": settings.search_vectors_configured,
         "cache": search_cache.status(),
     }

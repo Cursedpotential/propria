@@ -107,7 +107,7 @@ export function formatDistance(score: number | null): string {
 }
 
 export const LANE_STEPS = [20, 50, 100] as const;
-export type LaneKind = "names" | "vectors";
+export type LaneKind = "names" | "vectors" | "hybrid";
 
 /** Copy-quality view of the main search (Matt 2026-11-24 16:05): good hides scrambled, zero-filled and empty copies
  * (the default), bad shows only them, all shows everything. Which qualities count as bad is the server's registry. */

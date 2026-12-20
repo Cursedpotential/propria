@@ -16,7 +16,7 @@ import {
 
 const API_BASE = import.meta.env.VITE_API_URL || "";
 
-/** One lane: `kind` is "names" or "vectors", never "both"; `quality` is the copy-quality view (default good). */
+/** One lane: `kind` is "names", "vectors" or "hybrid"; `quality` is the copy-quality view (default good). */
 export function searchLane(
   q: string,
   kind: LaneKind,

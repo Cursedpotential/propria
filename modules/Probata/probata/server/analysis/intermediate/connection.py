@@ -86,7 +86,17 @@ class PlatformWorkspace:
         """Build a parameterized native record identity within this layer's finite table set."""
         from surrealdb import RecordID
 
-        if table not in {"intermediate_revision", "intermediate_publication", "intermediate_review"}:
+        if table not in {
+            "intermediate_revision",
+            "intermediate_publication",
+            "intermediate_review",
+            "conversation_analysis_packet",
+            "event_reconciliation",
+            "evidence_assessment",
+            "issue_analysis",
+            "investigation_gap",
+            "change_impact",
+        }:
             raise ValueError("Table is outside intermediate record ownership")
         return RecordID(table, key)
 

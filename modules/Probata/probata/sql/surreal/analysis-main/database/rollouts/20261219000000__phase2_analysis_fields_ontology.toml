@@ -1,0 +1,84 @@
+id = "20261219000000__phase2_analysis_fields_ontology"
+name = "phase2_analysis_fields_ontology"
+source_schema_hash = "placeholder"
+target_schema_hash = "placeholder"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/chat_passage.surql"
+hash = "091467bda504ef0a580c0c8e5acd6d110001501bb098a51909e9adafc7b1d3ad"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "2eb33de67796f29deaa645936ef6775930440476b7f2a5ae1fd455cd073dbf27"
+
+[[steps.files]]
+path = "schema/tables/evidence_assessment.surql"
+hash = "e54de41ae4206b4513de4e475eee8e2298abaf74e5e16c4d748d0a23222a29ac"
+
+[[steps.files]]
+path = "schema/tables/ontology_class.surql"
+hash = "2caaad7604c992f3641bd6ec463c3380af4316c2517089225a940b82116822b9"
+
+[[steps.files]]
+path = "schema/tables/ontology_relation.surql"
+hash = "6325f09f22e2115dad99aa7dc873635ccc78249078735ffb478d737f85458447"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "chat_passage"
+name = "full_turn_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "screenshot_pkg_kind"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "acquisition_basis"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "sentiment_pass1"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "tz_inferred"
+
+[[steps.entities]]
+kind = "field"
+scope = "message"
+name = "block_status"
+
+[[steps.entities]]
+kind = "field"
+scope = "evidence_assessment"
+name = "acquisition_basis"
+
+[[steps.entities]]
+kind = "field"
+scope = "evidence_assessment"
+name = "corroboration_flag"
+
+[[steps.entities]]
+kind = "table"
+name = "ontology_class"
+
+[[steps.entities]]
+kind = "table"
+name = "ontology_relation"

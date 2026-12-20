@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE ontology_relation TYPE NORMAL SCHEMAFULL COMMENT 'Lightweight additive ontology relation registry (no OWL / RDF / external ontology framework). Typed relations between ontology classes with provenance requirements.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE relation_id ON ontology_relation TYPE string;
+DEFINE FIELD OVERWRITE name ON ontology_relation TYPE string;
+DEFINE FIELD OVERWRITE description ON ontology_relation TYPE none | string;
+DEFINE FIELD OVERWRITE domain_class ON ontology_relation TYPE none | record<ontology_class> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE range_class ON ontology_relation TYPE none | record<ontology_class> REFERENCE ON DELETE REJECT;
+DEFINE FIELD OVERWRITE inverse ON ontology_relation TYPE none | string COMMENT 'Inverse relation id, if any.';
+DEFINE FIELD OVERWRITE required_provenance ON ontology_relation TYPE array<string> DEFAULT [];
+DEFINE FIELD OVERWRITE required_provenance.* ON ontology_relation TYPE string;
+DEFINE FIELD OVERWRITE temporal_axes ON ontology_relation TYPE array<string> DEFAULT [];
+DEFINE FIELD OVERWRITE temporal_axes.* ON ontology_relation TYPE string;
+DEFINE INDEX OVERWRITE ontology_relation_id ON ontology_relation FIELDS relation_id UNIQUE;
