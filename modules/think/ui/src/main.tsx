@@ -10,9 +10,11 @@ import { Comparison, MethodList } from "./Decision";
 import { GraphEditor } from "./Editors";
 import type { Editor } from "./Editors";
 import { GraphCanvas } from "./GraphCanvas";
+import { GraphChat } from "./GraphChat";
+import { CommandMenu } from "./CommandMenu";
 import { label } from "./model";
 import type {
-  Entry, EntryDetails, GraphData, GraphSummary, Method, Passage, Relationship, RunResume, ToolArguments, ViewMode,
+  Command, Entry, EntryDetails, GraphData, GraphSummary, Method, Passage, Relationship, RunResume, ToolArguments, ViewMode,
 } from "./model";
 import "./styles.css";
 
@@ -30,7 +32,11 @@ function ThinkGraph() {
   const [graph, setGraph] = useState<GraphSummary>();
   const [mode, setMode] = useState<ViewMode>("memory");
   const [view, setView] = useState<CanvasView>("graph");
+  // Layout is purely visual: toggling it never mutates edges, only node positions.
+  const [layout, setLayout] = useState<"tree" | "list">("tree");
+  const [chatOpen, setChatOpen] = useState(false);
   const [library, setLibrary] = useState(false);
+  const [commandMenu, setCommandMenu] = useState(false);
   const [methods, setMethods] = useState<Method[]>([]);
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<GraphData>();
@@ -316,6 +322,52 @@ function ThinkGraph() {
     }
   }
 
+  async function applyCommand(command: Command) {
+    setError("");
+    const { target } = command;
+    try {
+      if (target.kind === "operation") {
+        if (!methods.length) {
+          try {
+            const result = await tool<{ methods: Method[] }>("think_methods");
+            setMethods(result.methods);
+          } catch (error) { setError(errorText(error)); }
+        }
+        setMode("reasoning");
+        setEditor({ type: "create", initial: target.args });
+        setNotice("");
+        return;
+      }
+      if (target.kind === "preset") {
+        setMode("reasoning");
+        setEditor({ type: "create", preset: target.name });
+        return;
+      }
+      if (target.name === "open_graph") {
+        switchMode("memory");
+        return;
+      }
+      if (target.name === "resume_latest") {
+        const latest = [...graphs].sort((left, right) =>
+          (right.created ?? "").localeCompare(left.created ?? "")).find((item) => item.storage === "run");
+        if (!latest) { setNotice("No runs to resume."); return; }
+        await tool<RunResume>("think_resume", { graph: latest.id, run: latest.id });
+        await openGraph(latest.id, { switchMode: true });
+        return;
+      }
+      if (target.name === "list_runs") {
+        switchMode("reasoning");
+        return;
+      }
+      if (target.name === "open_menu") {
+        setCommandMenu((open) => !open);
+        return;
+      }
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
   async function save(operation: string, args: ToolArguments) {
     if (mutation.current) return;
     const id = activeGraph.current;
@@ -390,6 +442,7 @@ function ThinkGraph() {
         <button aria-pressed={mode === "reasoning"} disabled={!ready || saving} onClick={() => switchMode("reasoning")}>Runs</button>
       </div>
       <button className="methods-toggle" aria-pressed={library} disabled={!ready || saving} onClick={() => library ? setLibrary(false) : void showMethods()}>Methods</button>
+      <button className="quiet-button" aria-pressed={commandMenu} onClick={() => setCommandMenu((o) => !o)}>Commands</button>
       {host.canExpand && <button className="quiet-button expand" onClick={() => void changeDisplay()}>{host.fullscreen ? "Collapse" : "Expand"}</button>}
     </header>
     {error && <div className="banner error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError("")}>×</button></div>}
@@ -445,6 +498,7 @@ function ThinkGraph() {
             <div className="mode-tabs" role="group" aria-label="Reasoning view">{(Object.keys(views) as CanvasView[]).map((choice) =>
               <button key={choice} aria-pressed={view === choice} onClick={() => setView(choice)}>{views[choice]}</button>)}</div>
             {host.canMessage && !complete && <button onClick={() => void continueInChat()}>Continue in chat</button>}
+            <button onClick={() => setLayout((current) => (current === "tree" ? "list" : "tree"))}>{layout === "tree" ? "List layout" : "Tree layout"}</button>
             <button onClick={() => setEditor({ type: "checkpoint" })} disabled={!currentStep || saving}>Checkpoint</button>
             {!complete && <button onClick={() => setEditor({ type: "export" })} disabled={saving}>Export to memory</button>}
           </div>
@@ -459,7 +513,7 @@ function ThinkGraph() {
           </div> : view === "steps" && reasoning
             ? <StepList entries={steps} current={currentStep?.id} selected={selected} onEntry={(id) => void inspect(id)}/>
             : <GraphCanvas key={`${graph.id}/${view}/${layoutVersion}`} entries={entries} relationships={edges}
-              tree={view === "tree"} reasoning={reasoning} selectedEntry={selected} selectedEdge={selectedEdge?.id}
+              layout={layout} reasoning={reasoning} selectedEntry={selected} selectedEdge={selectedEdge?.id}
               editable={!reasoning && !legacy && !saving} onEntry={(id) => void inspect(id)} onEdge={inspectEdge}
               onClear={() => { if (!editor) clearSelection(); }} onLink={(from, to) => setEditor({ type: "relation", from, to })} />}
         </div>
@@ -492,6 +546,8 @@ function ThinkGraph() {
                   </dl>}
                 </div>}
       </aside>
+      <GraphChat graph={graphReady ? graph : undefined} runID={runID} selectedEntry={selected} selectedEdge={selectedEdge} open={chatOpen} onToggle={() => setChatOpen((o) => !o)} onEntry={(id) => void inspect(id)} />
+      <CommandMenu open={commandMenu} onToggle={() => setCommandMenu((o) => !o)} onCommand={applyCommand} />
     </div>
   </main>;
 }

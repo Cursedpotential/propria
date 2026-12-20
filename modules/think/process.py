@@ -5,6 +5,54 @@ from copy import deepcopy
 
 VERSION = 1
 KINDS = ("thought", "branch", "action", "observation", "critique", "revision", "merge", "conclusion")
+SUBTASK_STATUSES = ("open", "done", "cancelled")
+
+# Strict 4-category taxonomy: structures, thinking modes, techniques and the
+# execution/orchestration controls. Structures compose with the orthogonal
+# layers (ReAct, sequential orchestration); nothing here mutates visual layout.
+THINKING_MODES = ("systems", "second_order", "first_principles", "critical", "lateral", "divergent",
+                  "convergent", "causal", "counterfactual", "analogical", "abductive", "deductive",
+                  "inductive", "reflective")
+TECHNIQUES = ("pre_mortem", "thought_experiment", "hypothesis_testing", "devils_advocate",
+              "five_whys", "scenario_analysis", "assumption_testing", "decision_matrix")
+DEPTHS = ("adaptive", "micro", "focused", "full")
+
+
+def _categories(values):
+    """Return thinking modes and techniques filtered to the strict vocabularies.
+
+    Unknown values are dropped silently so older runs keep loading cleanly.
+    """
+    modes = [item for item in (values.get("thinking_modes") or []) if item in THINKING_MODES]
+    techniques = [item for item in (values.get("techniques") or []) if item in TECHNIQUES]
+    return modes, techniques
+
+
+def _normalize_subtasks(items):
+    """Return an ordered, revisable list of subtask items.
+
+    Each item: id, title, status, dependencies, revision, verification.
+    Missing ids are derived from position so the list stays addressable.
+    """
+    if not items:
+        return []
+    normalized = []
+    for index, item in enumerate(items):
+        if not isinstance(item, dict):
+            continue
+        key = item.get("id") or f"subtask-{index}"
+        status = item.get("status", "open")
+        if status not in SUBTASK_STATUSES:
+            status = "open"
+        normalized.append({
+            "id": str(key),
+            "title": str(item.get("title", "")),
+            "status": status,
+            "dependencies": [str(dep) for dep in (item.get("dependencies") or [])],
+            "revision": int(item.get("revision") or 0),
+            "verification": str(item.get("verification", "")),
+        })
+    return normalized
 
 
 def default_policy(scope):
@@ -85,39 +133,78 @@ def decide(decision, kind, values, node, parents):
         item["next"] = FOLLOW_UP[item["stage"]]
 
 
+def _topology(state):
+    # `structure` is the semantic topology (chain, sequential, tree, forest, dag,
+    # network). `mode` is kept for backward compatibility with existing 3.1.1 runs.
+    topology = state.get("structure") or state["mode"]
+    aliases = {
+        "sequential-thinking": "sequential",
+        "tree-of-thoughts": "tree",
+    }
+    return aliases.get(topology, topology)
+
+
 def allowed(state):
     if state["stage"] == "complete":
         return []
     if "decision" in state:
         return decision_choices(state["decision"])
-    mode = state["mode"]
-    if mode == "react":
+    topology = _topology(state)
+    if topology == "react":
         if state.get("pending_action"):
             return ["observation"]
         next_kinds = ["thought", "branch", "critique", "revision", "action"]
         return next_kinds + (["conclusion"] if state.get("observed") else [])
-    if mode == "tree-of-thoughts":
+    if topology == "tree":
         if not state["frontier"]:
             return ["branch"]
         if state["stage"] == "planning":
             return ["thought", "branch"]
         next_kinds = ["thought", "branch", "critique", "revision"]
         return next_kinds + (["conclusion"] if set(state["frontier"]) & state["assessments"].keys() else [])
-    if mode == "sequential-thinking":
+    if topology == "sequential":
+        # Dual-role sequential: standalone structure plus orchestration. When
+        # sequential_orchestration is active the run shares a single tips state
+        # and never spawns duplicate runs.
         return [kind for kind in KINDS if kind != "merge"]
+    # chain, forest, dag and network share graph semantics. network explicitly
+    # allows many-to-many links and cycles; no cycle ban is applied here.
     return list(KINDS)
 
 
 def start(mode, root, values):
     state = dict(version=VERSION, mode=mode, stage="planning", sequence=1, frontier=[root],
                  policy=default_policy("run"))
-    if mode == "sequential-thinking":
+    # Orthogonal layers, independent of the reasoning structure/mode. ReAct is a
+    # standing loop (default ON), not a mutually exclusive structure.
+    state["structure"] = values.get("structure") or mode
+    state["react_enabled"] = bool(values.get("react_enabled", True))
+    state["sequential_orchestration"] = bool(values.get("sequential_orchestration", True))
+    state["thinking_modes"], state["techniques"] = _categories(values)
+    depth = values.get("depth") or "micro"
+    if depth not in DEPTHS:
+        depth = "micro"
+    state["depth"] = depth
+    state["manual_lock"] = bool(values.get("manual_lock", False))
+    # Legacy read-only compatibility: saved runs with structure "react" keep
+    # ReAct semantics and their orthogonality flag is forced on.
+    if state["structure"] == "react":
+        state["react_enabled"] = True
+    # Objective anchoring: the task outcome is tracked separately from graph
+    # completion. Completing a graph must not auto-mark the task complete.
+    state["objective"] = values.get("objective", "") or ""
+    state["deliverable"] = values.get("deliverable", "") or ""
+    state["constraints"] = list(values.get("constraints") or [])
+    state["success_criteria"] = list(values.get("success_criteria") or [])
+    state["subtasks"] = _normalize_subtasks(values.get("subtasks"))
+    topology = _topology(state)
+    if topology == "sequential":
         state.update(tips={"main": root}, estimated_steps=estimate(values, 1, 1))
-    elif mode == "tree-of-thoughts":
+    elif topology == "tree":
         state.update(assessments={}, pruned=[])
-    elif mode == "graph-of-thoughts":
+    elif topology in {"graph-of-thoughts", "chain", "dag", "forest", "network"}:
         state["grounded_frontier"] = [root] if values.get("evidence") else []
-        if values.get("method") == "graph-thinking":
+        if topology == "graph-of-thoughts" and values.get("method") == "graph-thinking":
             state["decision"] = dict(root=root, options=[], next=GUIDE["branch"])
     state["allowed"] = allowed(state)
     track(state, values, root)
@@ -142,6 +229,10 @@ def track(state, values, node):
         if not title or len(title) > 500 or status not in {"open", "done", "cancelled"}:
             raise ValueError("a to-do needs a title and an open, done, or cancelled status")
         todos[key] = {"title": title, "status": status, "step": node}
+
+    revised = values.get("subtasks")
+    if revised is not None:
+        state["subtasks"] = _normalize_subtasks(revised)
 
     attempt = values.get("attempt")
     if attempt:
@@ -179,12 +270,13 @@ def parents_for(state, values):
         if len(tips) != 1:
             raise ValueError("choose the current tip of the option you want to advance")
         return tips
-    if state["mode"] == "sequential-thinking" and kind not in {"branch", "revision"}:
+    topology = _topology(state)
+    if topology == "sequential" and kind not in {"branch", "revision"}:
         branch = values.get("branch") or "main"
         tip = state["tips"].get(branch)
         if tip:
             return [tip]
-    if state["mode"] != "sequential-thinking" and len(state["frontier"]) == 1 and kind != "merge":
+    if topology != "sequential" and len(state["frontier"]) == 1 and kind != "merge":
         return [state["frontier"][0]]
     raise ValueError("choose a prior step for this operation")
 
@@ -197,12 +289,15 @@ def advance(previous, values, node, records):
     metadata = {"sequence": sequence}
     if kind == "branch":
         metadata["policy"] = default_policy("branch")
-    mode = state["mode"]
+    topology = _topology(state)
     extra_links = []
-    if mode != "graph-of-thoughts" and len(parents) != 1:
-        raise ValueError("this mode requires one parent per step")
+    # Sequential, tree and ReAct each advance from one parent. Graph-family
+    # topologies (graph-of-thoughts, chain, forest, dag, network) allow
+    # many-to-many links; network explicitly permits cycles.
+    if topology in {"sequential", "tree", "react"} and len(parents) != 1:
+        raise ValueError("this topology requires one parent per step")
 
-    if mode == "sequential-thinking":
+    if topology == "sequential":
         target = records[0]
         lane = target.get("branch") or "main"
         tips = state["tips"]
@@ -221,7 +316,7 @@ def advance(previous, values, node, records):
         metadata["branch"] = lane
         state["frontier"] = list(tips.values())
         state["estimated_steps"] = estimate(values, state["estimated_steps"], sequence)
-    elif mode == "tree-of-thoughts":
+    elif topology == "tree":
         parent = parents[0]
         frontier = state["frontier"]
         assessments = state["assessments"]
@@ -258,7 +353,7 @@ def advance(previous, values, node, records):
             assessments.pop(parent, None)
             frontier.append(node)
         frontier.sort(key=lambda item: (item not in assessments, -assessments.get(item, {}).get("score", 0)))
-    elif mode == "react":
+    elif topology == "react":
         if parents != state["frontier"]:
             raise ValueError("continue from the current ReAct step")
         if kind == "action":
@@ -304,9 +399,9 @@ def advance(previous, values, node, records):
     if kind == "conclusion":
         stage = "complete"
         state["frontier"] = []
-        if mode == "graph-of-thoughts":
+        if topology == "graph-of-thoughts":
             state["grounded_frontier"] = []
-    elif mode == "tree-of-thoughts" and not state["frontier"]:
+    elif topology == "tree" and not state["frontier"]:
         stage = "backtracking"
     state.update(stage=stage, sequence=sequence)
     track(state, values, node)

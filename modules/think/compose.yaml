@@ -13,8 +13,17 @@ services:
       THINK_HOSTED_DB: ${THINK_HOSTED_DB:?set the Think database}
       THINK_HOSTED_USER: ${THINK_HOSTED_USER:?set the Think database editor}
       THINK_HOSTED_PASSWORD_FILE: /run/secrets/think-hosted-password
+      # Auxiliary inference (LiteLLM / NVIDIA NIM compatible). Disabled gracefully
+      # when unset; deterministic graph ops never require inference.
+      THINK_AUX_API_BASE: ${THINK_AUX_API_BASE:-}
+      THINK_AUX_API_KEY: ${THINK_AUX_API_KEY:-}
+      THINK_AUX_MODEL: ${THINK_AUX_MODEL:-}
+      THINK_AUX_FALLBACK_MODEL: ${THINK_AUX_FALLBACK_MODEL:-}
+      # Data directory for this instance; staging clones use a distinct path so
+      # they never overwrite live 3.1.1 state.
+      THINK_DATABASE_PATH: ${THINK_DATABASE_PATH:-/data/think.skv}
     volumes:
-      - data:/data
+      - ${THINK_DATA_VOLUME:-data}:/data
     secrets:
       - think-tsnet-key
       - think-upstream-token
@@ -27,4 +36,4 @@ secrets:
   think-hosted-password:
     file: ${THINK_HOSTED_PASSWORD_FILE:?set the host database editor password file}
 volumes:
-  data:
+  ${THINK_DATA_VOLUME:-data}:

@@ -75,8 +75,8 @@ class ThinkStore:
     def __init__(self, db, initialize=False):
         self.db = db
         engine = str(db.version())
-        if not engine.startswith("surrealdb-4."):
-            raise RuntimeError(f"expected SurrealDB 4, found {engine}")
+        if not (engine.startswith("surrealdb-3.") or engine.startswith("surrealdb-4.")):
+            raise RuntimeError(f"expected SurrealDB 3.x or 4.x embedded, found {engine}")
         self.engine = engine
         if initialize:
             schema = Path(__file__).with_name("schema.surql").read_text(encoding="utf-8")
@@ -167,7 +167,7 @@ class ThinkStore:
             content["run"] = str(graph.id)
             method = values.get("method") or (records[0]["method"] if records else "")
             depth = values.get("depth") or (records[0]["depth"] if records else "micro")
-            if method not in METHODS or depth not in {"micro", "focused", "full"}:
+            if method not in METHODS or depth not in {"adaptive", "micro", "focused", "full"}:
                 raise ValueError("choose a method from think_methods and a supported depth")
             content.update(method=method, depth=depth)
             links.extend({"to": record["id"], "relation": PARENT_RELATION[kind]} for record in records)
@@ -344,6 +344,47 @@ class ThinkStore:
             result["process"] = process
         return result
 
+    def chat_write(self, graph, values):
+        run = values.get("run") or ""
+        entry_ref = values.get("entry") or ""
+        kind = values.get("kind") or "message"
+        if kind not in {"message", "correction", "revision"}:
+            raise ValueError("kind must be message, correction or revision")
+        text = required(values, "text")
+        role = values.get("role") or "user"
+        attribution = values.get("attribution") or ""
+        revision = values.get("revision")
+        if entry_ref:
+            # Optimistic revision check: a correction/task revision targets a
+            # specific entry. If another client changed it since we read it,
+            # refuse to overwrite silently so the caller reloads and retries.
+            target = self.entry(graph, entry_ref)
+            current_rev = target.get("revision", 0)
+            if revision is not None and int(current_rev) != int(revision):
+                raise ValueError("entry was revised by another client; reload and retry your correction")
+        node = RecordID("chat", uuid4().hex)
+        content = dict(graph=graph, run=run, entry=entry_ref, kind=kind, role=role, text=text,
+                       attribution=attribution, created=datetime.now(timezone.utc),
+                       revision=revision if revision is not None else 0)
+        self.db.query(
+            "BEGIN TRANSACTION; CREATE ONLY $id CONTENT $content; COMMIT TRANSACTION;",
+            {"id": node, "content": content},
+        ).execute()
+        return {"chat": self.query("SELECT * FROM ONLY $id", id=node)}
+
+    def chat_read(self, graph, values):
+        run = values.get("run") or ""
+        limit = bounded(values.get("limit"), 50, 200)
+        offset = page_start(values)
+        hits = self.query(
+            "SELECT id, graph, run, entry, kind, role, text, attribution, revision, created FROM chat WHERE graph = $graph AND ($run = '' OR run = $run) ORDER BY created DESC LIMIT $limit START $offset",
+            graph=graph, run=run, limit=limit, offset=offset,
+        )
+        result = {"messages": hits}
+        if len(hits) > limit:
+            result["next_offset"] = offset + limit
+        return result
+
     def dispatch(self, operation, values, evidence_records=None):
         if operation == "ready":
             return {"engine": self.engine}
@@ -388,6 +429,10 @@ class ThinkStore:
             if len(entries) > 50:
                 result["next_offset"] = offset + 50
             return result
+        if operation == "think_chat_write":
+            return self.chat_write(graph, values)
+        if operation == "think_chat_read":
+            return self.chat_read(graph, values)
         if operation == "graph_read_node":
             record = self.entry(graph, values.get("id"))
             if record["family"] == "document":
@@ -444,7 +489,13 @@ class ThinkStore:
 def embedded_store(path, initialize=False):
     location = path.as_posix()
     if sys.platform == "win32":
-        location = "./" + Path(os.path.relpath(path, Path.cwd())).as_posix()
+        try:
+            location = "./" + Path(os.path.relpath(path, Path.cwd())).as_posix()
+        except ValueError:
+            # Cross-drive relative paths are unsupported on Windows (temp dir on
+            # C: while the module lives on E:, for example). Fall back to the
+            # absolute store path so local runs and tests can open it.
+            location = path.as_posix()
     with Surreal("surrealkv://" + location) as db:
         db.use("think", "workspace")
         yield ThinkStore(db, initialize=initialize)
@@ -478,6 +529,8 @@ def snapshot_row(graph, table, source):
     if table == "edge":
         row["in"] = export_id(graph, "entry", row["in"].id)
         row["out"] = export_id(graph, "entry", row["out"].id)
+    elif table == "chat" and row.get("entry"):
+        row["entry"] = str(export_id(graph, "entry", row["entry"]).id)
     else:
         if row.get("run"):
             row["run"] = str(export_id(graph, "entry", row["run"]).id)
@@ -607,7 +660,7 @@ class ThinkRouter:
             raise ValueError("a start step does not have parents")
         method = values.get("method")
         depth = values.get("depth") or "micro"
-        if method not in METHODS or depth not in {"micro", "focused", "full"}:
+        if method not in METHODS or depth not in {"adaptive", "micro", "focused", "full"}:
             raise ValueError("choose a method from think_methods and a supported depth")
         key = uuid4().hex
         graph = RecordID("graph", key)
@@ -719,7 +772,7 @@ class ThinkRouter:
             raise ValueError("this graph is already hosted")
         source_graph = record["id"]
         digest = sha256(canonical([storage, record]))
-        tables = ("entry", "edge")
+        tables = ("entry", "edge", "chat")
         for table in tables:
             for batch in graph_batches(source, table, source_graph):
                 for row in batch:

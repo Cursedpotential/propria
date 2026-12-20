@@ -1,13 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import { tool } from "./bridge";
 import {
-  label, preferredMethod, reasoningModes, relations, stepKinds,
+  label, preferredMethod, relations, stepKinds, structures, thinkingModes, techniques,
 } from "./model";
-import type { Entry, GraphSummary, Method, ReasoningMode, RunProcess, ToolArguments, ViewMode } from "./model";
+import type { Depth, Entry, GraphSummary, Method, ReasoningMode, RunProcess, Structure, ThinkingMode, Technique, ToolArguments, ViewMode, WorkflowPreset } from "./model";
+import { WORKFLOW_PRESETS } from "./model";
 
 export type Editor =
-  | { type: "create"; method?: string }
+  | { type: "create"; method?: string; preset?: string; initial?: ToolArguments }
   | { type: "entry" }
   | { type: "revision"; entry: Entry }
   | { type: "relation"; from?: string; to?: string }
@@ -44,14 +45,85 @@ function Footer({ busy, onCancel, children }: { busy: boolean; onCancel: () => v
 export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGraph, process, frontier, busy, onSave, onCancel }: EditorProps) {
   const [kind, setKind] = useState("node");
   const [chosenStep, setChosenStep] = useState("");
-  const [reasoningMode, setReasoningMode] = useState<ReasoningMode>(() => {
+  const initialPreset = editor.type === "create" && editor.preset
+    ? WORKFLOW_PRESETS.find((preset) => preset.id === editor.preset)
+    : undefined;
+  const initialFromArgs = editor.type === "create" ? (editor.initial ?? {}) : {};
+  const validStructure = (value: unknown): Structure | undefined =>
+    typeof value === "string" && value in structures ? (value as Structure) : undefined;
+  const validModes = (value: unknown): ThinkingMode[] =>
+    Array.isArray(value)
+      ? value.filter((item): item is ThinkingMode => typeof item === "string" && item in thinkingModes)
+      : [];
+  const validTechniques = (value: unknown): Technique[] =>
+    Array.isArray(value)
+      ? value.filter((item): item is Technique => typeof item === "string" && item in techniques)
+      : [];
+  const [structure, setStructure] = useState<Structure>(() => {
+    if (initialPreset) return initialPreset.structure;
+    const fromArgs = validStructure(initialFromArgs.structure);
+    if (fromArgs) return fromArgs;
     const selected = editor.type === "create" && editor.method;
-    if (!selected || selected === "graph-thinking" || selected === "decide") return "graph-of-thoughts";
-    if (selected === "evaluate") return "tree-of-thoughts";
-    if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "react";
-    return "sequential-thinking";
+    if (!selected || selected === "graph-thinking" || selected === "decide") return "network";
+    if (selected === "evaluate") return "tree";
+    if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "chain";
+    return "sequential";
+  });
+  const [modeForStructure] = useState<Record<Structure, ReasoningMode>>({
+    chain: "graph-of-thoughts",
+    sequential: "sequential-thinking",
+    tree: "tree-of-thoughts",
+    forest: "graph-of-thoughts",
+    dag: "graph-of-thoughts",
+    network: "graph-of-thoughts",
+    cognitive_orchestration: "graph-of-thoughts",
   });
   const [method, setMethod] = useState(editor.type === "create" ? editor.method ?? "" : "");
+  const [reactEnabled, setReactEnabled] = useState(() => {
+    if (initialPreset) return initialPreset.react_enabled;
+    if (initialFromArgs.react_enabled !== undefined) return Boolean(initialFromArgs.react_enabled);
+    return true;
+  });
+  const [sequentialOrchestration, setSequentialOrchestration] = useState(() => {
+    if (initialPreset) return initialPreset.sequential_orchestration;
+    if (initialFromArgs.sequential_orchestration !== undefined) return Boolean(initialFromArgs.sequential_orchestration);
+    return true;
+  });
+  const [thinkingModesSelected, setThinkingModesSelected] = useState<ThinkingMode[]>(() => {
+    if (initialPreset) return initialPreset.thinking_modes;
+    return validModes(initialFromArgs.thinking_modes);
+  });
+  const [techniquesSelected, setTechniquesSelected] = useState<Technique[]>(() => {
+    if (initialPreset) return initialPreset.techniques;
+    return validTechniques(initialFromArgs.techniques);
+  });
+  const [depth, setDepth] = useState<Depth>(() => {
+    if (initialPreset) return initialPreset.depth;
+    const fromArgs = initialFromArgs.depth;
+    if (typeof fromArgs === "string" && (fromArgs === "adaptive" || fromArgs === "micro" || fromArgs === "focused" || fromArgs === "full")) return fromArgs;
+    return "focused";
+  });
+  const [manualLock, setManualLock] = useState(() => {
+    if (initialFromArgs.manual_lock !== undefined) return Boolean(initialFromArgs.manual_lock);
+    return false;
+  });
+  const [preset, setPreset] = useState(initialPreset ? initialPreset.id : "");
+  const [objective, setObjective] = useState("");
+  const [deliverable, setDeliverable] = useState("");
+  const [constraints, setConstraints] = useState("");
+  const [successCriteria, setSuccessCriteria] = useState("");
+  const [subtasks, setSubtasks] = useState("");
+
+  useEffect(() => {
+    const chosen = preset ? WORKFLOW_PRESETS.find((item) => item.id === preset) : undefined;
+    if (!chosen) return;
+    setStructure(chosen.structure);
+    setThinkingModesSelected(chosen.thinking_modes);
+    setTechniquesSelected(chosen.techniques);
+    setReactEnabled(chosen.react_enabled);
+    setSequentialOrchestration(chosen.sequential_orchestration);
+    setDepth(chosen.depth);
+  }, [preset]);
   const choices = methods.filter(item => item.group === "core" || item.id === method);
   const [startSource, setStartSource] = useState("");
   const isStart = editor.type === "create" && mode === "reasoning";
@@ -87,7 +159,21 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     switch (editor.type) {
       case "create":
         onSave(isStart ? "think_step" : "graph_create", isStart ? {
-          title, text, kind: "start", mode: reasoningMode, method: read("method"), depth: read("depth"),
+          title, text, kind: "start", mode: modeForStructure[structure], structure,
+          method: read("method"), depth,
+          thinking_modes: thinkingModesSelected,
+          techniques: techniquesSelected,
+          react_enabled: reactEnabled,
+          sequential_orchestration: sequentialOrchestration,
+          manual_lock: manualLock,
+          objective, deliverable,
+          ...(constraints.trim() ? { constraints: constraints.split(/\s*,\s*/).filter(Boolean) } : {}),
+          ...(successCriteria.trim() ? { success_criteria: successCriteria.split(/\s*,\s*/).filter(Boolean) } : {}),
+          ...(subtasks.trim() ? {
+            subtasks: subtasks.split(/\s*,\s*/).map((title, index) => ({
+              id: `subtask-${index}`, title, status: "open", dependencies: [], revision: 0, verification: "",
+            })),
+          } : {}),
           ...(read("graph") ? { graph: read("graph") } : {}),
           ...(evidence.length ? { evidence } : {}),
           ...(todos ? { todos } : {}),
@@ -129,25 +215,56 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     <form className="graph-editor" aria-label={editorTitle} onSubmit={submit}>
       <h2>{editorTitle}</h2>
       {isStart && <>
-        <label>Reasoning mode
-          <select value={reasoningMode} onChange={(event) => {
-            setReasoningMode(event.target.value as ReasoningMode);
-            // A user-selected method is independent of the reasoning mode.
-          }}>{Object.entries(reasoningModes).map(([mode, title]) => <option key={mode} value={mode}>{title}</option>)}</select>
+        <label>Structure
+          <select value={structure} onChange={(event) => {
+            setStructure(event.target.value as Structure);
+            // A user-selected method is independent of the semantic structure.
+          }}>{Object.entries(structures).map(([structureId, title]) => <option key={structureId} value={structureId}>{title}</option>)}</select>
         </label>
+        <label>Workflow preset
+          <select value={preset} onChange={(event) => setPreset(event.target.value)}>
+            <option value="">None</option>
+            {WORKFLOW_PRESETS.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+          </select>
+        </label>
+        {preset && <p className="muted compact">{WORKFLOW_PRESETS.find((item) => item.id === preset)?.description}</p>}
+        <label>Thinking modes
+          <select multiple value={thinkingModesSelected} onChange={(event) => {
+            setThinkingModesSelected(Array.from(event.target.selectedOptions, (option) => option.value as ThinkingMode));
+          }} size={4}>
+            {Object.entries(thinkingModes).map(([modeId, title]) => <option key={modeId} value={modeId}>{title}</option>)}
+          </select>
+        </label>
+        <label>Techniques
+          <select multiple value={techniquesSelected} onChange={(event) => {
+            setTechniquesSelected(Array.from(event.target.selectedOptions, (option) => option.value as Technique));
+          }} size={4}>
+            {Object.entries(techniques).map(([techniqueId, title]) => <option key={techniqueId} value={techniqueId}>{title}</option>)}
+          </select>
+        </label>
+        <label><input type="checkbox" checked={reactEnabled} onChange={(event) => setReactEnabled(event.target.checked)} /> ReAct loop (default on; orthogonal to structure)</label>
+        <label><input type="checkbox" checked={sequentialOrchestration} onChange={(event) => setSequentialOrchestration(event.target.checked)} /> Sequential orchestration (share one run state; never duplicate runs)</label>
+        <label><input type="checkbox" checked={manualLock} onChange={(event) => setManualLock(event.target.checked)} /> Manual lock (the router never overrides a manual choice)</label>
+        <label>Depth<select name="depth" value={depth} onChange={(event) => setDepth(event.target.value as Depth)}>
+          <option>adaptive</option><option>micro</option><option>focused</option><option>full</option></select></label>
         <label>Thinking method
-          <select name="method" required value={method || preferredMethod(reasoningMode, choices)} onChange={(event) => setMethod(event.target.value)}>
+          <select name="method" required value={method || preferredMethod(modeForStructure[structure], choices)} onChange={(event) => setMethod(event.target.value)}>
             {!choices.length && <option value="">No methods available</option>}
             {choices.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
           </select>
         </label>
-        {methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description &&
-          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(reasoningMode, choices)))?.description}</p>}
+        {methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description &&
+          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description}</p>}
         <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
-        {reasoningMode === "sequential-thinking" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
+        {structure === "sequential" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
         <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>
           {graphs.map((graph) => <option key={graph.id} value={graph.id}>{graph.title}</option>)}
         </select></label>
+        <label>Objective<textarea name="objective" defaultValue={objective} onChange={(event) => setObjective(event.target.value)} maxLength={2000} /></label>
+        <label>Deliverable<textarea name="deliverable" defaultValue={deliverable} onChange={(event) => setDeliverable(event.target.value)} maxLength={2000} /></label>
+        <label>Constraints (comma separated)<input name="constraints" defaultValue={constraints} onChange={(event) => setConstraints(event.target.value)} maxLength={1000} /></label>
+        <label>Success criteria (comma separated)<input name="success_criteria" defaultValue={successCriteria} onChange={(event) => setSuccessCriteria(event.target.value)} maxLength={1000} /></label>
+        <label>Subtasks (comma separated, revisable)<textarea name="subtasks" defaultValue={subtasks} onChange={(event) => setSubtasks(event.target.value)} rows={2} maxLength={2000} /></label>
       </>}
       {editor.type === "entry" && <label>Entry type<select value={kind} onChange={(event) => setKind(event.target.value)}>
         <option value="node">Node</option><option value="memory">Memory</option><option value="document">Source document</option>
