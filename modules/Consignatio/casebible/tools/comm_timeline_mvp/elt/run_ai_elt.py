@@ -27,7 +27,7 @@ from pathlib import Path
 
 import duckdb
 
-B2 = Path(os.environ.get("B2_ROOT", "/srv/openlist/b2/salem-data"))
+B2 = Path(os.environ.get("STORAGE_ROOT", "/srv/storage"))
 ELT = Path(__file__).resolve().parent
 SCRATCH = Path(os.environ.get("SCRATCH", "/root/aichat/scratch"))
 

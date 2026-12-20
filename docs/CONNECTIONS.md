@@ -90,14 +90,14 @@ Salemnet and Salemnma need renewed Google consent. B2 is absent from active File
 | surreal-agent-memory | [https://surreal-agent-memory.mcp.mitechconsult.com/mcp](https://surreal-agent-memory.mcp.mitechconsult.com/mcp) | Logto · Shared graph memory |
 | surreal-cloud-db | [https://surreal-cloud-db.mcp.mitechconsult.com/mcp](https://surreal-cloud-db.mcp.mitechconsult.com/mcp) | Logto · SurrealDB cloud operations |
 | agent-workers | [https://agent-workers.mcp.mitechconsult.com/mcp](https://agent-workers.mcp.mitechconsult.com/mcp) | Logto · Devbox and worker tasks |
-| storage-read | [https://storage-read.mcp.mitechconsult.com/mcp](https://storage-read.mcp.mitechconsult.com/mcp) | Logto · Read-only Filestash access |
-| storage-write | [https://storage-write.mcp.mitechconsult.com/mcp](https://storage-write.mcp.mitechconsult.com/mcp) | Logto · Filestash read and authorized changes |
+| storage-read | [https://storage-read.mcp.mitechconsult.com/mcp](https://storage-read.mcp.mitechconsult.com/mcp) | Logto · Read-only native Filestash tools (ls/cat/pwd/cd) |
+| storage-write | [https://storage-write.mcp.mitechconsult.com/mcp](https://storage-write.mcp.mitechconsult.com/mcp) | Logto · Native Filestash read/write (ls/cat/pwd/cd/save/mkdir/touch/mv/rm) |
 | search | [https://search.mcp.mitechconsult.com/mcp](https://search.mcp.mitechconsult.com/mcp) | Logto · Docstore search and retrieval |
 | holdings-personal | [https://holdings-personal.mcp.mitechconsult.com/mcp](https://holdings-personal.mcp.mitechconsult.com/mcp) | Logto · Private catalog. Search still depends on unavailable historical Parquet |
 | custom-runtime | [https://contextforge.int.mitechconsult.com/custom-runtime/mcp](https://contextforge.int.mitechconsult.com/custom-runtime/mcp) | Private bearer · Shared runtime utilities |
 | file-toolkit | [https://contextforge.int.mitechconsult.com/file-toolkit/mcp](https://contextforge.int.mitechconsult.com/file-toolkit/mcp) | Private bearer · File operations and repair catalog |
-| holdings-read | [https://contextforge.int.mitechconsult.com/holdings-read/mcp](https://contextforge.int.mitechconsult.com/holdings-read/mcp) | Private bearer · Holdings and native Filestash reads |
-| holdings-write | [https://contextforge.int.mitechconsult.com/holdings-write/mcp](https://contextforge.int.mitechconsult.com/holdings-write/mcp) | Private bearer · Holdings and authorized file changes |
+| holdings-read | [https://contextforge.int.mitechconsult.com/holdings/mcp](https://contextforge.int.mitechconsult.com/holdings/mcp) | Private bearer · Holdings catalog broker reads (exact-version / metadata / browse) |
+| holdings-write | [https://contextforge.int.mitechconsult.com/holdings-write/mcp](https://contextforge.int.mitechconsult.com/holdings-write/mcp) | Private bearer · Holdings catalog broker writes (copies / history / plan-migration) |
 | people-discovery | [https://contextforge.int.mitechconsult.com/people-discovery/mcp](https://contextforge.int.mitechconsult.com/people-discovery/mcp) | Private bearer · Discovery sources |
 
 ## Hosted Coolify quick start

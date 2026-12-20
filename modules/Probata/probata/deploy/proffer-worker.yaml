@@ -214,8 +214,8 @@ services:
       CS_DB_INSECURE_REMOTE_OK: "true"
       CS_DB_PASSWORD_FILE: /run/secrets/container-studio-password
       CS_OWNER_SUBJECTS: ${CS_OWNER_SUBJECTS:-}
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1/*","casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault/*","openlist":"/srv/openlist/*"}'
-      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
+      CS_SCAN_ROOTS_JSON: '${CS_SCAN_ROOTS_JSON:?set}'
+      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/storage/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/storage/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
       CS_SUPERINDEX_PREFIXES_JSON: '{"vault-v1":"archive/vault/v1/","casevault":"archive/casevault/"}'
       CS_RETIRED_KEY_PREFIXES_JSON: '{"consignatio/vault/v1/":"archive/vault/v1/"}'
       # Shared values: Coolify project shared variables, referenced from this app's env (config/shared-variables.json). The bucket is SOURCE_BUCKET.
@@ -420,7 +420,7 @@ services:
       # path exec.yaml mounts for platform-api. HOST PREP on ovh-files before deploy: the file there is root:root 0400
       # in a root 0700 folder, which the worker (UID 10001) cannot read; give it to 10001 as the other worker secrets
       # are (e.g. chown 10001:10001 the file and make the folder traversable), or the approval steps fail naming
-      # CS_DB_PASSWORD_FILE. The scan roots are read through OpenList at /srv/openlist, mounted read-only here
+      # CS_DB_PASSWORD_FILE. The scan roots are read through OpenList at /srv/storage, mounted read-only here
       # (exec.yaml mounts it read-write for platform-api; nothing here writes to it).
       - type: bind
         source: /data/probata/secrets/container-studio/password
@@ -429,8 +429,8 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /srv/openlist
-        target: /srv/openlist
+        source: /srv/storage
+        target: /srv/storage
         read_only: true
         bind:
           propagation: rslave

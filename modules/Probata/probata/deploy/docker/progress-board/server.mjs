@@ -1,3 +1,4 @@
+// DEPRECATED / DEAD (2026-12-19): Retired by owner ruling. See docs/DEAD-PIVOTED.md. File retained pending Rule-8 removal ledger.
 // Byline: Codex · 2026-09-12 — read-only Propria progress projection.
 // 2026-09-14 (Claude Code · Sonnet 5): added native-widget JSON endpoints
 // (lane rollups, surfaces summary, health summary, to-do feed, timeline,

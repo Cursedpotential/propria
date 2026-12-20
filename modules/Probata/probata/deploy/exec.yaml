@@ -3,7 +3,7 @@
 #         annotated superseded/down (ADR-0040, D-042, data-vector off since 2026-08-10).
 # Byline: Claude Code · Opus 5.5 · 2026-11-11 — Keycloak cutover env (TRUSTED_PROXY_IDENTITY, KEYCLOAK_JWT_*).
 # Byline: Claude Code · Opus 5.5 · 2026-11-12 — B2 prefix consignatio/ -> archive/ in the casevault mount comment.
-# Byline: Claude Code · Opus 5.5 · 2026-11-13 — OpenList top-level mount /srv/openlist and scan root "openlist".
+# Byline: Claude Code · Opus 5.5 · 2026-11-13 — OpenList top-level mount /srv/storage and scan root "openlist".
 # Byline: Claude Code · Opus 5.5 · 2026-11-16 — REVIEW_TEST_CLIENT_ID / REVIEW_TEST_WORKFLOW_IDS passthrough (E1 S2).
 # Byline: Claude Code · Opus 5.5 · 2026-11-13 — /mnt/b2-vault-v1 and /mnt/b2-casevault retired (owner "remove");
 #         roots vault-v1/casevault read through OpenList, old file:// rows open through CS_MOUNT_ALIASES_JSON.
@@ -124,7 +124,7 @@ services:
       # files, never env. Every scan root is read through OpenList at its top level, mounted the same way as on
       # ovh-files (vault-v1-mount.yaml, service openlist); rslave lets the container see it after a remount
       # (owner 2026-11-13 10:00-10:07 EST: "go up to the top level", "Do the mount"; 12:04: old mounts "remove").
-      - /srv/openlist:/srv/openlist:rslave
+      - /srv/storage:/srv/storage:rslave
       - /data/probata/secrets/container-studio/password:/run/secrets/container-studio-password:ro
       - /data/probata/secrets/workspace/password:/run/secrets/propria-workspace-password:ro
       # platform_runtime login (the same file proffer-worker mounts): the unit purge receipt
@@ -296,9 +296,9 @@ services:
       PROPRIA_CONTEXT_SURREAL_PASSWORD_FILE: /run/secrets/propria-workspace-password
       # "salem-data" is the whole bucket through the same OpenList mount, with key prefix "" below, so every search hit
       # can be previewed and packaged (Matt 2026-11-21 01:23; task searchpkg, Claude Code · Opus 5.5).
-      CS_SCAN_ROOTS_JSON: '{"vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1/*","casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault/*","openlist":"/srv/openlist/*","salem-data":"/srv/openlist/b2/${SOURCE_BUCKET:?set}"}'
+      CS_SCAN_ROOTS_JSON: '${CS_SCAN_ROOTS_JSON:?set}'
       # Saved rows found under the retired mounts keep their file:///mnt/b2-* URIs; they open through these aliases.
-      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/openlist/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
+      CS_MOUNT_ALIASES_JSON: '{"/mnt/b2-vault-v1":"/srv/storage/b2/${SOURCE_BUCKET:?set}/archive/vault/v1","/mnt/b2-casevault":"/srv/storage/b2/${SOURCE_BUCKET:?set}/archive/casevault"}'
       # The root's CURRENT B2 key prefix, fixed here: the Coolify env still held consignatio/vault/v1/ on 2026-11-16,
       # a prefix that no longer exists. Saved b2:// rows under the retired prefix open through
       # CS_RETIRED_KEY_PREFIXES_JSON (ContainerStudio locations.py). Claude Code · Opus 5.5 · 2026-11-16 (task S5, C5).

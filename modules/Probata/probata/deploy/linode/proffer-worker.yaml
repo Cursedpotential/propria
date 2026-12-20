@@ -53,8 +53,8 @@ services:
         bind:
           create_host_path: false
       - type: bind
-        source: /srv/openlist
-        target: /srv/openlist
+        source: /srv/storage
+        target: /srv/storage
         read_only: true
         bind:
           propagation: rslave

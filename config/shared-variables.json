@@ -287,7 +287,7 @@
     {
       "name": "CS_SCAN_ROOTS_JSON",
       "scope": "project",
-      "value": "{\"google-drive\":\"/srv/openlist/gdrive\",\"linode\":\"/srv/openlist/linode/main\"}",
+      "value": "{\"google-drive\":\"/srv/storage/gdrive\",\"linode\":\"/srv/storage/linode/main\"}",
       "description": "Propria shared storage configuration for the Platform API and Proffer worker."
     },
     {

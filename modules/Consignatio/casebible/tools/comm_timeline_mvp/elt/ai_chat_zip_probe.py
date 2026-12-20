@@ -28,7 +28,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from ai_chat_signature_probe import classify  # noqa: E402  (same signature rules)
 
-B2 = Path(os.environ.get("B2_ROOT", "/srv/openlist/b2/salem-data"))
+B2 = Path(os.environ.get("STORAGE_ROOT", "/srv/storage"))
 WORKERS = int(os.environ.get("WORKERS", "16"))
 MEMBER_HEAD = int(os.environ.get("MEMBER_HEAD_BYTES", "16384"))
 MAX_MEMBERS = int(os.environ.get("MAX_MEMBERS", "200000"))

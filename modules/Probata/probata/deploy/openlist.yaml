@@ -1,3 +1,8 @@
+# DEPRECATED — OpenList storage backend pivoted to the Filestash native gateway (2026-12-14, TASK-346 P3).
+# See docs/DEAD-PIVOTED.md ("OpenList Storage MCP backend -> Filestash") and docs/CONNECTIONS.md
+# (storage-read / storage-write = native Filestash). Preserved per Rule 8 — do not delete; no new
+# traffic should be routed here until owner cutover approval. server.mjs (progress board) still
+# imports openlist-bridge.mjs and is intentionally left working pending cutover.
 # =============================================================================
 # OPENLIST — one file surface over R2, B2, both VPS disks and the desktop (owner 2026-09-07 18:17:
 # "let's try this https://doc.oplist.org/ … to tie together and easily access and pass data between
