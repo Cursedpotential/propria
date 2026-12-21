@@ -16,6 +16,7 @@ import {
   type LaneKind,
   type SearchChanges,
 } from "@/lib/search-model";
+import { ContextSearch } from "./context-search";
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
@@ -98,6 +99,7 @@ export function SearchContent({
     <div className={embedded ? "min-w-0 space-y-4" : "mx-auto max-w-[96rem] space-y-4 p-4"}>
       {!embedded && <h1 className="text-xl font-semibold">Search</h1>}
       <SearchBox key={q} initial={q} onSubmit={submit} />
+      <ContextSearch initial={q} key={"context-" + q} />
       <label className="flex items-center gap-2 text-sm">
         Search in
         <select

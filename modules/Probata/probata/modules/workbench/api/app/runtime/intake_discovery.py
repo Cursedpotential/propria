@@ -271,7 +271,7 @@ _MODE_TO_KIND = {"filename_prefix": "names", "filename_substring": "names", "con
 async def search_endpoint(
     request: Request,
     q: str = Query(..., min_length=1, max_length=4096),
-    kind: Literal["vectors", "names", "both"] = "both",
+    kind: Literal["vectors", "names", "both", "hybrid"] = "both",
     mode: Literal["filename_prefix", "filename_substring", "contents", "hybrid"] | None = None,
     parent: str = Query("", max_length=4096),
     limit: int = Query(20, ge=1, le=100),
