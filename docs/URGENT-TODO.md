@@ -176,3 +176,8 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [ ] Include Elasticsearch and Marmot in the same evaluation. Verify deployed roles and supported integration before proposing or implementing any change.
 
 - [ ] TASK-317 follow-up after the core platform is running. Add a review mode that evaluates a narrative timeline or Timesketch story against its original sources. Reuse specialist and inference signals where appropriate. Show source-linked support, contradictions, missing context, and repeated conduct across events for owner review.
+
+- [ ] TASK-330 / TASK-315 / TASK-316 owner clarification, Dec 21. AI chats supply extracted claims. Use message discourse, behavior and sentiment classifications to locate messages relevant to those claims, without automatically extracting claims from human messages. Tracking of possible inconsistencies still needs design review.
+- [ ] Owner wants events, schedules and places extracted from messages. Distinguish a place mentioned from a visit and a scheduled event from one that occurred. Check existing event and place paths before implementation.
+- [ ] Owner clarified message NER and events. Capture who is with whom, stays, destinations, trips, work presence, shifts and timing from the original words and surrounding turns. Preserve attribution. No automatic abstract claim extraction.
+- [ ] Owner reopened timing of automatic staging. Expand beyond examples. Critical comparison of attributed accounts of activity, companions, times and places against original GPS observations, with device identity, accuracy and gaps retained. Check incompatible accounts before evaluating possible deception or gaslighting.
