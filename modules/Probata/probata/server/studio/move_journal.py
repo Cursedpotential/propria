@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
+from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.preview import PinnedPreviewUnavailable
 from propria_containerkit.workspace import digest_id
 
@@ -190,7 +191,7 @@ def validate_pending_file(vault, event, root, plan):
         key = plan["home"] + path.split("/", 2)[2]
         check(pending_items(plan).get(key) == src, "Source and destination differ from approved plan")
     else:
-        check(path in {root + ".PACK/package.yaml", root + ".PACK/manifest.json"}
+        check(path in {f"{root}{PACKAGE_METADATA}/package.yaml", f"{root}{PACKAGE_METADATA}/manifest.json"}
               and event["operation"] == digest_id(
                   "metadata", event["library"], path, plan["operation"], event["sha256"]),
               "Expected generated Package metadata")
@@ -228,7 +229,7 @@ def append(workspace, cell, package, event, revision, folder, associations, *, p
                 if old == event:
                     return {"operation": op, "event": event["event"], "recorded": True, "replayed": True}
             if event["event"] == "completed move":
-                check(event["manifest"]["path"] == root + ".PACK/manifest.json", "Wrong Package manifest")
+                check(event["manifest"]["path"] == f"{root}{PACKAGE_METADATA}/manifest.json", "Wrong Package manifest")
                 expected = {a for a, pid in vault.members.items() if pid == package}
                 check(set(associations) == expected, "Membership changed")
                 vault._check_move(event, expected)
