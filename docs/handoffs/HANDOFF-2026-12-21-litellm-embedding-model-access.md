@@ -11,10 +11,10 @@ Stele: TASK-294, COMP-160
 > We'll need the matching rerank.
 
 - **DEAD** · No provider or route retired.
-- **PIVOTED** · The paid DeepInfra route for the exact Nemotron 3.5 Embed 1B model can be tested through the existing unrestricted OpenRouter credential. The retrieval default remains the existing asymmetric model.
+- **PIVOTED** · The existing production Nemotron 3.5 Embed 1B names now route to DeepInfra through LiteLLM and OpenRouter. The retrieval model and embedding contract stayed the same.
 - **RULINGS** · Keep the approved Nemotron Embed 1B model contract at 2,048 dimensions, with query and passage roles. Verify the matching Nemotron 3.5 Rerank 1B route separately. Coolify is the provider credential and deployment variable store. LiteLLM enforces the virtual key model list.
-- **UNCOMMITTED** · No application code or Coolify settings changed. One provider route was registered in the live LiteLLM database.
-- **BLOCKED ON OWNER** · No owner action for access verification. NVIDIA's free embedding deployment is degraded and its hosted matching reranker did not return in the test window. Automatically routing production embeddings to the paid alternate requires an explicit routing decision and comparison against the deployed index's vector space.
+- **UNCOMMITTED** · No application code changed. Coolify holds the versioned live LiteLLM configuration pointer and provider credential references. A second model name is managed in the live LiteLLM database.
+- **BLOCKED ON OWNER** · No further owner action for the embedding switch. NVIDIA's free embedding deployment still failed in the probe and its separate hosted matching reranker did not return in the earlier test window.
 
 ## Embedding provider results
 
@@ -39,3 +39,11 @@ The same platform key received a model-policy HTTP 403 for all 68 other register
 The deployed unrestricted key was also used for direct OpenRouter requests with public Git documentation text. The paid route identified DeepInfra and `nvidia/Nemotron-3.5-Embed-1B-BF16`. The query and three passages all returned 2,048-dimensional vectors. The relevant passage ranked first, and the three direct passage vectors matched the LiteLLM route at cosine 1.0 to ten decimal places. The free OpenRouter route and the direct hosted NVIDIA 3.5 route returned the same upstream degradation. The original NVIDIA 3 Embed 1B endpoint returned HTTP 410 and reported an end-of-life date of November 23, 2026.
 
 The authenticated OpenRouter catalog returned $0.015 per million text tokens and $0.035 per million image tokens. Usage for 56 sample text tokens was $0.00000084. A 100-million-text-token embedding pass at that rate is $1.50. The direct comparison covered the current paid route and its LiteLLM proxy, while the [historical index compatibility test](../planning/unity-conversion-20261109/VECTOR-INDEX-UPKEEP.md) covered NVIDIA 3.5 query/passage behavior against stored NVIDIA 3 vectors. No index or production routing changed. [OpenRouter pricing](https://openrouter.ai/nvidia/nemotron-3.5-embed-1b) · [NVIDIA model card](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b/modelcard)
+
+## Production provider switch
+
+Matt confirmed compatibility and authorized switching the platform to DeepInfra while preserving the existing vectors, 2,048 dimensions, and query/passage roles. A fresh preflight succeeded directly through paid OpenRouter and the registered LiteLLM test route for a public Git query and eight passages. Free OpenRouter and direct NIM queries timed out. A direct provider-pinned OpenRouter probe returned `DeepInfra` and `nvidia/Nemotron-3.5-Embed-1B-BF16`.
+
+The canonical Platform alias `embedding/nvidia/nvidia/nemotron-3.5-embed-1b` and the existing compatibility name `nvidia/nemotron-3.5-embed-1b` now target `openrouter/nvidia/nemotron-3.5-embed-1b`, pinned to DeepInfra. Both reference `os.environ/OPENROUTER_API_KEY`; the application resolves its existing protected OpenRouter key from Coolify. The bare model's existing LiteLLM database ID `55e3af07-2c28-4157-9b78-12fcccf47ab8` was patched in place. The Coolify ARM application `jvlmoripwsywlv0cnwl3mlzu` selected the new host config through `LITELLM_CONFIG_FILE` and completed deployment `73xm1itxykwwrpetsnpgyrex`. Config SHA-256 `bca2ce498422d7e3ad933e0b32c745ca5093b67a7ab5641e5bc978744f8084e3`; previous SHA-256 `13d4adbdc2016edbb62efb0598d5312fbf24ec020ce631763574bcffebfa288f` is retained for rollback. Only the canonical alias changed in the mounted configuration. The registry, keys, model grants and stored vectors required no changes.
+
+Post-deploy, the actual platform key called both aliases using the normal request shape with `input_type` and model-native dimensions. On each alias, both the query and eight-passage batch returned HTTP 200 with finite 2,048-dimensional vectors at the requested indexes. Query and passage requests for identical text yielded distinct vectors, and the correct public passage ranked first. The explicit paid catalog test ID still returned HTTP 403 under the same platform key, which retained its 90 model grants. No indexing or re-embedding job ran.
