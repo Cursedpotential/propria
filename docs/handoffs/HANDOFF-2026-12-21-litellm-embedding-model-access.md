@@ -33,3 +33,9 @@ The same platform key received a model-policy HTTP 403 for all 68 other register
 ## Reranking
 
 `nvidia/nemotron-3.5-rerank-1b` is registered and permitted by the platform key. It timed out through LiteLLM at a 54-second client deadline, and NVIDIA's official endpoint also timed out in an independent request. NVIDIA Rerank 8B returned upstream degradation. Existing Jina Reranker v3 and Voyage Rerank 2.5 Lite routes both ranked the correct passage first. They were tested as separately named model options. [NVIDIA Rerank 1B contract](https://build.nvidia.com/nvidia/nemotron-3_5-rerank-1b/apireference)
+
+## Direct OpenRouter follow-up
+
+The deployed unrestricted key was also used for direct OpenRouter requests with public Git documentation text. The paid route identified DeepInfra and `nvidia/Nemotron-3.5-Embed-1B-BF16`. The query and three passages all returned 2,048-dimensional vectors. The relevant passage ranked first, and the three direct passage vectors matched the LiteLLM route at cosine 1.0 to ten decimal places. The free OpenRouter route and the direct hosted NVIDIA 3.5 route returned the same upstream degradation. The original NVIDIA 3 Embed 1B endpoint returned HTTP 410 and reported an end-of-life date of November 23, 2026.
+
+The authenticated OpenRouter catalog returned $0.015 per million text tokens and $0.035 per million image tokens. Usage for 56 sample text tokens was $0.00000084. A 100-million-text-token embedding pass at that rate is $1.50. The direct comparison covered the current paid route and its LiteLLM proxy, while the [historical index compatibility test](../planning/unity-conversion-20261109/VECTOR-INDEX-UPKEEP.md) covered NVIDIA 3.5 query/passage behavior against stored NVIDIA 3 vectors. No index or production routing changed. [OpenRouter pricing](https://openrouter.ai/nvidia/nemotron-3.5-embed-1b) · [NVIDIA model card](https://build.nvidia.com/nvidia/nemotron-3_5-embed-1b/modelcard)
