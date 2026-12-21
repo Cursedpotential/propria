@@ -260,7 +260,7 @@ def _recovered_placement(workspace, package_id: str, *, moved: bool | None = Non
     if not rows:
         return None
     store = PlacementStore(workspace)
-    plan = store.get(rows[0]["plan_id"])
+    plan = store.publication(rows[0]["plan_id"])
     if (plan["container_id"] != cell or plan["membership_revision"] != vault.revision
             or not plan["publication"] or not store.relocation(rows[0]["plan_id"])):
         raise HTTPException(409, "Reconcile the cited Package with its committed Cell revision before reopening.")
@@ -313,14 +313,20 @@ class ChatPassageSource:
 
     async def _candidates(self, package_id: str, expected_pin: dict | None):
         """Recover open approvals and completed receipts owned by this Package."""
-        from casebible_index.investigation.package_process import RUN_PACKAGE_MEMO, WORKFLOW_NAME, temporal_client
+        from casebible_index.investigation.package_process import RUN_PACKAGE_MEMO, WORKFLOW_NAME
+        from server.temporal_bridge import BridgeError, connect
         from server.review.journal import TABLE
         from server.review.temporal_client import PROGRESS_QUERY
         from temporalio.service import RPCError, RPCStatusCode
         import psycopg
 
         journal = PostgresDecisionJournal.from_environment()
-        client = await temporal_client()
+        if not os.environ.get("PROPRIA_WORKSPACE_WORKFLOW_QUEUE"):
+            raise HTTPException(503, "Set PROPRIA_WORKSPACE_WORKFLOW_QUEUE to the Go workflow task queue")
+        try:
+            client = await connect()
+        except BridgeError as exc:
+            raise HTTPException(503, "Unable to reach the workflow service") from exc
         plan_ref = expected_pin.get("plan_ref") if expected_pin else None
 
         # A completed/terminated legacy execution can have published a P2 generation
@@ -417,7 +423,6 @@ class ChatPassageSource:
     async def approved(self, package_id: str, *, expected_pin: dict | None = None,
                        reopening: bool = False) -> ApprovedChatSource:
         from contextlib import aclosing
-        from casebible_index.context.runtime import connect_context_store
         from casebible_index.platform_connection import configured_platform_store
 
         store_name = configured_platform_store(dict(os.environ))
@@ -432,7 +437,7 @@ class ChatPassageSource:
             return await self.placements.read(package_id), None
 
         async def registration(plan, member):
-            async with connect_context_store() as store:
+            async with self.studio.reader_context() as store:
                 return await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
 
         async def approvals():
@@ -502,7 +507,6 @@ class ChatPassageSource:
 
     async def _vault_original(self, approved):
         """Open only the verified original selected by the completed move."""
-        import httpx
         from server.studio.cell_vault import CellVault
         from server.studio.vault_delivery import member_redirect
 
@@ -521,12 +525,12 @@ class ChatPassageSource:
         location, approved.revision_link = approved.revision_link, None
         if not location:
             location = (await member_redirect(move, item["operation"])).headers["location"]
-        async with httpx.AsyncClient(timeout=300) as client:
-            async with client.stream("GET", location) as stream:
-                if stream.status_code != 200:
-                    raise HTTPException(502, "The Vault could not deliver the pinned conversation.")
-                async for block in stream.aiter_bytes():
-                    yield block
+        client = self.studio.vault_client()
+        async with client.stream("GET", location) as stream:
+            if stream.status_code != 200:
+                raise HTTPException(502, "The Vault could not deliver the pinned conversation.")
+            async for block in stream.aiter_bytes():
+                yield block
 
     async def _original(self, a: ApprovedChatSource, wanted: set[str], *, export_hash=None) -> dict:
         """Read the exact B2 object or member. No source bytes are written to disk."""
@@ -583,14 +587,13 @@ class ChatPassageSource:
             return await asyncio.to_thread(load)
 
     async def _materialize(self, a: ApprovedChatSource, chunks: list[dict], *, export_hash=None) -> tuple[list[dict], dict]:
-        from casebible_index.context.runtime import connect_context_store
 
         ordinals = {n for c in chunks for n in c["turn_ordinals"]}
         if not ordinals:
             return [], {}
         turns = {t["ordinal"]: t for t in a.plan["turns"] if t["ordinal"] in ordinals}
         async def approved_texts():
-            async with connect_context_store() as store:
+            async with self.studio.reader_context() as store:
                 return await read_turn_texts(store, a.plan, turns)
 
         texts, docs = await asyncio.gather(

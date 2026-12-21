@@ -101,6 +101,42 @@ class StudioMount:
     error: str | None = None
     _task: asyncio.Task[None] | None = field(default=None, repr=False)
     _stopping: bool = field(default=False, repr=False)
+    _idle_context: Any = field(default=None, init=False, repr=False)
+    _vault_client: Any = field(default=None, init=False, repr=False)
+
+    @asynccontextmanager
+    async def reader_context(self):
+        """Reuse one idle service session without queuing concurrent readers."""
+        from casebible_index.context.runtime import connect_context_store
+
+        idle, self._idle_context = self._idle_context, None
+        if idle is None:
+            manager = connect_context_store()
+            store = await manager.__aenter__()
+        else:
+            manager, store = idle
+        try:
+            yield store
+        except BaseException:
+            with suppress(Exception):
+                await manager.__aexit__(None, None, None)
+            raise
+        else:
+            if self._stopping or self._idle_context is not None:
+                await manager.__aexit__(None, None, None)
+            else:
+                self._idle_context = manager, store
+
+    def vault_client(self):
+        """Keep signed downloads streaming, retaining only idle connections."""
+        import httpx
+
+        if self._vault_client is None:
+            self._vault_client = httpx.AsyncClient(
+                timeout=300, limits=httpx.Limits(max_keepalive_connections=2, keepalive_expiry=60),
+            )
+        return self._vault_client
+
 
     @classmethod
     def from_environment(cls, environ: dict[str, str] | None = None) -> StudioMount:
@@ -228,6 +264,14 @@ class StudioMount:
     async def stop(self) -> None:
         """Stop the connect loop and close the workspace, bounded so shutdown never hangs on the database."""
         self._stopping = True
+        idle, self._idle_context = self._idle_context, None
+        if idle is not None:
+            with suppress(Exception):
+                await asyncio.wait_for(idle[0].__aexit__(None, None, None), timeout=10)
+        client, self._vault_client = self._vault_client, None
+        if client is not None:
+            with suppress(Exception):
+                await asyncio.wait_for(client.aclose(), timeout=10)
         if self._task is not None:
             self._task.cancel()
             with suppress(asyncio.CancelledError, Exception):

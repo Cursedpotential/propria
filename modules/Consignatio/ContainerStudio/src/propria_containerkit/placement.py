@@ -285,8 +285,8 @@ class PlacementStore:
                 raise
         return self.get(plan_id)
 
-    def get(self, plan_id: str, digest: str | None = None) -> dict:
-        """Read and validate one immutable plan plus its separate mutable operation status."""
+    def publication(self, plan_id: str, digest: str | None = None) -> dict:
+        """Validate the immutable plan and read its receipt without polling move progress."""
         row = self.ws._read("cs_meta", plan_id)
         if not row or row.get("kind") != "placement_plan":
             raise MembershipError("plan_not_found", "Unknown placement plan", 404)
@@ -294,13 +294,19 @@ class PlacementStore:
         computed = fingerprint({k: v for k, v in plan.items() if k != "plan_digest"})
         if computed != row["plan_digest"] or plan["plan_digest"] != computed or (digest and digest != computed):
             raise MembershipError("plan_digest_mismatch", "Placement plan differs from the reviewed digest")
-        state = self.ws._read("cs_outbox", plan_id) or {"state": "planned"}
         published = self.ws._read("cs_audit", digest_id("placement-publication", plan_id))
-        if published:
-            state = state | {"state": "published", "publication_receipt_id": published["unit_id"],
-                             **self.move_state(plan_id)}
-        return plan | {"plan_id": plan_id, "status": self.ws._strip(state),
+        return plan | {"plan_id": plan_id, "publication_receipt_id": published["unit_id"] if published else None,
                        "publication": json.loads(published["receipt_json"]) if published else None}
+
+    def get(self, plan_id: str, digest: str | None = None) -> dict:
+        """Read and validate one immutable plan plus its separate mutable operation status."""
+        plan = self.publication(plan_id, digest)
+        receipt_id = plan.pop("publication_receipt_id")
+        state = self.ws._read("cs_outbox", plan_id) or {"state": "planned"}
+        if receipt_id is not None:
+            state = state | {"state": "published", "publication_receipt_id": receipt_id,
+                             **self.move_state(plan_id)}
+        return plan | {"status": self.ws._strip(state)}
 
     def list_plans(self, container_id: str, limit: int = 50) -> list[dict]:
         """List one container's saved placement plans, newest first, as bounded summaries. Read-only.
