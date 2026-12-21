@@ -17,6 +17,52 @@ function contactLabel(value) {
   return label?.trim() || null
 }
 
+function PaneDivider({ pane, label }) {
+  const ref = useRef(null)
+  const key = 'messages.width.' + pane
+
+  function resize(width, save) {
+    const divider = ref.current
+    const grid = divider.parentElement
+    const available = grid.clientWidth - divider.previousElementSibling.offsetLeft
+    const value = Math.round(Math.min(Math.max(120, width), Math.max(120, available - 320)))
+    grid.style.setProperty('--' + pane, value + 'px')
+    divider.setAttribute('aria-valuenow', String(value))
+    divider.setAttribute('aria-valuemax', String(Math.max(120, available - 320)))
+    if (save) localStorage.setItem(key, String(value))
+  }
+
+  useLayoutEffect(() => {
+    const divider = ref.current
+    const apply = () => {
+      if (divider.offsetWidth) resize(Number(localStorage.getItem(key)) || divider.previousElementSibling.offsetWidth, false)
+    }
+    apply()
+    window.addEventListener('resize', apply)
+    return () => window.removeEventListener('resize', apply)
+  }, [key])
+
+  function move(event, save) {
+    const el = ref.current
+    if (!el.hasPointerCapture(event.pointerId)) return
+    resize(event.clientX - el.previousElementSibling.getBoundingClientRect().left, save)
+  }
+
+  return <div ref={ref} role="separator" aria-label={label} aria-orientation="vertical"
+    aria-valuemin={120} tabIndex={0} className="platform-messages__divider"
+    onPointerDown={event => {
+      event.preventDefault()
+      event.currentTarget.setPointerCapture(event.pointerId)
+    }}
+    onPointerMove={event => move(event, false)}
+    onPointerUp={event => move(event, true)}
+    onKeyDown={event => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
+      event.preventDefault()
+      resize(ref.current.previousElementSibling.offsetWidth + (event.key === 'ArrowRight' ? 16 : -16), true)
+    }} />
+}
+
 export default function PlatformMessages() {
   const [tables, setTables] = useState([])
   const [tableId, setTableId] = useState('')
@@ -30,7 +76,8 @@ export default function PlatformMessages() {
 
   useEffect(() => {
     const controller = new AbortController()
-    axios.get(tablesUrl, { signal: controller.signal }).then(({ data }) => {
+    const refresh = () => axios.get(tablesUrl, { signal: controller.signal }).then(({ data }) => {
+      setTablesError(false)
       setTables(data.items)
       setTablesLoaded(true)
       const requested = new URLSearchParams(window.location.search).get('table')
@@ -39,7 +86,12 @@ export default function PlatformMessages() {
     }).catch(error => {
       if (!axios.isCancel(error)) setTablesError(true)
     })
-    return () => controller.abort()
+    refresh()
+    window.addEventListener('focus', refresh)
+    return () => {
+      controller.abort()
+      window.removeEventListener('focus', refresh)
+    }
   }, [])
 
   function chooseTable(id) {
@@ -95,6 +147,7 @@ export default function PlatformMessages() {
           )
         })}
       </aside>
+      <PaneDivider pane="tables-width" label="Table list width" />
       {table?.kind === 'normalized' && (
         <section aria-label="Normalized message timeline" className="platform-messages__reader platform-messages__timeline">
           <MessageThread key={table.id} timelineTotal={table.total}
@@ -165,6 +218,7 @@ function TableMessages({ table }) {
             : <ConversationList conversations={conversations} selectedConversation={conversation}
                 onSelectConversation={openConversation} loading={loading} />}
       </section>
+      <PaneDivider pane="threads-width" label="Conversation list width" />
       <section aria-label="Message thread" data-show-thread={showThread} className="platform-messages__reader">
         <button ref={backButton} type="button" className="btn btn-outline-secondary btn-sm platform-messages__back"
           onClick={() => setShowThread(false)}>Back to conversations</button>
