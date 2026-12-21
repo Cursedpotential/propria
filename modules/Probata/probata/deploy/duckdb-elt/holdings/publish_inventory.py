@@ -6,13 +6,15 @@ import hashlib
 import json
 import os
 from collections import Counter
+from datetime import datetime, timezone
 from itertools import batched
 from pathlib import Path
 
 from .catalog import HoldingsCatalog, _json, _rows, attach
 from .elastic import Elasticsearch, _index_name
 from .elastic_projection import project_batch
-from holdings_http import recorded_filestash_binding
+from holdings_http import SearchError, recorded_filestash_binding
+from holdings_provider import resolve_current
 
 
 def read_inventory(path):
@@ -55,6 +57,27 @@ def rows_for_import(catalog, path):
                        "native_id": item["native_id"], "version": item["native_version"],
                        "locator": item["locator"], "observed_at": snapshot,
                    }}
+
+
+def unavailable_observation(catalog, item):
+    """Record a fresh provider miss against the same authorized occurrence version."""
+    scope = tuple(item[key] for key in ("provider", "account", "root"))
+    prior = catalog.resolve_native(*scope, item["native_id"], roots=[scope])
+    if (prior["native_version"] != item["native_version"] or prior["locator"] != item["locator"]
+            or prior["availability"] != "available"):
+        return None
+    try:
+        resolve_current(prior, roots=[scope])
+    except SearchError as error:
+        if error.code != "not_found":
+            raise
+    else:
+        return None
+    observed_at = datetime.now(timezone.utc).isoformat()
+    return {**prior, "availability": "unavailable", "observed_at": observed_at,
+            "source_dataset": "native_holdings_availability", "source_version": observed_at,
+            "source_row": prior["observation_id"],
+            "source_ref": {"observation_id": prior["observation_id"], "provider_status": "not_found"}}
 
 
 def stage(catalog, index, bindings_file):
@@ -113,6 +136,7 @@ def main():
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--inventory", type=Path, action="append", default=[])
+    parser.add_argument("--recheck-unavailable", type=Path, help="Recheck exact missing pins against their registered provider")
     parser.add_argument("--candidate", required=True)
     args = parser.parse_args()
     candidate = _index_name(args.candidate)
@@ -128,6 +152,12 @@ def main():
         inserted = sum(catalog.import_observations(batch)["inserted"]
                        for batch in batched(rows_for_import(catalog, path), 500))
         print(json.dumps({"inventory_files": total, "new_observations": inserted}), flush=True)
+    if args.recheck_unavailable:
+        items = list(read_inventory(args.recheck_unavailable))
+        observations = [row for item in items if (row := unavailable_observation(catalog, item))]
+        if observations:
+            inserted = catalog.import_observations(observations)["inserted"]
+            print(json.dumps({"confirmed_unavailable": inserted}), flush=True)
     print(json.dumps(stage(catalog, candidate, os.environ["HOLDINGS_RESOLVER_BINDINGS_FILE"])), flush=True)
 
 
