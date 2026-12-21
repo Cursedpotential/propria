@@ -66,6 +66,9 @@ def read_chat_units(params):
     from server.analysis.chat_passes import first_read
 
     opened = _window(params)
+    if params.get("pass_id"):
+        from server.analysis.chat_configured_passes import run_step
+        return run_step(params, opened, _fingerprint(opened))
     units = first_read(opened["pieces"])
     result = {"pin": _fingerprint(opened), "units": units}
     if params["recipe"] == SEMANTIC:
@@ -85,7 +88,10 @@ def find_chat_omissions(params):
     if first["pin"] != _fingerprint(opened):
         raise ValueError("Chat window changed between passes")
     result = omissions(opened["pieces"], first["units"], spacy.load("en_core_web_sm"))
-    if params["recipe"] == SEMANTIC:
+    if params.get("pass_ids"):
+        if [p["id"] for p in first["semantic"]["passes"]] != [p["id"] for p in params["settings"]["passes"]]:
+            raise ValueError("Incomplete configured passes")
+    elif params["recipe"] == SEMANTIC:
         from server.analysis.chat_semantic import semantic_pass
         original = first["units"] + result["extra"]
         audit = semantic_pass(opened, params["settings"]["tasks"], original, audit=True)
@@ -105,7 +111,8 @@ def _legacy_units(pieces):
                 yield index, left, left + len(quote), "assertion"
 
 
-KINDS = {"reported": "assertion", "observation": "assertion", "thought": "interpretation",
+KINDS = {"feeling": "assertion", "experience": "assertion", "reflection": "interpretation",
+         "need": "assertion", "allegation": "assertion", "reported": "assertion", "observation": "assertion", "thought": "interpretation",
          "implicit_question": "question", "assistant_context": "interpretation"}
 
 
@@ -120,7 +127,15 @@ def _semantic_detail(detail, opened, number):
         times.append({**entry, "text": _reference_text(loc, opened),
                       "turn_id": point["turn_id"], "start": origin + loc[-2], "end": origin + loc[-1],
                       "said_at": (point.get("time") or {}).get("said_at") or point.get("at")})
-    return {**detail, "times": times, "pass_number": number}
+    if detail["form"] == "claimed_event":
+        from server.analysis.chat_account_details import occurrence_year
+        index, left, right, _ = detail["unit"]
+        piece = opened["pieces"][index]
+        year = occurrence_year(times, turn_id=piece["turn_id"], span_start=piece["turn_start"] + left,
+                               span_end=piece["turn_start"] + right)
+        if year is not None:
+            detail = {**detail, "occurrence_year": year}
+    return {**detail, "times": times, "pass_number": detail.get("pass_number", number)}
 
 
 def source_candidates(opened, citation, run_id, passes=None):
@@ -164,7 +179,11 @@ def source_candidates(opened, citation, run_id, passes=None):
                 for detail in part.get("semantic", {}).get("metadata", []):
                     if detail["unit"] == unit:
                         evidence.append(_semantic_detail(detail, opened, number))
-            meta = {"semantic": evidence, "model_settings": passes["settings"],
+            from server.analysis.chat_account_details import without_age_date_mentions
+            from server.analysis.chat_configured_passes import sentiments_for_piece
+            mentions = without_age_date_mentions(mentions, source_text=piece["text"], source_start=piece["start"])
+            sentiment = list(sentiments_for_piece(passes["read_chat_units"]["semantic"], opened, index))
+            meta = {"semantic": evidence, "sentiment": sentiment, "model_settings": passes["settings"],
                     "selection": citation["spans"], "selection_turn_starts": [p["turn_start"] for p in pieces]}
         candidates[candidate_id] = {
             "id": record_id("analysis_candidate", candidate_id),
@@ -179,18 +198,18 @@ def source_candidates(opened, citation, run_id, passes=None):
                             "mentions": mentions, "context_turns": context},
                 "provenance": {"origin": "ai_proposal" if meta.get("semantic") else "deterministic_check",
                                "author": recipe, "run": run_id, "recipe_version": recipe,
-                               **({"model_name": passes["settings"]["tasks"][
+                               **({"model_name": evidence[0].get("model") or passes["settings"]["tasks"][
                                    "extraction" if stage == 1 else "omission"]["model"]} if meta.get("semantic") else {})},
             },
         }
         if kind in {"assertion", "recollection"}:
-            accounts[index, left, right] = candidate_id
+            accounts.setdefault((index, left, right), []).append(candidate_id)
     for candidate_id, item in candidates.items():
         payload = item["content"]["payload"]
         span = payload["citation"]["spans"][0]
         if item["content"]["candidate_type"] not in {"event_candidate", "lead", "interpretation", "question"}:
             continue
-        matches = [account for (idx, a, b), account in accounts.items()
+        matches = [account for (idx, a, b), group in accounts.items() for account in group
                    if pieces[idx]["turn_id"] == span["turn_id"] and pieces[idx]["start"] + a == span["start"]
                    and pieces[idx]["start"] + b == span["end"]]
         if len(matches) == 1:
@@ -252,17 +271,48 @@ def _reuse_readings(db, candidates, citation, run_id):
             fresh.append(item)
             continue
         replaced[str(item["id"].id)] = str(match["id"].id)
-        if payload["semantic"] and match["status"] == "pending":
+        if (payload["semantic"] or payload.get("sentiment")) and match["status"] == "pending":
             supplemental.append({"target": match["id"], "review": {
-                "run_id": run_id, "semantic": payload["semantic"], "model_settings": payload["model_settings"],
+                "run_id": run_id, "sentiment": payload.get("sentiment", []), "semantic": payload["semantic"], "model_settings": payload["model_settings"],
                 "selection": payload["selection"], "selection_turn_starts": payload["selection_turn_starts"]}})
+    links = []
+    for item in candidates:
+        account = item["content"]["payload"].get("account_id")
+        if not account or item["content"]["candidate_type"] != "event_candidate":
+            continue
+        event_key = str(item["id"].id)
+        if event_key in replaced or account in replaced:
+            links.append({"account_key": replaced.get(account, account), "event_key": replaced.get(event_key, event_key)})
     for item in fresh:
         payload = item["content"]["payload"]
         for field in ("account_id", "event_id"):
             if payload.get(field) in replaced:
                 payload[field] = replaced[payload[field]]
-    return fresh, supplemental, list(replaced.values())
+    return fresh, supplemental, list(replaced.values()), links
 
+
+# Run after candidate creation so a reused pending row can see its new counterpart.
+_LINK_PENDING_PAIRS = """
+    FOR $pair IN $links {
+        LET $a_ref = type::record('analysis_candidate', $pair.account_key);
+        LET $e_ref = type::record('analysis_candidate', $pair.event_key);
+        LET $a_row = SELECT * FROM ONLY $a_ref;
+        LET $e_row = SELECT * FROM ONLY $e_ref;
+        IF $a_row.status = 'pending' AND $e_row.status = 'pending'
+           AND $a_row.review_request IS NONE AND $e_row.review_request IS NONE
+           AND $a_row.source_kind = 'ai_conversation' AND $e_row.source_kind = 'ai_conversation'
+           AND $a_row.candidate_type = 'assertion' AND $e_row.candidate_type = 'event_candidate'
+           AND $a_row.payload.citation = $e_row.payload.citation
+           AND $a_row.exact_text = $e_row.exact_text AND $a_row.source_role = $e_row.source_role {
+            IF $e_row.payload.account_id = $pair.account_key AND $a_row.payload.event_id IS NONE {
+                UPDATE $a_ref SET payload.event_id = $pair.event_key;
+            };
+            IF $a_row.payload.event_id = $pair.event_key AND $e_row.payload.account_id IS NONE {
+                UPDATE $e_ref SET payload.account_id = $pair.account_key;
+            };
+        };
+    };
+"""
 
 _ATTACH_REVIEWS = """
     FOR $addition IN $supplements {
@@ -272,7 +322,7 @@ _ATTACH_REVIEWS = """
     };
 """
 
-SAVE_CANDIDATES = """
+_SAVE_TEMPLATE = """
 BEGIN TRANSACTION;
 LET $prior = SELECT VALUE id FROM ONLY $run;
 IF $prior = NONE {
@@ -284,9 +334,13 @@ IF $prior = NONE {
             CREATE ONLY $target CONTENT $item.content;
         };
     };
+    __PAIR_LINKS__
 };
 COMMIT TRANSACTION;
 """.replace("__CHECK_MESSAGE_PINS__", CHECK_MESSAGE_PINS)
+
+
+SAVE_CANDIDATES = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", "")
 
 
 def reopen_source(citation: dict) -> dict:
@@ -331,17 +385,17 @@ def extract_approved_chat_claims(params: dict) -> dict:
                                 "input_snapshot": source},
     }
     with analysis_connection(worker=True) as db:
-        supplements, reused = [], []
-        if recipe == SEMANTIC:
-            candidates, supplements, reused = _reuse_readings(db, candidates, citation, run_id)
+        supplements, reused, links = [], [], []
+        if recipe == SEMANTIC and not params["settings"].get("fresh"):
+            candidates, supplements, reused, links = _reuse_readings(db, candidates, citation, run_id)
         if recipe != LEGACY:
             _registry_mentions(db, candidates)
-        query = SAVE_CANDIDATES
+        query = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", _LINK_PENDING_PAIRS if links else "")
         if supplements:
             query = query.replace("FOR $item IN $candidates", _ATTACH_REVIEWS + "FOR $item IN $candidates")
         _checked_query(db, query, {"run": record_id("processing_run", run_id),
                                             "receipt": receipt, "candidates": candidates, "message_pins": [],
-                                            "supplements": supplements})
+                                            "supplements": supplements, "links": links})
         counts = db.query(
             "SELECT count() AS total FROM analysis_candidate WHERE extraction_run_id = $run GROUP ALL",
             {"run": run_id},
@@ -353,7 +407,9 @@ def extract_approved_chat_claims(params: dict) -> dict:
     return {"extraction_run_id": run_id, "candidates": counts[0]["total"] if counts else 0,
             "pending": [str(row["id"].id) for row in pending], "model_calls": calls,
             "first_candidate_id": str(pending[0]["id"].id) if pending else next(iter(reused), None),
-            "reused": len(reused),
+            "reused": len(reused), "passes": passes[0].get("passes", []),
+            "mode_id": (params.get("settings") or {}).get("active_mode"),
+            "settings_revision": (params.get("settings") or {}).get("revision"),
             "omissions": issues, "additions": sum(c["content"]["payload"]["pass_number"] == 2 for c in candidates)}
 
 
