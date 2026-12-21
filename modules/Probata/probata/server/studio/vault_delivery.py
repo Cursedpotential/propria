@@ -44,14 +44,18 @@ def redirect(token):
     from cryptography.fernet import InvalidToken
     from server.studio.vault_links import link_cipher, transfer_path
 
-    base = urlsplit(os.environ.get("PROPRIA_SEAFILE_PUBLIC_URL", ""))
-    if (base.scheme != "https" or not base.hostname or base.username or base.password
-            or base.path not in ("", "/") or base.query or base.fragment):
-        raise HTTPException(503, "Invalid vault endpoint")
     try:
         path = transfer_path(link_cipher().decrypt(token.encode(), ttl=60).decode())
     except (InvalidToken, ValueError, AttributeError) as exc:
         raise HTTPException(502, "The revision link expired or is invalid") from exc
+    return transfer_redirect(path)
+
+
+def transfer_redirect(path):
+    base = urlsplit(os.environ.get("PROPRIA_SEAFILE_PUBLIC_URL", ""))
+    if (base.scheme != "https" or not base.hostname or base.username or base.password
+            or base.path not in ("", "/") or base.query or base.fragment):
+        raise HTTPException(503, "Invalid vault endpoint")
     return RedirectResponse(f"https://{base.netloc}{path}", status_code=307,
                             headers={"Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer"})
 
