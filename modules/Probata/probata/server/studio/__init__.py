@@ -51,6 +51,9 @@ def register_studio(app: FastAPI) -> None:
     from server.api.account_comparison import account_comparison_router
 
     app.include_router(account_comparison_router(studio))
+    from server.api.behavior_review import behavior_review_router
+
+    app.include_router(behavior_review_router())
     from app.runtime.analysis_timeline import read_timeline
 
     app.add_api_route("/v1/analysis/timeline", read_timeline, methods=["GET"], operation_id="readAnalysisTimeline")
