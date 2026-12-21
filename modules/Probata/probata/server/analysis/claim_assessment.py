@@ -305,9 +305,9 @@ def review_command(cid, body, owner, *, stage):
         if row["status"] not in {"pending", "deferred"}:
             raise ValueError("This candidate already has a final decision")
         command = {"body": value, "owner": owner, "time": datetime.now(UTC).isoformat()}
-        db.query("UPDATE $id SET payload.review_request = $command "
-                 "WHERE status IN ['pending', 'deferred'] AND payload.review_request = NONE",
-                 {"id": row["id"], "command": command})
+        _checked_query(db, "UPDATE $id SET payload.review_request = $command "
+                       "WHERE status IN ['pending', 'deferred'] AND payload.review_request = NONE",
+                       {"id": row["id"], "command": command})
         latest = _load(db, cid)
         current = latest["payload"].get("review_request")
         if current and (current["body"] != value or current["owner"] != owner):
