@@ -55,7 +55,11 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=N
         parts = attachment.split("/")
         if len(parts) < 3 or parts[1] != "attachments" or any(p in ("", ".", "..") for p in parts):
             raise HTTPException(404, "Invalid attachment path")
-        folder = "/" + vault.home["folder"] + "/" + parts[0] + "/"
+        package_folder = parts[0]
+    elif key and not package:
+        package_folder = PurePosixPath(key).parent.name
+    if attachment or (key and not package):
+        folder = "/" + vault.home["folder"] + "/" + package_folder + "/"
         matches = [pid for pid, move in vault.moves.items()
                    if move.get("manifest", {}).get("path") == folder + ".PACK/manifest.json"]
         if len(matches) != 1:
