@@ -412,7 +412,6 @@ LET $thread = type::record('thread', ['facebook', $conversation]);
 LET $run = type::record('run', $run_id);
 `
 
-// JSON RPC decodes UUID-shaped strings as UUIDs. Person keys and the library field are strings.
 const messengerBegin = "BEGIN TRANSACTION;" + messengerTarget + `
 LET $prior = (SELECT * FROM ONLY review_decision WHERE request_key = $request_key LIMIT 1);
 LET $anchor = {package_id: $package, conversation: $conversation};
@@ -462,6 +461,10 @@ func messengerVars(in MessengerSelectionInput) map[string]any {
 }
 
 func messengerQuery(ctx context.Context, db *surrealsink.Client, sql string, vars map[string]any) ([]json.RawMessage, error) {
+	sql, vars, err := surrealsink.JSONWirePlan(sql, vars)
+	if err != nil {
+		return nil, errors.New("Messenger bindings cannot be encoded")
+	}
 	results, err := db.Query(ctx, sql, vars)
 	if err != nil {
 		// Surreal errors may contain private source bytes and locators.
@@ -497,7 +500,6 @@ func writeMessengerFile(ctx context.Context, db *surrealsink.Client, in Messenge
 	vars["envelope"] = envelope
 	field := "embedded_extra." + s.Format + "_envelope" // closed enum in validate()
 	sql := "BEGIN TRANSACTION;" + messengerGuard + `
-LET $file = object::extend($file, {b2_bucket: <string>$file.b2_bucket});
 LET $id = type::record('source_file', $hash);
 LET $old = SELECT * FROM ONLY $id;
 IF $old = NONE {
@@ -588,7 +590,7 @@ func stageMessengerSource(ctx context.Context, backend *sbvadapter.ContextBacken
 					return err
 				}
 			}
-			body, err := json.Marshal(row)
+			body, err := messengerWireRow(row)
 			if err != nil {
 				return errors.New("Messenger occurrence cannot be encoded")
 			}
@@ -596,7 +598,7 @@ func stageMessengerSource(ctx context.Context, backend *sbvadapter.ContextBacken
 				// Both projections duplicate the authoritative source bytes.
 				delete(row, "source_block")
 				delete(row, "source_row")
-				body, err = json.Marshal(row)
+				body, err = messengerWireRow(row)
 				if err != nil || len(body) > writeBudget {
 					return errors.New("one exact Messenger occurrence exceeds the Analysis RPC budget")
 				}
@@ -630,6 +632,15 @@ func stageMessengerSource(ctx context.Context, backend *sbvadapter.ContextBacken
 		}
 		after = ordinal
 	}
+}
+
+// Account for escaping the JSON binding again in the outer RPC request.
+func messengerWireRow(row map[string]any) ([]byte, error) {
+	body, err := json.Marshal(row)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(string(body))
 }
 
 func finishMessenger(ctx context.Context, db *surrealsink.Client, in MessengerSelectionInput) error {

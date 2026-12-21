@@ -158,7 +158,7 @@ func (c *Client) graphQuery(ctx context.Context, sql string, vars map[string]any
 		return nil, e
 	}
 	hasBindings := len(vars) != 0
-	sql, vars, e := contextGraphWirePlan(sql, vars)
+	sql, vars, e := JSONWirePlan(sql, vars)
 	if e != nil {
 		return nil, errors.New("analysis graph binding encoding failed")
 	}
