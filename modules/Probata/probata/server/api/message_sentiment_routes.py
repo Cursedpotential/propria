@@ -13,7 +13,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.core.llm import decision_model as configured_decision_model
+from server.api.task_routes import resolve_tasks
 from server.analysis.message_discourse import DiscourseReceipt, pin_discourse_run
 from server.analysis.message_sentiment import (
     RUN_PREFIX, WORKFLOW, MessageID, Receipt, Selection, SelectionError, read_selection,
@@ -85,16 +85,14 @@ async def start_run(body: Selection, actor: Owner, ontology_class_id: str | None
                     rule_revision: str | None = None) -> SentimentRun:
     if len(body.message_ids) < 2:
         raise HTTPException(422, "Select at least two messages for conversation analysis.")
-    model = os.environ.get("NVIDIA_MODEL_ID", "").strip()
-    if not model:
-        raise HTTPException(503, "The NVIDIA utility model is not configured.")
+    _, routes = await resolve_tasks("sms-segmentation", "sms-decision")
+    utility, decision = routes["sms-segmentation"], routes["sms-decision"]
+    model = utility["model"]
     try:
         rows = await run_in_threadpool(read_selection, body)
     except SelectionError as exc:
         raise HTTPException(422, str(exc)) from None
-    decision_model = configured_decision_model()
-    if not decision_model:
-        raise HTTPException(503, "The conversation decision model is not configured.")
+    decision_model = decision["model"]
     snapshot = None
     if rule_revision and not ontology_class_id:
         raise HTTPException(422, "A rule revision requires a saved meaning")
@@ -116,7 +114,9 @@ async def start_run(body: Selection, actor: Owner, ontology_class_id: str | None
         snapshot["targets"] = {row["id"]: row.get("direction") for row in eligible}
         if not snapshot["targets"]:
             raise HTTPException(422, "Selection has no targets in the scope of this saved meaning")
-    pin = pin_discourse_run(rows, model, decision_model, snapshot)
+    pin = pin_discourse_run(rows, model, decision_model, snapshot, {
+        "segmentation": utility["provider"], "decision": decision["provider"],
+    })
     run_id = pin["run_id"]
     client = await temporal_bridge.connect()
     try:

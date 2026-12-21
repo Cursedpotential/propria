@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-import os
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -14,7 +13,7 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from server.core.llm import decision_model, decision_provider
+from server.api.task_routes import resolve_tasks
 from server.analysis.search_intent import plan_question, words
 from server.api.sms_routes import _sql, message_context
 
@@ -23,16 +22,6 @@ from server.api.sms_routes import _sql, message_context
 # Configuration: every value resolves from runtime settings; nothing hardcoded.
 # ---------------------------------------------------------------------------
 
-def _decision_verify_model(settings: Any) -> str | None:
-    """Resolve the verify-cheap decision model alias from settings, fail-closed."""
-    for name in ("DECISION_VERIFY_CHEAP_MODEL", "VERIFY_CHEAP_MODEL"):
-        value = os.getenv(name) or getattr(settings, name, None)
-        if value:
-            return str(value)
-    return None
-
-
-# ---------------------------------------------------------------------------
 # Stage 0 utilities: Damerau-Levenshtein distance (<= 2) fuzzy lexical matching.
 # ---------------------------------------------------------------------------
 
@@ -375,12 +364,14 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
     candidates, coverage = await _stage1_candidates(request, body, rule, keywords, hints)
 
     from server.analysis.behavioral.search_review import review_page
-    from app.config import settings as _settings
-
-    bulk_model = decision_model()
-    verify_model = _decision_verify_model(_settings)
+    route_names = ["search-plan", "search-synthesis", "search-decision", "search-span"]
+    if body.escalate_unclear:
+        route_names.append("search-verify")
+    revision, routes = await resolve_tasks(*route_names)
+    bulk = routes["search-decision"]
+    verify = routes.get("search-verify")
     matched, unclear, excluded, receipts = await run_in_threadpool(
-        review_page, candidates, positive, exclusion, bulk_model, verify_model, body.escalate_unclear,
+        review_page, candidates, positive, exclusion, routes,
         _candidate_text,
     )
 
@@ -407,12 +398,12 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
             "date_to": body.date_to,
             "context_turns": body.context_turns,
             "fuzzy_edit_distance": body.fuzzy_edit_distance,
-            "provider": decision_provider(),
+            "provider": bulk["provider"], "routes": routes, "settings_revision": revision,
             "definitions": definitions,
             "retrieval_hints": hints,
             "packs": packs,
-            "bulk_model": bulk_model,
-            "verify_model": verify_model,
+            "bulk_model": bulk["model"],
+            "verify_model": verify["model"] if verify else None,
             "candidate_count": len(candidates),
         },
         "model_receipts": receipts,
