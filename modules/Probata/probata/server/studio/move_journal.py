@@ -9,6 +9,7 @@ from pathlib import Path
 from uuid import UUID
 
 from fastapi import HTTPException
+from propria_containerkit.metadata_paths import PACKAGE_METADATA
 from propria_containerkit.preview import PinnedPreviewUnavailable
 from propria_containerkit.workspace import digest_id
 
@@ -89,7 +90,7 @@ async def cell_inventory(service, home_prefix):
     return items
 
 
-def validate_file(vault, event, root):
+def validate_file(vault, event, root, pending=None):
     op = event["operation"]
     kind = event["event"]
     path = event["path"]
@@ -98,10 +99,11 @@ def validate_file(vault, event, root):
           and not re.search(r'[\x00-\x1f\\"]', path), "Path outside Package")
     if source is not None:
         key = source["key"]
-        check(key == vault.home["prefix"] + path.split("/", 2)[2] and
+        identity_key = vault.home["prefix"] + path.split("/", 2)[2]
+        check((pending is not None or key == identity_key) and
               all(source[k] for k in ("bucket", "storage_scheme", "version")) and
               type(source["size"]) is int and source["size"] >= 0 and
-              op == digest_id("seafile", event["cell"], key, source["version"], event["library"], path),
+              op == digest_id("seafile", event["cell"], identity_key, source["version"], event["library"], path),
               "Transfer identity differs from its source pin")
     previous = vault.latest.get(op)
     if previous:
@@ -153,13 +155,60 @@ def write_event(out, event):
     os.fsync(out.fileno())
 
 
-def append(workspace, cell, package, event, revision, folder, associations):
+def pending_snapshot(workspace, plan):
+    """Bind normal receipt validation to the reviewed future revision in memory."""
+    vault = CellVault(workspace, plan["cell"])
+    package = plan["package"]
+    check(vault.home["folder"] == plan["cell_folder"] and vault.home["prefix"] == plan["home"],
+          "Cell destination changed")
+    expected = {row["association_id"]: row["container_relative_path"] for row in plan["associations"]}
+    activated = {aid for aid, pid in vault.members.items() if pid == package} == set(expected)
+    check((not activated and vault.revision == plan["base_revision"]
+           and vault.head["membership_revision_id"] == plan["base_revision_id"])
+          or (activated and vault.revision == plan["membership_revision"]),
+          "Cell changed while placing this Package")
+    vault.revision = plan["membership_revision"]
+    if not activated:
+        vault.members.update({aid: package for aid in expected})
+    return vault, expected, activated
+
+
+def pending_items(plan):
+    prefix = plan["home"]
+    return {
+        row["destination"]: {"storage_scheme": plan["source_storage"]["storage_scheme"],
+                             "bucket": row["bucket"], "key": row["key"],
+                             "version": row["b2_version"], "size": row["size"],
+                             "sha256": row.get("indexed_source", {}).get("sha256")}
+        for row in plan["files"] if row["destination"].startswith(prefix)
+    }
+
+
+def validate_pending_file(vault, event, root, plan):
+    path = event["path"]
+    src = event["source"]
+    if src is not None:
+        key = plan["home"] + path.split("/", 2)[2]
+        check(pending_items(plan).get(key) == src, "Source and destination differ from approved plan")
+    else:
+        check(path in {f"{root}{PACKAGE_METADATA}/package.yaml", f"{root}{PACKAGE_METADATA}/manifest.json"}
+              and event["operation"] == digest_id(
+                  "metadata", event["library"], path, plan["operation"], event["sha256"]),
+              "Expected generated Package metadata")
+    validate_file(vault, event, root, pending=plan)
+
+
+def append(workspace, cell, package, event, revision, folder, associations, *, pending=None):
     """Serialize check and append. A retry of a recorded event does not advance the journal."""
     ledger = Path(os.environ["PROPRIA_CELL_RECEIPTS"])
     fd = os.open(ledger, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
     try:
         fcntl.flock(fd, fcntl.LOCK_EX)
-        vault = state(workspace, cell, package)
+        if pending is None:
+            vault = state(workspace, cell, package)
+        else:
+            vault, associations, _ = pending_snapshot(workspace, pending)
+            check(event.get("actor") == pending["actor"], "Placement actor changed")
         op = validate_metadata(vault, cell, package, event, revision)
         root = "/" + vault.home["folder"] + "/" + folder + "/"
         if package is None:
@@ -180,7 +229,7 @@ def append(workspace, cell, package, event, revision, folder, associations):
                 if old == event:
                     return {"operation": op, "event": event["event"], "recorded": True, "replayed": True}
             if event["event"] == "completed move":
-                check(event["manifest"]["path"] == root + ".PACK/manifest.json", "Wrong Package manifest")
+                check(event["manifest"]["path"] == f"{root}{PACKAGE_METADATA}/manifest.json", "Wrong Package manifest")
                 expected = {a for a, pid in vault.members.items() if pid == package}
                 check(set(associations) == expected, "Membership changed")
                 vault._check_move(event, expected)
@@ -188,6 +237,8 @@ def append(workspace, cell, package, event, revision, folder, associations):
                     for aid in item.get("association_ids", []):
                         check("/" + vault.home["folder"] + "/" + associations[aid] == item["path"],
                               "Member path mismatch")
+            elif pending is not None:
+                validate_pending_file(vault, event, root, pending)
             else:
                 validate_file(vault, event, root)
             write_event(out, event)
