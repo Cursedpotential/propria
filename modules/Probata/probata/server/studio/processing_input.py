@@ -120,6 +120,13 @@ class ProcessingInput:
             raise HTTPException(409, "The Cell membership changed while preparing to process it. Try again.")
         move = selected["moves"][package_id]
         await verify_originals(move)
+        identity = package.get("identity") or {}
+        thread_identity = {key: identity[key] for key in ("thread_path", "account_id") if identity.get(key)}
+        messenger = package.get("kind") == "human_conversation" and len(thread_identity) == 2
+        if messenger:
+            from .vault_delivery import _pin
+
+            move_pin = _pin(move)
         members = []
         for original in selected["sources"]:
             association, location = original["association"], original["location"]
@@ -149,9 +156,14 @@ class ProcessingInput:
                     "consolidated": original["consolidated"],
                 }
             )
+            if messenger:
+                receipt = original["location_receipt"]
+                members[-1]["vault_member"] = move_pin | {
+                    "member_operation": receipt["operation"],
+                    **{key: receipt[key] for key in ("path", "commit", "size", "sha256")},
+                }
         if not members:
             raise HTTPException(409, "Adopted package has no included source associations")
-        identity = package.get("identity") or {}
         return {
             "contract": "container-studio.processing-input/v1",
             "container_id": cid,
@@ -159,7 +171,7 @@ class ProcessingInput:
             "home_folder": await self.home_folder(cid),
             "package_id": package_id,
             "membership_revision": selected["membership_revision"],
-            "thread_identity": {key: identity[key] for key in ("thread_path", "account_id") if identity.get(key)},
+            "thread_identity": thread_identity,
             "members": members,
         }
 

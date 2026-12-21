@@ -7,6 +7,8 @@ import (
 	"errors"
 	"strings"
 	"time"
+
+	"github.com/Cursedpotential/probata/engine/acquisition"
 )
 
 // Workflow, Activity, query and signal names. The progress contract served to the Workbench is documented on
@@ -79,11 +81,12 @@ const (
 // Outputs: the workflow payload. Effects: none. It carries no member list and no format or parser choice: the
 // workflow resolves members itself and the orchestrator picks every parser.
 type ProcessRequest struct {
-	Subject           string `json:"subject"`
-	MatterID          string `json:"matter_id"`
-	RequestKey        string `json:"request_key"`
-	PackageID         string `json:"package_id"`
-	ActivityTaskQueue string `json:"activity_task_queue,omitempty"`
+	Subject                string `json:"subject"`
+	MatterID               string `json:"matter_id"`
+	RequestKey             string `json:"request_key"`
+	PackageID              string `json:"package_id"`
+	ActivityTaskQueue      string `json:"activity_task_queue,omitempty"`
+	VaultActivityTaskQueue string `json:"vault_activity_task_queue,omitempty"`
 	// ContextProductsVersion is server-selected stage metadata; absent in historical starts.
 	ContextProductsVersion string `json:"context_products_version,omitempty"`
 	// ReviewReminderSeconds overrides the 24-hour reminder period of the E1 pauses. Zero (every production start)
@@ -118,7 +121,8 @@ type Member struct {
 	// ByteLength is the pinned size in bytes; only container members carry it.
 	ByteLength int64 `json:"byte_length,omitempty"`
 	// MembershipRevision pins the Studio snapshot used for companion lookup.
-	MembershipRevision int64 `json:"membership_revision,omitempty"`
+	MembershipRevision int64                    `json:"membership_revision,omitempty"`
+	VaultMember        *acquisition.VaultMember `json:"vault_member,omitempty"`
 	// PhotoSidecars are potential companions from the same resolved Studio membership.
 	PhotoSidecars []PhotoSidecar `json:"photo_sidecars,omitempty"`
 }
@@ -316,6 +320,7 @@ type MemberRequest struct {
 	Member                 Member `json:"member"`
 	ParentWorkflowID       string `json:"parent_workflow_id"`
 	ActivityTaskQueue      string `json:"activity_task_queue"`
+	VaultActivityTaskQueue string `json:"vault_activity_task_queue,omitempty"`
 	ContextProductsVersion string `json:"context_products_version,omitempty"`
 	// Pipeline is PipelineReviewsV1 when the E1 parent started this child, and empty from a legacy parent. The
 	// child branches on it (an input, so replay-safe): only the E1 path detects through the format registry.

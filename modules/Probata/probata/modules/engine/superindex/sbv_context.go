@@ -101,7 +101,9 @@ func sbvOriginal(source sbvSourceVersion, in SynapseRequest, format string) (hum
 		return humancontext.Source{}, errors.New("SBV registered source selection or native provider version differs")
 	}
 	uri, err := url.Parse(source.SourceRef)
-	if err != nil || !objectstores.IsSupportedPrimaryScheme(uri.Scheme) || uri.Host == "" {
+	vaultMessenger := err == nil && uri.Scheme == "seafile" &&
+		(format == parseonly.FormatFacebookJSON || format == parseonly.FormatFacebookHTML)
+	if err != nil || (!vaultMessenger && !objectstores.IsSupportedPrimaryScheme(uri.Scheme)) || uri.Host == "" {
 		return humancontext.Source{}, errors.New("SBV original must be the registered object-store source")
 	}
 	out := humancontext.Source{SourceRef: source.SourceRef, SourceVersionRef: source.VersionID, ProviderVersionID: source.ProviderVersionID, ETag: source.Metadata.ETag, Format: format}
@@ -170,8 +172,9 @@ func (r *sbvProgressReader) Read(p []byte) (int, error) {
 // Byline: Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
 type SBVContextRequest struct {
 	SynapseRequest
-	Format   string `json:"format"`
-	ParserID string `json:"parser_id"`
+	Format      string                   `json:"format"`
+	ParserID    string                   `json:"parser_id"`
+	VaultMember *acquisition.VaultMember `json:"vault_member,omitempty"`
 }
 
 // NewSBVContextRequest builds the request for one member and format, with the parser ID from the shared identity.
@@ -223,6 +226,14 @@ func (a *SBVContextActivities) Extract(ctx context.Context, in SBVContextRequest
 	original, err := sbvOriginal(registered, in.SynapseRequest, in.Format)
 	if err != nil {
 		return empty, err
+	}
+	if in.VaultMember != nil {
+		if in.VaultMember.Package != in.UnitID {
+			return empty, errors.New("vault member belongs to a different Package")
+		}
+		fileHost := *a
+		fileHost.opener = acquisition.VaultSource{Member: *in.VaultMember}
+		a = &fileHost
 	}
 	reader, observed, err := a.openOriginal(ctx, original, registered.Metadata.ArchiveMember, registered.Metadata.ArchiveMemberBytes)
 	if err != nil {
