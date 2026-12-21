@@ -378,6 +378,65 @@ def _save_once(ws: Any, key: str, record: dict) -> None:
     create(ws)
 
 
+def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
+    """Freeze the preview as an exact transfer plan while the Package remains unregistered."""
+    from propria_containerkit.placement import placement_members, placement_storage
+    from server.api.cell_routes import _head, _location
+
+    request_digest = _apply_digest(body)
+    operation = digest_id("cell-apply", cell_id, body.request_key)
+    key = digest_id("cell-apply-vault-pending", operation)
+    previous = ws._read("cs_meta", key)
+    if previous:
+        if previous.get("request_digest") != request_digest:
+            raise HTTPException(409, "Request key already names a different Apply")
+        return previous["plan"]
+
+    revision = int(body.expected_membership_revision)
+    head = _head(ws, cell_id)
+    folder, location = _location(head)
+    home = location["prefix"].rstrip("/") + "/"
+    members = _saved_members(ws, body.members)
+    store = ApplyMembership(ws, members, home=home)
+    store._check_expected(head, revision)
+    header, entries, packages = store.snapshot(cell_id, revision)
+    decisions = {row["association_id"]: row for row in entries}
+    command = _apply_command(cell_id, body, members, revision, request_digest)
+    receipt_id, _, replay = store._receipt("edit", cell_id, command, actor)
+    if replay:
+        raise HTTPException(409, "This Apply already has a Studio membership receipt")
+    package_head = store._create_package(cell_id, command["edits"][0], receipt_id, 0, decisions, packages, {})
+    package = package_head["unit_id"]
+    destination = store.destination(package, decisions.values(), packages)
+    if body.placement_digest and destination["placement_digest"] != body.placement_digest:
+        raise HTTPException(409, "Destination changed. Review placement again")
+    resolved = {oid: member | {"object_version_id": member["provider_version"]}
+                for oid, member in store.selected.items()}
+    storage = placement_storage(resolved.values())
+    if storage is None:
+        raise HTTPException(409, "Select exact files in an active storage account")
+    associations = [row for row in decisions.values() if row["package_id"] == package]
+    files = placement_members(home, associations, {package: packages[package]["definition"]},
+                              resolved, storage=storage)
+    if not files:
+        raise HTTPException(409, "Placement has no files")
+    plan = {
+        "operation": operation, "cell": cell_id, "package": package,
+        "cell_folder": folder, "home": home, "actor": actor,
+        "base_revision": revision, "base_revision_id": header["unit_id"],
+        "membership_revision": revision + 1, "receipt_id": receipt_id,
+        "request": command, "request_digest": request_digest,
+        "definition": packages[package]["definition"], "associations": associations,
+        "members": members, "files": files, "destination": destination,
+        "source_storage": storage,
+    }
+    plan["plan_digest"] = fingerprint(plan)
+    _save_once(ws, key, {"kind": "cell_apply_vault_pending", "unit_id": key,
+                        "container_id": cell_id, "request_digest": request_digest, "plan": plan})
+    return plan
+
+
+
 def _placement_request(ws: Any, context: dict) -> dict:
     from server.api.cell_routes import _head, _location
 
