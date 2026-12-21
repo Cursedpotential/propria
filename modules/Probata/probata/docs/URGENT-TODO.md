@@ -283,3 +283,12 @@ is also gone — not checked here, out of scope for this task, and not this sess
 Matt confirmed that Brain fills editable AI-chat context. His kept claims, events, and people carry their source links into Analysis, where graph linking begins. Only the conversation threads he selects in SBV go raw into Analysis, with normalized projections and native provenance. The full raw capture remains available in Intake. Brain retains its internal source grounding and conflict handling. The MVP makes zero writes into the separate Evidence namespace. [Current implementation boundary](../../../../make-it-work/MVP-20261122-execution.md#the-release-boundary)
 
 Remaining work includes the Brain activities and Workbench review readback, selected-message normalization and SBV readback, Analysis graph persistence, and source-linked Timeline rendering. [Live assessment and release order](../../../../docs/handoffs/HANDOFF-2026-11-22-brain-timeline-sbv-mvp.md)
+
+## 2026-12-21 · Chat extraction and identity review
+
+- [x] Compare the revised intent and classification prompts on the single selected hearing section. Keep the remaining 19 windows paused. Preserve separate checks and let the owner review disagreements against the source.
+- [ ] Highest priority after the comparison. Normalize names for matching while preserving original spelling, case and offsets. Use reviewed Reference aliases, propose fuzzy matches with evidence, allow link, keep separate, defer and reversible merge review. Preserve every occurrence and apply approved associations across future observations.
+- [ ] Trigger background matching on new observations and reviewed alias changes. Reuse existing workflows and keep retries idempotent. Surface conflicting identifiers and uncertain matches to the owner.
+- [ ] Rank ambiguous retrieved people or event candidates using a configurable reranker when it improves measured recall or ordering. Keep deterministic matches and do not let rankings approve relationships.
+- [x] Verify vector persistence separately from package creation. Check stored numeric arrays, model, dimensions, source version, index and retrieval for the approved selection.
+- [ ] Google MCP comes last.
