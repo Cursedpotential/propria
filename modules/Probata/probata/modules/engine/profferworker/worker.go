@@ -248,6 +248,7 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(analyzeInitialMessageSentiment, workflow.RegisterOptions{Name: initialMessageSentimentWorkflow})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractWholeClaims, workflow.RegisterOptions{Name: chatshistory.WholeClaimsWorkflowName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.ProcessChatWindowSlot, workflow.RegisterOptions{Name: chatshistory.WindowSlotWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ReviewClaim, workflow.RegisterOptions{Name: chatshistory.ClaimReviewName})
 	registrar.RegisterActivityWithOptions(agent.RetrieveClaim, activity.RegisterOptions{Name: chatshistory.RetrieveActivity})

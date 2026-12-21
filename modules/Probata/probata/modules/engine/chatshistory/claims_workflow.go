@@ -22,15 +22,34 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]a
 		steps := []string{"read_chat_units", "find_chat_omissions"}
 		// New requests pin ordered pass IDs. Older histories retain their two activities.
 		if ids, ok := selection["pass_ids"].([]any); ok && len(ids) > 0 {
-			for _, id := range ids {
-				selection["pass_id"] = id
+			if workflow.GetVersion(ctx, "reuse-configured-chat-read", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+				settings, _ := selection["settings"].(map[string]any)
+				passes, _ := settings["passes"].([]any)
+				timeout := 3 * time.Minute
+				for _, pass := range passes {
+					step, _ := pass.(map[string]any)
+					seconds, _ := step["timeout_seconds"].(float64)
+					timeout += time.Duration(max(1, seconds)) * time.Second
+				}
+				readCtx := workflow.WithStartToCloseTimeout(ctx, max(timeout, 4*time.Minute))
+				selection["run_configured_passes"] = true
 				var refs map[string]any
-				if err := workflow.ExecuteActivity(ctx, "read_chat_units", selection).Get(ctx, &refs); err != nil {
+				if err := workflow.ExecuteActivity(readCtx, "read_chat_units", selection).Get(ctx, &refs); err != nil {
 					return nil, err
 				}
+				delete(selection, "run_configured_passes")
 				selection["read_chat_units"] = refs
+			} else {
+				for _, id := range ids {
+					selection["pass_id"] = id
+					var refs map[string]any
+					if err := workflow.ExecuteActivity(ctx, "read_chat_units", selection).Get(ctx, &refs); err != nil {
+						return nil, err
+					}
+					selection["read_chat_units"] = refs
+				}
+				delete(selection, "pass_id")
 			}
-			delete(selection, "pass_id")
 			steps = steps[1:]
 		}
 		for _, name := range steps {
