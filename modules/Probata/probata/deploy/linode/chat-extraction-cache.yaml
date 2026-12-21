@@ -13,14 +13,14 @@ services:
       - --dbfilename=
       - --snapshot_cron=
       - --proactor_threads=1
-      - --maxmemory=128mb
+      - --maxmemory=256mb
       - --cache_mode=true
     read_only: true
     tmpfs:
       - /data:rw,noexec,nosuid,nodev,size=1m
       - /tmp:rw,noexec,nosuid,nodev,size=4m
-    mem_limit: 256m
-    memswap_limit: 256m
+    mem_limit: 384m
+    memswap_limit: 384m
     networks:
       probata:
         aliases: [chat-extraction-cache]
