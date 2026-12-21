@@ -87,7 +87,8 @@ func platformSteps() []steprunner.Step {
 		{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
 	}
 	// Only the source read and omission activities need the model connections.
-	chatReadEnv := joinEnv(claimEnv, []steprunner.EnvBinding{
+	chatCacheEnv := []steprunner.EnvBinding{{Child: "CHAT_EXTRACTION_CACHE_URL"}}
+	chatReadEnv := joinEnv(joinEnv(claimEnv, chatCacheEnv), []steprunner.EnvBinding{
 		{Child: "OPENROUTER_CHAT_API_KEY_FILE"},
 		{Child: "LITELLM_BASE_URL"}, {Child: "LITELLM_API_KEY_FILE"},
 		{Child: "CHAT_DIRECT_BASE_URL"}, {Child: "CHAT_DIRECT_OPTIONS"},
@@ -116,9 +117,10 @@ func platformSteps() []steprunner.Step {
 		{Name: planMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: claimEnv},
 		{Name: segmentMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: classifyMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
-		{Name: "read_chat_units", MemoryMB: 512, MaxParallel: 2, Env: chatReadEnv},
+		{Name: "drop_chat_extraction_snapshot", MemoryMB: 256, MaxParallel: 1, Env: chatCacheEnv},
+		{Name: "read_chat_units", MemoryMB: 512, MaxParallel: 5, Env: chatReadEnv},
 		{Name: "find_chat_omissions", MemoryMB: 1024, MaxParallel: 1, Fixed: neuralThreads, Env: chatReadEnv},
-		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
+		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: joinEnv(claimEnv, chatCacheEnv)},
 		{Name: "resolve_claim_review", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "verify_claim_source", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "save_claim_assessment", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},

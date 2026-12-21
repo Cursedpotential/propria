@@ -100,6 +100,7 @@ STEPS: dict[str, tuple[str, str]] = {
     "verify_claim_source": ("server.analysis.claim_assessment", "verify_claim_source"),
     "save_claim_assessment": ("server.analysis.claim_assessment", "save_claim_assessment"),
     "read_chat_units": ("server.analysis.chat_claim_runs", "read_chat_units"),
+    "drop_chat_extraction_snapshot": ("server.analysis.chat_claim_snapshot", "drop_chat_extraction_snapshot"),
     "find_chat_omissions": ("server.analysis.chat_claim_runs", "find_chat_omissions"),
     "extract_approved_chat_claims": (
         "server.analysis.chat_claim_runs",

@@ -32,3 +32,13 @@ Reopen the existing published claim, its exact passage, the whole source convers
 ## Resumption
 
 Verify the actual running API file and browser reopening after the coordinated release. Next address eight message-level media links already present in the run export. Then consult the installed SurrealDB skills and review existing embeddings, incoming messages, graph relations, Elasticsearch and Marmot together. See docs/URGENT-TODO.md.
+
+## Pipeline continuation P5-01-694d94298
+
+The actual API on f7216a146 returned the exact 775 characters and two neighbors after a cold start in 20.2 seconds. The 110-turn conversation took 6.2 seconds. The earlier 169 ms sample measures only the private transport. The 200 ms end-to-end goal remains open.
+
+The SMS import now has eight pinned media references. Verify all eight through the deployed message bubbles after the coordinated release. Preserve original imports and historical receipts.
+
+Pair cba0458bb with 42c70d965. Verify five active windows total across files, ordered receipts, cache expiry and cleanup, source checks before save and replay. Require a private Dragonfly instance without persistence before enabling the cache. A shared snapshotting database is unsuitable. Keep the active extraction stable until the release owner confirms completion.
+
+Follow HANDOFF-2026-12-21-continuation-01-studio.md for CAP-001 through CAP-010 and CAP-102. Reconcile account inventories, overlapping exports, authorship, media, coverage exceptions and exact source returns. Carry those references and uncertainties through the six intermediate artifacts and WP01 through WP08. No evidence promotion.
