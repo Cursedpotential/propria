@@ -104,6 +104,35 @@ def _stored_source_id(row: dict) -> str | None:
     return source_id if isinstance(source_id, str) and source_id.strip() else None
 
 
+def _retained_source(ws: Any, row: dict, source: dict) -> dict | None:
+    """Resolve a recorded relocation by exact source occurrence and original object version."""
+    from propria_containerkit.pins import PLACEMENT_MOVE, b2_key, placed_pins
+    from propria_containerkit.uploads import UploadStore
+    from server.studio.placement_locations import active_stores
+
+    cell = row.get("container_id")
+    if not cell:
+        batch = ((row.get("payload") or {}).get("metadata") or {}).get("upload_batch_id")
+        if not batch or batch != row.get("enumeration_id"):
+            return None
+        upload = UploadStore(ws).batch(batch)
+        cell = (upload.get("outcome") or {}).get("container_id") or upload.get("container_id")
+    if not cell:
+        return None
+    publications, removals = MembershipStore(ws).placement_records(cell)
+    pin = placed_pins(publications, removals).get(source["observation_id"])
+    if not pin or pin["resolution_basis"] != PLACEMENT_MOVE:
+        return None
+    original = urlsplit(source["source_locator"] or "")
+    if (pin.get("moved_from") != {"key": b2_key(source), "version": source["provider_version"]}
+            or pin.get("size") != source["size"]
+            or (pin["storage_scheme"], pin["bucket"]) != (original.scheme, original.netloc)
+            or (pin["storage_scheme"], pin["bucket"]) not in active_stores()
+            or not pin["key"] or pin["object_version_id"] in (None, "", "null")):
+        return None
+    return pin
+
+
 def _source_detail(ws: Any, occurrence_id: str) -> dict:
     row, source = _saved_occurrence(ws, occurrence_id)
     payload = row.get("payload") or {}
@@ -123,8 +152,12 @@ def _source_detail(ws: Any, occurrence_id: str) -> dict:
         "is_folder": kind == "directory",
         "device": metadata.get("device"),
     }
+    retained = _retained_source(ws, row, source)
     version = {"version_id": source["source_version_id"], "observed_at": row.get("observed_at"),
                "size": source["size"]}
+    if retained:
+        detail["location"] = f"{retained['storage_scheme']}:{retained['bucket']}"
+        detail["path"] = retained["key"]
     return {key: value for key, value in detail.items() if value is not None} | {
         "versions": [{key: value for key, value in version.items() if value is not None}]
         if version["version_id"] else [],
@@ -155,10 +188,15 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         if not key or location.fragment or location.query:
             raise HTTPException(409, "Selected source occurrence has no exact saved provider key")
         source_id = _stored_source_id(row)
+        retained = _retained_source(ws, row, source)
+        original = {"bucket": location.netloc, "key": key, "provider_version": source["provider_version"]}
+        working = ({"bucket": retained["bucket"], "key": retained["key"],
+                    "provider_version": retained["object_version_id"], "original_pin": original}
+                   if retained else original)
         saved.append({
             "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
             "version_id": source["source_version_id"],
-            "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
+            **working,
             "size": source["size"],
             **({"storage_scheme": location.scheme} if location.scheme in ("gdrive", "linode") else {}),
             **({"source_id": source_id} if source_id else {}),
@@ -235,12 +273,17 @@ class ApplyMembership(MembershipStore):
         ) != (
             pin["occurrence_id"],
             pin["version_id"],
-            pin["bucket"],
-            pin["key"],
-            pin["provider_version"],
+            (pin.get("original_pin") or pin)["bucket"],
+            (pin.get("original_pin") or pin)["key"],
+            (pin.get("original_pin") or pin)["provider_version"],
             pin["size"],
         ):
             raise HTTPException(409, "Saved source changed before adoption. Review the current source")
+        if pin.get("original_pin"):
+            from propria_containerkit.pins import primary_uri
+
+            source["source_locator"] = primary_uri(pin["bucket"], pin["key"], scheme=pin["storage_scheme"])
+            source["provider_version"] = pin["provider_version"]
         source["source_id"] = pin.get("source_id")
         # A manual preparation saved the paths under its exact selected boundary.
         # Keep that boundary when only one file, or one deep branch, survived the listing.
