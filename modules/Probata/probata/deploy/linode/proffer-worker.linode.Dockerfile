@@ -5,7 +5,7 @@ FROM ${PROFFER_WORKER_BASE_IMAGE}
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends libimage-exiftool-perl && rm -rf /var/lib/apt/lists/*
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
-RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
+RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]' openrouter
 ARG PROFFER_WORKER_COMPILED_IMAGE
 LABEL org.propria.compiled-image="${PROFFER_WORKER_COMPILED_IMAGE}"
 RUN python -m pip install --no-cache-dir --no-deps \
