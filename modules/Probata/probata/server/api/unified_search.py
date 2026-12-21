@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import json
 from itertools import zip_longest
 from urllib.parse import urlencode
 
@@ -136,31 +137,80 @@ def message_result(message: dict) -> dict:
             "open_url": f"/v1/sms/tables/message/records/{key}"}
 
 
-async def _surreal_vector(q: str, limit: int) -> dict:
+def _passage_row(row: dict) -> dict:
+    from server.studio.chat_passage_routes import ChatPlanPin, KnowledgeScope, PassageCitation, SpanRef
+
+    source = {key: row[key] for key in ChatPlanPin.model_fields}
+    spans = [{key: piece[key] for key in SpanRef.model_fields} for piece in json.loads(row["pieces_json"])]
+    citation = PassageCitation(**source, chunk_id=row["chunk_id"], spans=spans, scope=KnowledgeScope())
+    # Reuse the package reader's existing exact citation and original-source validation.
+    query = urlencode({"chat_package": citation.package_id, "citation": citation.model_dump_json()})
+    return _row(
+        "vector", "surrealdb_hnsw", id=row["id"], path=row["id"], filename="Chat passage",
+        source="Chat passage",
+        source_ref={**source, "chunk_id": row["chunk_id"], "embedding_model": row["embedding_model"],
+                    "distance": row["distance"]},
+        kind="record", snippet=row["content"][:360], open_url=f"/read?{query}", size=None, sha1=None,
+        score=row["distance"],
+    )
+
+
+async def _surreal_vector(q: str, limit: int, *, rerank_model: str = "") -> dict:
     from server.api.sms_routes import _sql
     from server.core.embedding_model import embedding_settings
-    from server.core.llm import embed_one
+    from server.core.llm import LLMError, embed_one, rerank
 
     config = embedding_settings()
     vector = await embed_one(q, settings=config, side="query")
     if len(vector) != config.dimensions:
         raise ValueError("Embedding dimensions differ from registry")
-    # KNN counts are integer literals. Only chat passages carry a model identity.
+    # Read the existing HNSW index. The provider receives only text of returned candidates.
     rows, = await _sql(
         "SELECT id, content, embedding_model, package_id, occurrence_id, version_id, plan_ref, "
-        "plan_revision, generation_id, plan_digest, chunk_id, vector::distance::knn() AS distance "
+        "plan_revision, generation_id, plan_digest, chunk_id, archive_member, pieces_json, "
+        "vector::distance::knn() AS distance "
         f"FROM chat_passage WHERE embedding <|{int(limit)},100|> $vector ORDER BY distance;",
         vector=vector,
     )
+    candidates = []
     items = []
+    unopenable = 0
     for row in rows:
         if not config.accepts_stored_model(row["embedding_model"]):
             continue
-        content = row.pop("content")
-        items.append(_row("vector", "surrealdb_hnsw", id=row["id"], path=row["id"], filename="Chat passage",
-                          source="Chat passage", source_ref=row, kind="record", snippet=content[:360],
-                          open_url=None, size=None, sha1=None))
-    return {"items": items, "has_more": len(rows) == limit, "coverage": "chat_passage only"}
+        try:
+            result = _passage_row(row)
+        except (KeyError, TypeError, ValueError):
+            unopenable += 1
+            continue
+        candidates.append(row)
+        items.append(result)
+    provenance = {"embedding_model": config.litellm_model, "dimensions": config.dimensions,
+                  "stored_models": sorted({row["embedding_model"] for row in candidates}),
+                  "unopenable": unopenable}
+    if rerank_model and candidates:
+        try:
+            ranks, request_id = await asyncio.to_thread(
+                rerank, rerank_model, q, [row["content"] for row in candidates], timeout=12.0,
+            )
+        except LLMError:
+            provenance["reranker"] = {"available": False, "model": rerank_model, "reason": "provider_error"}
+        else:
+            items = [dict(items[index], rerank_score=score, rerank_rank=rank)
+                     for rank, (index, score) in enumerate(ranks, start=1)]
+            provenance["reranker"] = {"available": True, "model": rerank_model, "count": len(items),
+                                       "request_id": request_id}
+    return {"items": items, "has_more": len(rows) == limit, "engine": "surrealdb_hnsw",
+            "coverage": "chat_passage only", "provenance": provenance}
+
+
+async def _global_vector(request: Request, q: str, limit: int) -> dict:
+    from app.config import settings
+
+    _owner(request)
+    if not settings.search_vectors_configured:
+        raise HTTPException(503, "Vector search is unconfigured")
+    return await _surreal_vector(q, limit, rerank_model=settings.search_rerank_model.strip())
 
 
 async def _surreal_graph_expand(q: str, limit: int) -> dict:
@@ -193,7 +243,7 @@ async def _hybrid(request: Request, subject: str, q: str, kind: str, limit: int,
         lane_coros["messages"] = _analysis(request, q, kind, limit)
         lane_coros["graph"] = _surreal_graph_expand(q, limit)
         if vectors_on:
-            lane_coros["vector"] = _surreal_vector(q, limit)
+            lane_coros["vector"] = _surreal_vector(q, limit, rerank_model=settings.search_rerank_model.strip())
     results = await asyncio.gather(*lane_coros.values(), return_exceptions=True)
     status = {}
     lane_items = []
@@ -202,7 +252,8 @@ async def _hybrid(request: Request, subject: str, q: str, kind: str, limit: int,
         if isinstance(page, BaseException):
             status[name] = {"available": False, "reason": type(page).__name__}
             continue
-        status[name] = {"available": True, "count": len(page["items"]), "coverage": page.get("coverage")}
+        status[name] = {"available": True, "count": len(page["items"]), "coverage": page.get("coverage"),
+                        **page.get("provenance", {})}
         more |= bool(page.get("has_more"))
         lane_items.append(page["items"])
     if not vectors_on:
@@ -222,6 +273,8 @@ async def search(request: Request, subject: str, q: str, kind: str, limit: int, 
     if kind == "hybrid":
         return await _hybrid(request, subject, q, kind, limit, scope, quality)
     queries = {}
+    if kind in ("vectors", "both") and scope in ("file_system", "platform", "analysis") and quality != "bad":
+        queries["vector"] = _global_vector(request, q, limit)
     if scope == "file_system":
         queries["external"] = holdings_search.search(
             subject=subject, query=q, kind=kind, limit=limit, quality=quality, cursor=None)
@@ -241,7 +294,7 @@ async def search(request: Request, subject: str, q: str, kind: str, limit: int, 
             status[name] = {"available": False, "status": code}
             continue
         status[name] = {"available": True, "engine": page.get("engine", page.get("backend")),
-                        "coverage": page.get("coverage", "partial")}
+                        "coverage": page.get("coverage", "partial"), **page.get("provenance", {})}
         batches.append(page["items"])
         has_more = has_more or page.get("has_more", False)
     if not batches:
