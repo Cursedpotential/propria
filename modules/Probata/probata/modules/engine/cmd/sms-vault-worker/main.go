@@ -53,6 +53,9 @@ func main() {
 	fmt.Println("Verified library", string(info))
 	w := worker.New(c, queue, worker.Options{MaxConcurrentActivityExecutionSize: 1, MaxConcurrentWorkflowTaskExecutionSize: 2})
 	smsraw.RegisterVault(w, cfg)
+	if err := registerVaultMessenger(w); err != nil {
+		log.Fatal(err)
+	}
 	if origin := strings.TrimSpace(os.Getenv("PROPRIA_FILESTASH_ORIGIN")); origin != "" {
 		token, err := os.ReadFile(setting("PROPRIA_VAULT_WORKER_TOKEN_FILE"))
 		if err != nil || strings.TrimSpace(string(token)) == "" {
