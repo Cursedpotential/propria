@@ -171,6 +171,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const endOffset = timelineOffset + items.length
   const anchor = useRef(null)
   const jump = offset => setPage({ offset })
+  useEffect(() => {
+    if (timelineUrl && timelineTotal != null && timelineTotal < timelineOffset + items.length) jump(0)
+  }, [timelineUrl, timelineTotal])
   const loadMore = event => {
     const view = event.currentTarget
     if (loading || readError || !items.length || endOffset >= timelineCount) return
