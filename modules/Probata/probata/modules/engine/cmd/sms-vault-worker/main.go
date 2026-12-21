@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -51,7 +52,11 @@ func main() {
 		log.Fatal(err)
 	}
 	fmt.Println("Verified library", string(info))
-	w := worker.New(c, queue, worker.Options{MaxConcurrentActivityExecutionSize: 1, MaxConcurrentWorkflowTaskExecutionSize: 2})
+	slots, err := strconv.Atoi(setting("PROPRIA_VAULT_ACTIVITY_SLOTS"))
+	if err != nil || slots < 1 {
+		log.Fatal("PROPRIA_VAULT_ACTIVITY_SLOTS must be a positive integer")
+	}
+	w := worker.New(c, queue, worker.Options{MaxConcurrentActivityExecutionSize: slots, MaxConcurrentWorkflowTaskExecutionSize: 2})
 	smsraw.RegisterVault(w, cfg)
 	if err := registerVaultMessenger(w); err != nil {
 		log.Fatal(err)
