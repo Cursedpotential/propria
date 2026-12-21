@@ -1,0 +1,17 @@
+# Publish only pre-login metadata for the existing short Think URL.
+# Render THINK_SHORT_HOST from the active short-route configuration. Derive
+# think-short-resource.json from the named Think document, replacing resource
+# with the exact short URL and preserving the existing issuer and scopes.
+http:
+  routers:
+    think-short-discovery:
+      rule: Host(`${THINK_SHORT_HOST}`) && (PathRegexp(`^/\.well-known/oauth-protected-resource/think/mcp/?$`) || PathRegexp(`^/think/\.well-known/oauth-protected-resource(/mcp)?/?$`))
+      priority: 560
+      entryPoints: [https]
+      service: named-metadata@file
+      middlewares: [think-short-discovery-file, named-metadata-type@file]
+      tls: {}
+  middlewares:
+    think-short-discovery-file:
+      replacePath:
+        path: /think-short-resource.json
