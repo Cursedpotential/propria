@@ -53,11 +53,11 @@ const graphJSONBindingPrefix = "LET $graph_rpc_vars = encoding::json::decode($gr
 
 var graphBoundVariable = regexp.MustCompile(`\$([A-Za-z_][A-Za-z0-9_]*)`)
 
-// contextGraphWirePlan protects exact strings from legacy JSON RPC type inference.
+// JSONWirePlan protects exact strings from legacy JSON RPC type inference.
 // Inputs are internally generated SQL and its bindings; outputs are equivalent SQL
 // and one encoded JSON object binding. No I/O occurs. Pick for graph Query and RPC
 // sizing together; decoding preserves record-like locators, UUIDs and native strings.
-func contextGraphWirePlan(sql string, vars map[string]any) (string, map[string]any, error) {
+func JSONWirePlan(sql string, vars map[string]any) (string, map[string]any, error) {
 	if len(vars) == 0 {
 		return sql, vars, nil
 	}
@@ -75,7 +75,7 @@ func contextGraphWirePlan(sql string, vars map[string]any) (string, map[string]a
 }
 
 func contextGraphRPCBytes(sql string, vars map[string]any) (int, error) {
-	sql, vars, e := contextGraphWirePlan(sql, vars)
+	sql, vars, e := JSONWirePlan(sql, vars)
 	if e != nil {
 		return 0, e
 	}
