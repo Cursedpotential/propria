@@ -61,6 +61,8 @@ async def stage(args, vault, client):
         return
     home = data["home"]
     revision = data["membership_revision"]
+    if getattr(args, "expected_revision", revision) != revision:
+        raise ValueError("Cell revision changed before transfer")
     if args.move_at_revision is not None:
         if revision != args.move_at_revision:
             raise ValueError("Cell revision changed before transfer")

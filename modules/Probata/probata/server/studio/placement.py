@@ -586,6 +586,34 @@ class PlacementService:
             pass
         return await self.status(plan_id)
 
+    async def finish_in_vault(self, plan_id: str, digest: str, actor: str) -> dict:
+        """Start the file-host phase for an already verified and published plan."""
+        from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+
+        plan = await self.status(plan_id)
+        if plan["plan_digest"] != digest or plan["status"]["state"] != "published":
+            raise HTTPException(409, "Finish the approved source placement first")
+        cell = plan["container_id"]
+        revision = plan["membership_revision"]
+        packages = {m.get("package_id") for m in plan["members"]}
+        if not packages or not all(packages):
+            raise HTTPException(409, "The placement plan has no complete Packages")
+        packages = sorted(packages)
+        queue = self.env.get("PROPRIA_VAULT_WORKER_QUEUE")
+        if not queue:
+            raise HTTPException(503, "Cell file worker unavailable")
+        client = await self.client()
+        handle = await client.start_workflow(
+            "cell_vault_placement_workflow",
+            {"cell": cell, "revision": revision, "packages": packages, "actor": actor},
+            id=plan_id + "-vault", task_queue=queue,
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+            execution_timeout=timedelta(days=7), rpc_timeout=timedelta(seconds=10),
+        )
+        return {"workflow_id": handle.id, "run_id": handle.result_run_id,
+                "cell_id": cell, "membership_revision": revision, "package_ids": packages}
+
     async def _locked(self, plan_id: str, operation):
         """Run one Activity while holding a PostgreSQL session lock across API processes.
 
@@ -949,6 +977,17 @@ def register_placement(app: FastAPI, workspace: Any, env: dict[str, str] | None 
         Matt, or an internal tailnet caller on his explicit direction (``is_owner``); 403 for service accounts.
         """
         return await invoke(service.start(plan_id, body.plan_digest, owner(request)))
+
+    @router.get("/placement/plans/{plan_id}/vault")
+    async def vault_status(plan_id: str):
+        """Read the Temporal status for the approved plan's vault phase."""
+        await invoke(service.status(plan_id))
+        return await invoke(service.workflow_state(plan_id + "-vault"))
+
+    @router.post("/placement/plans/{plan_id}/vault", status_code=202)
+    async def finish_in_vault(plan_id: str, body: PlacementStartRequest, request: Request):
+        """Finish this approved placement in the managed Cell vault."""
+        return await invoke(service.finish_in_vault(plan_id, body.plan_digest, owner(request)))
 
     @router.post("/placement/plans/{plan_id}/activities/{stage}")
     async def activity(

@@ -252,7 +252,35 @@ func vaultInfoFlow(ctx workflow.Context, r vaultRequest) (json.RawMessage, error
 	return result, err
 }
 
+type cellVaultPlacement struct {
+	Cell     string   `json:"cell"`
+	Revision int      `json:"revision"`
+	Packages []string `json:"packages"`
+	Actor    string   `json:"actor"`
+}
+
+func placeCellVault(ctx context.Context, r cellVaultPlacement) error {
+	request, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "python3", "-m", "server.studio.vault_placement")
+	cmd.Stdin = bytes.NewReader(request)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	return cmd.Run()
+}
+
+func cellVaultPlacementFlow(ctx workflow.Context, r cellVaultPlacement) error {
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+		StartToCloseTimeout: 24 * time.Hour, RetryPolicy: once,
+	})
+	return workflow.ExecuteActivity(ctx, "cell_vault_placement", r).Get(ctx, nil)
+}
+
 func RegisterVault(r Registrar, cfg Config) {
+	r.RegisterWorkflowWithOptions(cellVaultPlacementFlow, workflow.RegisterOptions{Name: "cell_vault_placement_workflow"})
+	r.RegisterActivityWithOptions(placeCellVault, activity.RegisterOptions{Name: "cell_vault_placement"})
 	a := VaultActivities(cfg)
 	Register(r, a)
 	r.RegisterWorkflowWithOptions(retainedFlow, workflow.RegisterOptions{Name: Names.RetainedWorkflow})
