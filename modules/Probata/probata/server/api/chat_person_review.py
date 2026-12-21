@@ -33,6 +33,9 @@ def _view(db, row):
     history = previous.get("history") or []
     span = row.citation.spans[0]
     entries = resolve_mentions(row.exact_text, span.start, [m.model_dump() for m in row.mentions or []], registry(db))
+    from server.analysis.chat_claim_runs import mention_ref
+    for entry in entries:
+        entry["source_span_ref"] = mention_ref(row.id, row.citation.version_id, entry["start"], entry["end"])
     stamp = key([row.id, row.citation.model_dump(mode="json"), row.exact_text, entries, history])
     return dict(expected=stamp, items=entries, history=history, scanned=bool(previous.get("scan")),
                 editable=previous["status"] in ("pending", "deferred") and not previous["busy"])

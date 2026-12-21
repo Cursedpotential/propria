@@ -62,3 +62,24 @@ The shared checkout is behind main and contains overlapping changes. Preserve th
 
 ### BLOCKED ON OWNER
 No case dispositions have been supplied for these readings. Preserve signed human review. No owner action required to finish release coordination. Hold runtime replacements until the whole-chat operator releases the slot. After rollout verify the deployed picker, context link, candidate association options and review history. Continue with reversible registry merge review and background matching. Do not infer that a proposed identity is a confirmed participant.
+
+## Continuation P5-03-694d94298 · person review and source selectors
+
+- DEAD — No source or existing decision retired.
+- PIVOTED — Keep the manual baseline frozen at 15 sections. The separate whole-chat workflow reported 25/34, 198 candidates, 50 calls and zero failed windows at this check. Read the parent again before rollout.
+- RULINGS — Workbench Claims exposes the human queue. The backend ranks suggestions from approved identities. An explicit owner action can group or separate contact pairs in Analysis and undo the grouping. This does not approve contacts or change Reference. Restrict background scans to explicit existing extraction runs. No automated publication.
+- UNCOMMITTED — Preserve local concurrent changes. Commit 3545dd47d adds grouping and scan, 28ed51485 adds the inbox, 14b4d89cf preserves exact mention selectors and compares all ordered citation spans on replay. Compiled API 4946ade61 delivered, checksum and private registry verified. Source-only successor a2b19c8fa and worker e01364f89 prepared. Deployment held by 05. Recheck both parents.
+- BLOCKED ON OWNER — Actual dispositions and approval of disputed associations remain open. No owner decision required for release after operator clearance.
+
+### Verification and return path
+
+Three earlier approved runs, 43 eligible drafts, nine suggestions, two unresolved mentions and two exclamations in read-only preview. The revised comparison section had no matches. Production rollback exercised merge, separation, undo and cache save. The unique claim/person edge carried two independently addressable character ranges in a rolled-back graph write. No live owner decisions made. Verify Claims → Person review → Review with source and the exact original. Confirm review choices and history after an authorized action. Confirm a later independent edit survives undo. Historical alias applicability, graph/report invalidation, event reconciliation and Reference changes remain separate work.
+
+Configuration in the Platform API environment uses CHAT_ASSOCIATION_RUNS (comma-separated approved run IDs, empty disables), CHAT_ASSOCIATION_BATCH, CHAT_ASSOCIATION_INTERVAL_SECONDS, CHAT_PERSON_GROUP_REVIEW, CHAT_EXCLAMATIONS, CHAT_PERSON_MIN_CHARS, CHAT_PERSON_SIMILARITY and CHAT_MENTION_CONTEXT_WORDS. GET /v1/review/person-inbox lists outstanding occurrences. GET /v1/review/person-associations takes extraction_run_id. GET /v1/review/person-groups returns the projection and history. POST to its pair ID requires an owner, expected revision, reason and request ID. A reviewed mention and an unchecked mention of one person cannot share reviewed status. Only reviewed spans project on that edge in a mixed group. All proposals remain on the source candidate.
+
+### Remaining acceptance in the existing assignment
+
+1. Reconcile window receipts with 05, retaining exclusions, branch, prompts, actual route, output, failure and reuse counts. Inventory question/answer context and omitted material first. CAP-011–020 cover atomic assertions, context, recollection, observation, reports, inference, concessions, denials, corroboration and verification.
+2. CAP-031–040 cover profiles, identity, relationships, witness knowledge, interviews, comparisons, origins, custodians, knowledge at the time and witness preparation. Preserve uncertain clocks, roles, qualification and attribution. Test subsequent aliases against historical views.
+3. CAP-101 and CAP-104 measure source-grounded errors and disagreements. Check sentiment scope per holder, target and cue. Verify secondary evidence changes, omission handling, replay and correction alongside prior readings.
+4. Own the Conversation Analysis Packet. Supply event alternatives to Event Reconciliation, independent origin and contrary material to Evidence Assessment, disputed propositions to Issue Analysis, missing answers and custodians to Investigation Gaps, and dependency revisions to Change Impact. Route to 04 and 05 privately. WP01 ledger and WP03 people consume attributed readings directly. Supply WP02 chronology with time anchors, WP04 with attributed schedule accounts, WP05 with disputed claims, WP06 with record leads, WP07 with qualified theories and WP08 with exact citations. Keep legal decisions and release with their owners. Preserve all ten recipes and IC01–16. No evidence promotion.

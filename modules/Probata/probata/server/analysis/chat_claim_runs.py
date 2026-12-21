@@ -254,7 +254,7 @@ def _registry_mentions(db, candidates):
 def _reuse_readings(db, candidates, citation, run_id):
     """Preserve earlier dispositions and attach a new pass to an exact pending match."""
     rows = db.query(
-        "SELECT id, payload.citation.spans[0] AS span, payload.reading AS reading, status "
+        "SELECT id, payload.citation.spans AS spans, payload.reading AS reading, status "
         "FROM analysis_candidate WHERE source_kind = 'ai_conversation' AND package_id = $pkg "
         "AND payload.citation.occurrence_id = $occ AND payload.citation.version_id = $version "
         "AND payload.citation.generation_id = $gen AND payload.citation.plan_digest = $digest "
@@ -262,11 +262,11 @@ def _reuse_readings(db, candidates, citation, run_id):
         {"pkg": citation["package_id"], "occ": citation["occurrence_id"], "version": citation["version_id"],
          "gen": citation["generation_id"], "digest": citation["plan_digest"], "run": run_id},
     ).first()
-    existing = {key([r["span"], r["reading"]]): r for r in rows}
+    existing = {key([r["spans"], r["reading"]]): r for r in rows}
     replaced, supplemental, fresh = {}, [], []
     for item in candidates:
         payload = item["content"]["payload"]
-        match = existing.get(key([payload["citation"]["spans"][0], payload["reading"]]))
+        match = existing.get(key([payload["citation"]["spans"], payload["reading"]]))
         if not match:
             fresh.append(item)
             continue
@@ -446,11 +446,11 @@ IF $replayed = NONE {
                     IF $association.reviewed AND $association.revision = $approved_person.ref_rev {
                         RELATE $claim->mentions->$person SET status = 'reviewed',
                             basis = 'Owner reviewed source mention and approved identity revision',
-                            source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
+                            source_span_refs = $association.spans, run_ref = $claim_content.run_ref;
                     } ELSE IF !$association.reviewed {
                         RELATE $claim->mentions->$person SET status = 'proposed',
                             basis = 'Registered name in approved source span, identity unconfirmed',
-                            source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
+                            source_span_refs = $association.spans, run_ref = $claim_content.run_ref;
                     };
                 };
             };
@@ -507,6 +507,51 @@ def _typed_fields(candidate, statement):
     raise ValueError("Unsupported chat candidate type")
 
 
+def mention_ref(candidate_id, version, start, end):
+    """Character selector on the candidate's versioned original field, end exclusive.
+
+    Resolve the candidate through Review, then match the two literal offsets
+    on person-matches. The candidate citation supplies the turn and field.
+    """
+    return ref("analysis/main", f"analysis_candidate:{candidate_id}#char={start},{end}", version)
+
+
+def _people(payload, candidate_id, version, text):
+    # mentions_pair is unique by claim/person. Preserve every applicable
+    # occurrence on the edge. A reviewed link never upgrades an unchecked one.
+    spans = payload["citation"]["spans"]
+    if len(spans) != 1:
+        return []
+    base = spans[0]["start"]
+    latest = {(r["start"], r["end"]): r for r in payload.get("person_reviews") or []}
+    proposals = {(m["start"], m["end"]): m for m in payload.get("mentions") or []
+                 if m["label"] != "EXCLAMATION" and len(m.get("person_ids") or []) == 1}
+    by_person = {}
+    for start, end in sorted(proposals.keys() | latest.keys()):
+        choice = latest.get((start, end))
+        if choice:
+            if choice["choice"] != "link":
+                continue
+            person, revision = choice["person_id"], choice["selected"]["revision"]
+            spelling = choice["spelling"]
+        else:
+            m = proposals[start, end]
+            person, revision, spelling = m["person_ids"][0], None, m["text"]
+        if not base <= start < end <= spans[0]["end"] or text[start-base:end-base] != spelling:
+            raise ValueError("Person mention no longer matches the cited source")
+        by_person.setdefault(person, {}).setdefault(revision, []).append(
+            mention_ref(candidate_id, version, start, end))
+    people = []
+    for person, groups in sorted(by_person.items()):
+        reviewed = [rev for rev in groups if rev is not None]
+        if len(reviewed) > 1:
+            raise ValueError("Review conflicting person revisions before publication")
+        revision = reviewed[0] if reviewed else None
+        people.append(dict(ref=record_id("person", person), revision=revision,
+                           reviewed=revision is not None, spans=groups[revision]))
+    return people
+
+
 def publication(candidate: dict, candidate_id: str, moment: datetime, decision, edit: str | None) -> dict:
     """Materialize a claim as an attributed assertion and retain its immutable first revision."""
     anchor = candidate["context_anchors"][0]
@@ -550,14 +595,9 @@ def publication(candidate: dict, candidate_id: str, moment: datetime, decision, 
     payload = candidate["payload"]
     related = payload.get("account_id") if table == "event" else payload.get("event_id")
     # Ignore superseded decisions only in this projection. The candidate retains all versions.
-    latest = {(r["start"], r["end"]): r for r in payload.get("person_reviews") or []}
-    people = {m["person_ids"][0] for m in payload.get("mentions", [])
-              if len(m.get("person_ids", [])) == 1 and (m["start"], m["end"]) not in latest}
-    reviewed = {r["person_id"]: r["selected"]["revision"] for r in latest.values() if r["choice"] == "link"}
-    people.update(reviewed)
     return {
         "related": record_id("analysis_candidate", related) if related else None,
-        "people": [{"ref": record_id("person", person), "revision": reviewed.get(person), "reviewed": person in reviewed} for person in sorted(people)],
+        "people": _people(payload, candidate_id, anchor["version_id"], candidate["exact_text"]),
         "claim": claim, "item_table": table, "revision": revision, "snapshot": snapshot,
         "prior_revision": record_id("item_revision", [claim, 1]) if prior else None, "prior_content": prior,
         "claim_content": content, "snapshot_content": {"as_of": datetime_value(moment),
