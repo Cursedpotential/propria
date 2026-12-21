@@ -4,7 +4,6 @@ import (
 	"crypto/sha256"
 	"crypto/subtle"
 	"encoding/hex"
-	"fmt"
 	"io"
 	"log"
 	"net"
@@ -14,6 +13,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -154,20 +154,11 @@ type mountedIdentity struct {
 
 func approvedMount(root string, fd uintptr, expected [sha256.Size]byte, requireSMB bool) (mountedIdentity, bool) {
 	var result mountedIdentity
-	info, err := os.ReadFile(fmt.Sprintf("/proc/self/fdinfo/%d", fd))
-	if err != nil {
+	var stat unix.Statx_t
+	if err := unix.Statx(int(fd), "", unix.AT_EMPTY_PATH|unix.AT_STATX_DONT_SYNC, unix.STATX_MNT_ID, &stat); err != nil || stat.Mask&unix.STATX_MNT_ID == 0 {
 		return result, false
 	}
-	mountID := ""
-	for _, line := range strings.Split(string(info), "\n") {
-		if value, found := strings.CutPrefix(line, "mnt_id:"); found {
-			mountID = strings.TrimSpace(value)
-			break
-		}
-	}
-	if mountID == "" {
-		return result, false
-	}
+	mountID := strconv.FormatUint(stat.Mnt_id, 10)
 	contents, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return result, false

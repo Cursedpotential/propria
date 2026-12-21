@@ -65,7 +65,7 @@ services:
     depends_on:
     - holdings-provider-broker
   holdings-provider-broker:
-    image: propria-holdings-provider-broker:ovh-20261209-36b754c
+    image: ${HOLDINGS_PROVIDER_BROKER_IMAGE:-propria-holdings-provider-broker:ovh-20261209-36b754c}
     pull_policy: never
     restart: unless-stopped
     env_file:

@@ -100,21 +100,16 @@ func restrictLocalAccess(root uintptr, desktop bool) error {
 	if err := addLocalRule(fd, root, allowed); err != nil {
 		return err
 	}
-	// Only this worker's mount identity bookkeeping is needed outside the root.
-	for _, path := range []string{"/proc/self/mountinfo", "/proc/self/fdinfo"} {
-		handle, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		rights := uint64(unix.LANDLOCK_ACCESS_FS_READ_FILE)
-		if path == "/proc/self/fdinfo" {
-			rights = readAccess
-		}
-		err = addLocalRule(fd, handle.Fd(), rights)
-		handle.Close()
-		if err != nil {
-			return err
-		}
+	// The opened directory supplies its mount ID directly. Only mountinfo
+	// is needed outside the root to compare that ID with the approved mount.
+	mountinfo, err := os.Open("/proc/self/mountinfo")
+	if err != nil {
+		return err
+	}
+	err = addLocalRule(fd, mountinfo.Fd(), unix.LANDLOCK_ACCESS_FS_READ_FILE)
+	mountinfo.Close()
+	if err != nil {
+		return err
 	}
 	if desktop {
 		// The Desktop uploader is an existing-service child process. Read
