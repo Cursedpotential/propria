@@ -163,6 +163,9 @@ class StudioMount:
             from server.studio.filesystem import register_filesystem
 
             register_filesystem(app, placement)
+            from server.studio.file_browser import register_file_browser
+
+            register_file_browser(app, env)
             # Approvals run as a Temporal workflow (S4, Claude Code · Opus 5.5 · 2026-11-16).
             from server.studio.approvals import register_proposal_workflow
 

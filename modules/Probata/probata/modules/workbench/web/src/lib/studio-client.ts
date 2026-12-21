@@ -129,6 +129,8 @@ export interface StudioScanRoot {
   id: string;
   name: string;
   exists: boolean;
+  can_adopt?: boolean;
+  start_here?: boolean;
 }
 /** One folder or file in a root (`GET /tree`). */
 export interface StudioTreeEntry {
@@ -302,8 +304,14 @@ export const studioApi = {
   /** List the authorized scan roots. */
   roots: (signal?: AbortSignal) => studioRequest<StudioScanRoot[]>("/scan-roots", { signal }),
   /** List one folder of a root, subfolders first. Read-only, one directory read. */
+  fileBrowserRoots: (signal?: AbortSignal) => studioRequest<StudioScanRoot[]>("/file-browser/roots", { signal }),
+  fileBrowserOpen: (root: string, path: string) =>
+    "/api/studio/api/file-browser/open?" + new URLSearchParams({ root, path }),
   tree: (root: string, path: string, signal?: AbortSignal) =>
-    studioRequest<StudioTreeListing>(`/tree?${new URLSearchParams({ root, path })}`, { signal }),
+    studioRequest<StudioTreeListing>(
+      `${root.startsWith("filestash:") ? "/file-browser/tree" : "/tree"}?${new URLSearchParams({ root, path })}`,
+      { signal }
+    ),
   /** Inspect one authorized vault file or archive without a discovered package. */
   vaultFileTree: (root: string, path: string, signal?: AbortSignal) =>
     studioRequest<StudioPackageTree>(`/vault/tree?${new URLSearchParams({ root, path })}`, { signal }),

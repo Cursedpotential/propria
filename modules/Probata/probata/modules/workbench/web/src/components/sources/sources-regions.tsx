@@ -3,35 +3,27 @@
 import "@/donors/dremio/dremio.css";
 import "@/components/studio/studio.css";
 import "./sources.css";
-import { useEffect, useId, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
-import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useId, useMemo, useState, type Dispatch, type SetStateAction } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { File, Folder } from "lucide-react";
 import ResourceTree from "@/donors/dremio/resource-tree";
 import type { DremioNode } from "@/donors/dremio/resource-tree-utils";
 import type { PageItem } from "@/donors/dremio/tree-node";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
-import { studioApi, studioKeys, type StudioCandidateSummary } from "@/lib/studio-client";
-import { proposalApi, type SelectedItem } from "@/lib/studio-membership-client";
-import { searchLane } from "@/lib/search-client";
-import { SEARCH_SCOPES, formatSize, type LaneKind, type SearchRow, type SearchScope } from "@/lib/search-model";
+import { studioApi, studioKeys, type StudioScanRoot, type StudioTreeEntry } from "@/lib/studio-client";
+import type { SelectedItem } from "@/lib/studio-membership-client";
+import { formatSize } from "@/lib/search-model";
 import { INTAKE_PARAMS, studioNodeId } from "@/components/studio/studio-adapter";
 import { useStudioTree } from "@/components/studio/use-studio-tree";
-import {
-  CandidateMembership,
-  CandidatePackagePicker,
-  CreateBlocks,
-  PackageMembership,
-  type PackageDraft,
-} from "./create-blocks";
+import { CreateBlocks, PackageMembership, type PackageDraft } from "./create-blocks";
 import { ContainerDetail } from "./container-detail";
 import { ContainersListing } from "./containers-listing";
 import { StudioPackageView, StudioVaultFile } from "@/components/studio/package-view";
-import { SearchInspector } from "@/app/search/search-inspector";
 
 export const DATA_MODE_PARAM = "src_data";
 const PACKAGE_PARAM = "studio_package";
-const DATA_MODES = { browse: "Browse", search: "Search", cells: "Cells" } as const;
+const DATA_MODES = { browse: "Files", cells: "Cells" } as const;
 type DataMode = keyof typeof DATA_MODES;
 
 interface PackageActions {
@@ -43,18 +35,13 @@ interface PackageActions {
 const selectionPath = ({ root_id, path }: SelectedItem) => `${root_id}/${path}`.replace(/\/$/, "");
 
 /** Keeps picker state, Package drafts and the destination Cell while changing modes. */
-export function SourcesScreen() {
+export function SourcesScreen({ active = true }: { active?: boolean } = {}) {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const containerId = params.get(INTAKE_PARAMS.container);
   const packageId = params.get(PACKAGE_PARAM);
   const requestedMode = params.get(DATA_MODE_PARAM);
-  const mode: DataMode =
-    requestedMode === "search" || requestedMode === "cells" || requestedMode === "browse"
-      ? requestedMode
-      : containerId
-        ? "cells"
-        : "browse";
+  const mode: DataMode = requestedMode === "cells" || (!requestedMode && containerId) ? "cells" : "browse";
   const go = (changes: Record<string, string | null>) => navigate.push(intakeWorkspaceHref(params, changes));
   const [visited, setVisited] = useState(() => new Set([mode]));
   if (!visited.has(mode)) setVisited(new Set([...visited, mode]));
@@ -67,9 +54,8 @@ export function SourcesScreen() {
   const setDrafts: Dispatch<SetStateAction<PackageDraft[]>> = (next) =>
     setPackageDrafts((current) => ({ ...current, drafts: typeof next === "function" ? next(current.drafts) : next }));
   const setOpenKey = (key: string | null) => setPackageDrafts((current) => ({ ...current, openKey: key }));
-  const [candidates, setCandidates] = useState<Map<string, StudioCandidateSummary>>(new Map());
   const open = drafts.find((d) => d.key === openKey) ?? null;
-  const selectedPackages = drafts.filter((draft) => draft.items.length > 0).length + candidates.size;
+  const selectedPackages = drafts.filter((draft) => draft.items.length > 0).length;
   const toCreate = () => {
     const title = document.getElementById("src-create-title");
     title?.focus({ preventScroll: true });
@@ -133,17 +119,8 @@ export function SourcesScreen() {
       ))}
     </nav>
   );
-  const [revealFolder, setRevealFolder] = useState<{ root: string; path: string } | null>(null);
-  const candidatePicker = (
-    <CandidatePackagePicker
-      picked={candidates}
-      onPick={setCandidates}
-      folder={params.get(INTAKE_PARAMS.path) ?? ""}
-      root={params.get(INTAKE_PARAMS.root) ?? ""}
-    />
-  );
   return (
-    <div className="src-screen dremio-ui" data-sources-mode="concept-02" data-sources-layout="reviewed">
+    <div className="src-screen dremio-ui" data-sources-mode="filesystem">
       <header className="src-header">
         <h1>Sources</h1>
         {pickerControls}
@@ -153,81 +130,44 @@ export function SourcesScreen() {
               {selectedPackages} {selectedPackages === 1 ? "Package" : "Packages"} selected
             </span>
             <button type="button" className="pw-button" onClick={toCreate}>
-              Go to placement
+              Choose Cell
             </button>
           </div>
         )}
       </header>
       <div className="src-concept" hidden={mode === "cells"}>
-        {visited.has("search") && (
-          <DataSearch
-            active={mode === "search"}
-            actions={actions}
-            candidates={candidatePicker}
-            onOpenFolder={(root, path) => {
-              setRevealFolder({ root, path });
-              void go({
-                [DATA_MODE_PARAM]: "browse",
-                [INTAKE_PARAMS.root]: root,
-                [INTAKE_PARAMS.path]: path,
-                [INTAKE_PARAMS.file]: null,
-              });
-            }}
-          />
-        )}
         {visited.has("browse") && (
-          <DataBrowse
-            moveRevision={moveRevision}
-            active={mode === "browse"}
-            actions={actions}
-            candidates={candidatePicker}
-            picks={open?.items.length ?? 0}
-            revealFolder={revealFolder}
-          />
+          <DataBrowse moveRevision={moveRevision} active={active && mode === "browse"} actions={actions} />
         )}
-        <section className="src-region src-concept__members" aria-labelledby="src-members-title">
-          <div className="src-region__bar">
-            <h2 id="src-members-title">Package membership</h2>
-            <button type="button" className="pw-button" onClick={() => newDraft([])}>
-              New Package
-            </button>
-          </div>
-          {drafts.length === 0 && candidates.size === 0 && (
-            <p className="studio-muted">Check files or folders in the picker to start a Package.</p>
-          )}
-          <PackageMembership drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
-          {[...candidates.values()].map((candidate) => (
-            <CandidateMembership
-              key={candidate.candidate_package_id}
-              candidate={candidate}
-              onRemove={() =>
-                setCandidates((current) => {
-                  const next = new Map(current);
-                  next.delete(candidate.candidate_package_id);
-                  return next;
-                })
-              }
-            />
-          ))}
-        </section>
-        <section className="src-region src-concept__placement" aria-labelledby="src-create-title">
-          <div className="src-region__bar">
-            <h2 id="src-create-title" tabIndex={-1}>
-              Cell and placement
-            </h2>
-          </div>
-          <CreateBlocks
-            onPlaced={() => setMoveRevision((value) => value + 1)}
-            target={target}
-            onTarget={setTarget}
-            drafts={drafts}
-            onDrafts={setDrafts}
-            onOpen={setOpenKey}
-            picked={candidates}
-            onPick={setCandidates}
-            onOpenPackage={openCell}
-          />
-        </section>
+        {(drafts.length > 0 || target) && (
+          <>
+            <section className="src-region src-concept__members" aria-label="Package selection">
+              <div className="src-region__bar">
+                <h2>Package</h2>
+                <button type="button" className="pw-button" onClick={() => newDraft([])}>
+                  New Package
+                </button>
+              </div>
+              <PackageMembership drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
+            </section>
+            <section className="src-region src-concept__placement" aria-labelledby="src-create-title">
+              <div className="src-region__bar">
+                <h2 id="src-create-title" tabIndex={-1}>
+                  Cell and placement
+                </h2>
+              </div>
+              <CreateBlocks
+                onPlaced={() => setMoveRevision((value) => value + 1)}
+                target={target}
+                onTarget={setTarget}
+                drafts={drafts}
+                onDrafts={setDrafts}
+                onOpen={setOpenKey}
+                onOpenPackage={openCell}
+              />
+            </section>
+          </>
+        )}
       </div>
       {visited.has("cells") && (
         <div className="src-cells" hidden={mode !== "cells"}>
@@ -331,331 +271,87 @@ function CellsDetail({
   );
 }
 
-function locateSource(path: string) {
-  return queryOptions({
-    queryKey: ["studio", "locate", path],
-    queryFn: ({ signal }) => proposalApi.locate(path, signal),
-    retry: false,
-    staleTime: 60_000,
-  });
-}
-
-function SearchPackageCheck({ path, actions, name }: { path: string; actions: PackageActions; name: string }) {
-  const client = useQueryClient();
-  const located = useQuery({ ...locateSource(path), enabled: false });
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState("");
-  const item = located.data;
-  const parent = item && actions.parent(item);
-  const folder = parent?.split("/").at(-1);
-  const label = folder ? `${name} included by ${folder}` : `Include ${name} in Package`;
-
-  const toggle = async (checked: boolean) => {
-    setError("");
-    if (!checked && item) {
-      actions.pick(item, false);
-      return;
-    }
-    setPending(true);
-    try {
-      const { root_id, path: selectedPath } = await client.fetchQuery(locateSource(path));
-      const source = { root_id, path: selectedPath };
-      if (!actions.parent(source)) actions.pick(source, checked);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : "Could not locate source");
-    } finally {
-      setPending(false);
-    }
-  };
-
-  return (
-    <span className="src-package-check">
-      <input
-        type="checkbox"
-        checked={!!(item && (actions.direct(item) || parent))}
-        disabled={!!parent || pending}
-        aria-label={label}
-        onChange={(event) => void toggle(event.target.checked)}
-      />
-      {folder && <small>Included by {folder}</small>}
-      {pending && <small role="status">Locating…</small>}
-      {error && (
-        <small className="studio-error" role="alert">
-          {name}: {error}
-        </small>
-      )}
-    </span>
-  );
-}
-
-function SourcePreview({ active, children }: { active: boolean; children?: ReactNode }) {
-  const title = useId();
-  return (
-    <section className="src-region src-concept__preview" aria-labelledby={title} hidden={!active}>
-      <div className="src-region__bar">
-        <h2 id={title}>Source preview</h2>
-      </div>
-      {children || <p className="studio-muted">Open a file or folder to inspect it.</p>}
-    </section>
-  );
-}
-
-/** Region B, Search: file names and paths through the search tool (`GET /api/intake/discovery/search`, names lane).
- * Inputs: the typed words. Output: a table of Name, Path, Kind and Size; a selected row shows its preview beside the table
- * and can be checked into the draft. Effects: one read per submit; one locate read per selected row; read-only.
- */
-const SOURCE_EXTENSIONS = [
-  "xml",
-  "json",
-  "jsonl",
-  "md",
-  "html",
-  "csv",
-  "txt",
-  "pdf",
-  "docx",
-  "xlsx",
-  "zip",
-  "jpg",
-  "png",
-  "mp3",
-  "mp4",
-];
-
-function SourceTypeSelect({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return (
-    <select value={value} onChange={(event) => onChange(event.target.value)}>
-      <option value="">All types</option>
-      {SOURCE_EXTENSIONS.map((type) => (
-        <option key={type} value={type}>
-          {type.toUpperCase()}
-        </option>
-      ))}
-    </select>
-  );
-}
-
-function DataSearch({
-  active,
+function FolderFiles({
+  root,
+  path,
+  onOpen,
   actions,
-  candidates,
-  onOpenFolder,
-}: PickerPanels & {
-  onOpenFolder: (root: string, path: string) => void;
+}: {
+  root: StudioScanRoot;
+  path: string;
+  onOpen: (entry: StudioTreeEntry) => void;
+  actions: PackageActions;
 }) {
-  const title = useId();
-  const [text, setText] = useState("");
-  const [scope, setScope] = useState<SearchScope>("file_system");
-  const [kind, setKind] = useState<LaneKind>("names");
-  const [submitted, setSubmitted] = useState({ query: "", scope, kind });
-  const [extension, setExtension] = useState("");
-  const byType = scope === "external" && kind === "names";
-  const result = useQuery({
-    queryKey: ["sources-search", submitted],
-    queryFn: ({ signal }) => searchLane(submitted.query, submitted.kind, 100, signal, "good", submitted.scope),
-    enabled: !!submitted.query,
-    retry: false,
-    staleTime: 30_000,
+  const listing = useQuery({
+    queryKey: studioKeys.tree(root.id, path),
+    queryFn: ({ signal }) => studioApi.tree(root.id, path, signal),
   });
-  const rows = result.data?.items ?? [];
-  const unavailable = Object.entries(result.data?.scope_status ?? {})
-    .filter(([, status]) => !status.available)
-    .map(([name]) => SEARCH_SCOPES[name as SearchScope] ?? name);
-  const [selected, setSelected] = useState<SearchRow | null>(null);
-  const locate = !!selected && !selected.open_url;
-  const located = useQuery({
-    ...locateSource(selected?.path ?? ""),
-    enabled: locate,
-  });
+  const [visible, setVisible] = useState(100);
+  const entries = listing.data?.entries ?? [];
   return (
     <>
-      <section className="src-region src-concept__picker" aria-labelledby={title} hidden={!active}>
-        <div className="src-region__bar">
-          <h2 id={title}>Search files and folders</h2>
-        </div>
-        <form
-          className="src-search"
-          role="search"
-          onSubmit={(event) => {
-            event.preventDefault();
-            const term = text.trim();
-            const query = byType && extension
-              ? ["*." + extension, term.replace(/^\*\.[a-z0-9]+(?:\s+|$)/i, "")].filter(Boolean).join(" ")
-              : term;
-            setSubmitted({ query, scope, kind });
-            setSelected(null);
-          }}
-        >
-          <input
-            type="search"
-            aria-label="Search"
-            placeholder="Search"
-            value={text}
-            onChange={(event) => setText(event.target.value)}
-          />
-          <label>
-            Search in
-            <select value={scope} onChange={(event) => {
-              const next = event.target.value as SearchScope;
-              setScope(next);
-              if (next === "analysis") setKind("vectors");
-            }}>
-              {Object.entries(SEARCH_SCOPES).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-            </select>
-          </label>
-          <label>
-            Match
-            <select value={kind} onChange={(event) => setKind(event.target.value as LaneKind)}>
-              <option value="names" disabled={scope === "analysis"}>Name or path</option>
-              <option value="vectors">Content</option>
-            </select>
-          </label>
-          {byType && (
-            <label>
-              Type
-              <SourceTypeSelect value={extension} onChange={setExtension} />
-            </label>
-          )}
-          <button type="submit" className="pw-button" disabled={!text.trim() && !(byType && extension)}>
-            Search
-          </button>
-        </form>
-        {result.isFetching && (
-          <p role="status" className="studio-muted">
-            Searching…
-          </p>
-        )}
-        {result.isError && (
-          <p role="alert" className="studio-error">
-            {result.error instanceof Error ? result.error.message : "Search failed"}
-          </p>
-        )}
-        {unavailable.length > 0 && <p role="status" className="studio-muted">Unavailable: {unavailable.join(", ")}</p>}
-        {result.data && !rows.length && <p className="studio-muted">No matches.</p>}
-        {rows.length > 0 && (
-          <ul className="src-result-list" aria-label="Search results">
-            {rows.map((row) => {
-              const isSelected = selected?.path === row.path;
-              const name = row.filename || row.name || row.path;
-              const Icon = row.kind === "directory" ? Folder : File;
-              return (
-                <li key={row.id ?? row.path} data-current={isSelected}>
-                  {row.kind !== "record" && <SearchPackageCheck path={row.path} actions={actions} name={name} />}
-                  <button type="button" aria-pressed={isSelected} onClick={() => setSelected(row)}>
-                    <Icon size={16} aria-hidden="true" />
-                    <span>
-                      <strong>{name}</strong>
-                      <small title={row.path}>{row.path}</small>
-                    </span>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-        {active && candidates}
-      </section>
-      <SourcePreview active={active}>
-        {selected && (
-          <div className="src-concept__preview-body">
-            {located.data && (
-              <button
-                type="button"
-                className="pw-button"
-                onClick={() => {
-                  const source = located.data;
-                  if (!source) return;
-                  const { root_id: root, path } = source;
-                  onOpenFolder(root, path.split("/").slice(0, -1).join("/"));
-                }}
-              >
-                Open parent folder
-              </button>
-            )}
-            {located.data?.kind === "file" && (
-              <StudioVaultFile
-                compact
-                key={`${located.data.root_id}:${located.data.path}`}
-                root={located.data.root_id}
-                path={located.data.path}
-                onClose={() => setSelected(null)}
-              />
-            )}
-            {located.data?.kind === "directory" && (
-              <FolderPreview root={located.data.root_id} path={located.data.path} onClose={() => setSelected(null)} />
-            )}
-            {locate && located.isPending && <p role="status">Locating source…</p>}
-            {(selected.open_url || located.isError) && (
-              <SearchInspector
-                key={selected.path}
-                entry={{ row: selected, chunks: 1 }}
-                lane={submitted.kind}
-                onClose={() => setSelected(null)}
-              />
-            )}
-          </div>
-        )}
-      </SourcePreview>
-    </>
-  );
-}
-
-/** A folder's listing in the preview pane: names, kinds and sizes of its direct entries (`GET /tree`; read-only). */
-function FolderPreview({ root, path, onClose }: { root: string; path: string; onClose: () => void }) {
-  const listing = useQuery({ queryKey: studioKeys.tree(root, path), queryFn: () => studioApi.tree(root, path) });
-  const [visible, setVisible] = useState(60);
-  const entries = listing.data?.entries.filter((entry) => !entry.name.startsWith(".")) ?? [];
-  return (
-    <div className="src-folder-preview">
-      <div className="studio-toolbar">
-        <strong className="studio-ellipsis" title={`${root}/${path}`}>
-          {path.split("/").at(-1) || root}
-        </strong>
-        <button type="button" className="pw-button" onClick={onClose}>
-          Close
-        </button>
-      </div>
-      {listing.isPending && <p role="status">Loading…</p>}
+      {listing.isPending && <p role="status">Loading files…</p>}
       {listing.error && (
-        <p role="alert" className="studio-error">
-          {listing.error.message}
-        </p>
+        <div role="alert" className="studio-error">
+          {listing.error.message}{" "}
+          <button type="button" className="pw-button" onClick={() => void listing.refetch()}>
+            Retry
+          </button>
+        </div>
       )}
-      {listing.data && (
-        <>
-          <p className="studio-muted">
-            {listing.data.count.toLocaleString()} {listing.data.count === 1 ? "entry" : "entries"}
-          </p>
-          <ul className="src-folder-entries" aria-label="Folder contents">
+      {listing.data && !entries.length && <p className="studio-muted">This folder is empty.</p>}
+      {entries.length > 0 && (
+        <table className="src-file-table">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Size</th>
+            </tr>
+          </thead>
+          <tbody>
             {entries.slice(0, visible).map((entry) => {
               const Icon = entry.kind === "dir" ? Folder : File;
+              const item = { root_id: root.id, path: entry.path };
+              const parent = actions.parent(item);
               return (
-                <li key={entry.path}>
-                  <Icon size={16} aria-hidden="true" />
-                  <span title={entry.path}>{entry.name}</span>
-                  {entry.size !== null && <small>{formatSize(entry.size)}</small>}
-                </li>
+                <tr key={entry.path}>
+                  <td>
+                    <div className="src-file-name">
+                      {root.can_adopt !== false && (
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${entry.name}`}
+                          checked={!!parent || actions.direct(item)}
+                          disabled={!!parent}
+                          onChange={(event) => actions.pick(item, event.target.checked)}
+                        />
+                      )}
+                      <Icon size={16} aria-hidden="true" />
+                      <button type="button" className="studio-link" title={entry.name} onClick={() => onOpen(entry)}>
+                        {entry.name}
+                      </button>
+                    </div>
+                  </td>
+                  <td>{entry.size === null ? "—" : formatSize(entry.size)}</td>
+                </tr>
               );
             })}
-          </ul>
-          {entries.length > visible && (
-            <button type="button" className="pw-button" onClick={() => setVisible(visible + 60)}>
-              Show more entries
-            </button>
-          )}
-        </>
+          </tbody>
+        </table>
+      )}
+      {entries.length > visible && (
+        <button type="button" className="pw-button" onClick={() => setVisible(visible + 100)}>
+          Show more files
+        </button>
       )}
       {listing.data?.truncated && (
         <p role="status" className="studio-muted">
-          Listing truncated.
+          This folder listing was truncated.
         </p>
       )}
-    </div>
+    </>
   );
 }
-
-type PickerPanels = { active: boolean; actions: PackageActions; candidates: ReactNode };
-const TREE_PAGE_SIZE = 80;
 
 function treeItem(node: DremioNode): SelectedItem {
   return { root_id: String(node.meta?.root ?? ""), path: String(node.meta?.path ?? "") };
@@ -665,174 +361,163 @@ function DataBrowse({
   moveRevision,
   active,
   actions,
-  candidates,
-  picks,
-  revealFolder,
-}: PickerPanels & {
-  picks: number;
+}: {
   moveRevision: number;
-  revealFolder: { root: string; path: string } | null;
+  active: boolean;
+  actions: PackageActions;
 }) {
   const title = useId();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
-  const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: () => studioApi.roots() });
-  const { tree, toggle, reveal, retry, isExpanded, loading, truncated } = useStudioTree(roots.data, moveRevision);
-  const [extension, setExtension] = useState("");
-  const [location, setLocation] = useState(() => params.get(INTAKE_PARAMS.root) ?? "");
-  const [hidden, setHidden] = useState(false);
-  const [branchLimits, setBranchLimits] = useState<Record<string, number>>({});
+  const roots = useQuery({ queryKey: studioKeys.roots(), queryFn: ({ signal }) => studioApi.roots(signal) });
+  const storage = useQuery({
+    queryKey: [...studioKeys.roots(), "filestash"],
+    queryFn: ({ signal }) => studioApi.fileBrowserRoots(signal),
+    retry: false,
+  });
+  const locations = useMemo(() => [...(storage.data ?? []), ...(roots.data ?? [])], [storage.data, roots.data]);
+  const { tree, toggle, reveal, retry, isExpanded, loading } = useStudioTree(locations, moveRevision);
   const rootId = params.get(INTAKE_PARAMS.root) ?? "";
   const path = params.get(INTAKE_PARAMS.path) ?? "";
   const file = params.get(INTAKE_PARAMS.file);
-  const currentRoot = roots.data?.find((root) => root.id === rootId && root.exists);
-  const go = (changes: Record<string, string | null>) => void navigate.replace(intakeWorkspaceHref(params, changes));
+  const currentRoot = locations.find((root) => root.id === rootId);
+  const selectedId = studioNodeId(rootId, path);
+  const [limits, setLimits] = useState<Record<string, number>>({});
+  const pages: Record<string, PageItem> = {};
 
-  const [initialLocation] = useState(() => ({ root: rootId, path }));
-  const [lastReveal, setLastReveal] = useState(revealFolder);
-  if (revealFolder && revealFolder !== lastReveal) {
-    setLastReveal(revealFolder);
-    if (location && location !== revealFolder.root) setLocation(revealFolder.root);
-  }
-  const linkedLocation = revealFolder ?? initialLocation;
-  const linkedRoot = roots.data?.find((root) => root.id === linkedLocation.root && root.exists);
   useEffect(() => {
-    if (linkedRoot) reveal(linkedRoot, linkedLocation.path);
-  }, [linkedRoot, linkedLocation.path, reveal]);
+    if (active && currentRoot?.exists) reveal(currentRoot, path);
+  }, [active, currentRoot, path, reveal]);
 
-  const matches = (node: DremioNode) =>
-    (hidden || !node.name.startsWith(".")) &&
-    (node.meta?.kind !== "file" || !extension || node.name.toLowerCase().endsWith("." + extension));
-  const pageItems: Record<string, PageItem> = {};
-  const focusedPath = file ?? path;
-  function pageBranch(node: DremioNode): DremioNode {
+  const initialRoot = active && !rootId ? locations.find((root) => root.exists && root.start_here) : null;
+  useEffect(() => {
+    if (!initialRoot) return;
+    void navigate.replace(
+      intakeWorkspaceHref(params, {
+        [INTAKE_PARAMS.root]: initialRoot.id,
+        [INTAKE_PARAMS.path]: null,
+        [INTAKE_PARAMS.file]: null,
+      })
+    );
+  }, [initialRoot, navigate, params]);
+
+  function folders(node: DremioNode): DremioNode {
     if (!node.resources) return node;
-    const children = node.resources.filter(matches);
-    const limit = branchLimits[node.id] ?? TREE_PAGE_SIZE;
+    const children = node.resources.filter((entry) => entry.meta?.kind !== "file");
+    const limit = limits[node.id] ?? 80;
     const shown = children.slice(0, limit);
     if (children.length > limit) {
-      pageItems[node.id] = { hasMore: true, loadingMore: false };
-      const linked = children.slice(limit).find((child) => {
-        const item = treeItem(child);
-        return item.root_id === rootId && (focusedPath === item.path || focusedPath.startsWith(item.path + "/"));
+      pages[node.id] = { hasMore: true, loadingMore: false };
+      const selected = children.slice(limit).find((entry) => {
+        const item = treeItem(entry);
+        return item.root_id === rootId && (item.path === path || path.startsWith(item.path + "/"));
       });
-      if (linked) shown.push(linked);
+      if (selected) shown.push(selected);
     }
-    return { ...node, resources: shown.map(pageBranch) };
+    return { ...node, resources: shown.map(folders) };
   }
 
-  const selectedId = rootId ? studioNodeId(rootId, file ?? path) : undefined;
-  const visibleTree = tree.filter((node) => !location || node.meta?.root === location).map(pageBranch);
-  const note = selectedId ? truncated[studioNodeId(rootId, path)] : undefined;
-  const selectNode = (node: DremioNode) => {
-    if (node.meta?.exists === false) return;
-    const item = treeItem(node);
-    const isFile = node.meta?.kind === "file";
-    go({
-      [INTAKE_PARAMS.root]: item.root_id,
-      [INTAKE_PARAMS.path]: isFile ? item.path.split("/").slice(0, -1).join("/") : item.path,
-      [INTAKE_PARAMS.file]: isFile ? item.path : null,
-    });
-  };
-  const closePreview = () => go({ [INTAKE_PARAMS.root]: null, [INTAKE_PARAMS.path]: null, [INTAKE_PARAMS.file]: null });
-
+  const open = (root: string, folder: string, selected: string | null = null) =>
+    void navigate.push(
+      intakeWorkspaceHref(params, {
+        [DATA_MODE_PARAM]: "browse",
+        [INTAKE_PARAMS.root]: root,
+        [INTAKE_PARAMS.path]: folder,
+        [INTAKE_PARAMS.file]: selected,
+      })
+    );
+  const parts = path.split("/").filter(Boolean);
   return (
     <>
       <section className="src-region src-concept__picker" aria-labelledby={title} hidden={!active}>
         <div className="src-region__bar">
-          <h2 id={title}>Browse files and folders</h2>
-        </div>
-        <div className="src-picker-filters">
-          <label>
-            Type
-            <SourceTypeSelect value={extension} onChange={setExtension} />
-          </label>
-          <label>
-            Location
-            <select
-              value={location}
-              onChange={(event) => {
-                const root = roots.data?.find((entry) => entry.id === event.target.value);
-                setLocation(event.target.value);
-                if (root?.exists) reveal(root, "");
-              }}
-            >
-              <option value="">All</option>
-              {roots.data?.map((root) => (
-                <option key={root.id} value={root.id}>
-                  {root.name}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <div className="src-picker-status">
-          <span role="status">
-            {picks} {picks === 1 ? "manual pick" : "manual picks"}
-          </span>
-          <label>
-            <input type="checkbox" checked={hidden} onChange={(event) => setHidden(event.target.checked)} /> Hidden
-            files
-          </label>
+          <h2 id={title}>Locations</h2>
         </div>
         <div className="src-browse__tree">
           <ResourceTree
             compact
-            resourceTree={visibleTree}
-            isLoading={roots.isLoading}
-            loadError={roots.error instanceof Error ? roots.error.message : undefined}
-            onRetry={() => void roots.refetch()}
-            emptyText="No source locations available."
+            resourceTree={tree.map(folders)}
+            isLoading={roots.isPending && storage.isPending}
+            loadError={!locations.length ? (storage.error ?? roots.error)?.message : undefined}
+            onRetry={() => {
+              void roots.refetch();
+              void storage.refetch();
+            }}
+            emptyText="No connected storage."
             isNodeExpanded={isExpanded}
-            isNodeExpandable={(node) => node.meta?.kind !== "file" && node.meta?.exists !== false}
+            isNodeExpandable={(node) => node.meta?.exists !== false}
             formatIdFromNode={(node) => node.id}
             selectedNodeId={selectedId}
-            handleSelectedNodeChange={selectNode}
+            handleSelectedNodeChange={(node) => {
+              const item = treeItem(node);
+              open(item.root_id, item.path);
+            }}
             onToggleExpanded={toggle}
             loadingItems={loading}
-            pageItems={pageItems}
-            onLoadMore={(node) =>
-              setBranchLimits((current) => ({
-                ...current,
-                [node.id]: (current[node.id] ?? TREE_PAGE_SIZE) + TREE_PAGE_SIZE,
-              }))
-            }
+            pageItems={pages}
+            onLoadMore={(node) => setLimits((current) => ({ ...current, [node.id]: (current[node.id] ?? 80) + 80 }))}
             onRetryLoad={retry}
             shouldAllowAdd={false}
-            selection={{
-              isCheckable: (node) => !!node.meta?.path,
-              isDisabled: (node) => !!actions.parent(treeItem(node)),
-              checkState: (node) =>
-                actions.direct(treeItem(node)) || actions.parent(treeItem(node)) ? "true" : "false",
-              onToggle: (node) => {
-                const item = treeItem(node);
-                actions.pick(item, !actions.direct(item));
-              },
-            }}
-            renderExtra={(node) => {
-              const parent = actions.parent(treeItem(node));
-              return parent ? <small className="src-tree-note">Included by {parent.split("/").at(-1)}</small> : null;
-            }}
           />
         </div>
-        {note && (
-          <p className="studio-muted" role="status">
-            {note}
-          </p>
+        {storage.isError && locations.length > 0 && (
+          <button type="button" className="pw-button" onClick={() => void storage.refetch()}>
+            Retry Filestash
+          </button>
         )}
-        {active && candidates}
       </section>
-      <SourcePreview active={active}>
+      <section className="src-region src-concept__preview src-directory" aria-label="Files" hidden={!active}>
+        {!currentRoot && <p className="studio-muted">Choose a storage location.</p>}
         {currentRoot && (
-          <div className="src-concept__preview-body">
-            {file ? (
-              <StudioVaultFile compact key={selectedId} root={rootId} path={file} onClose={closePreview} />
+          <>
+            <nav className="src-file-path" aria-label="Folder path">
+              <button type="button" className="studio-link" onClick={() => open(rootId, "")}>
+                {currentRoot.name}
+              </button>
+              {parts.map((part, i) => (
+                <span key={i}>
+                  <span aria-hidden="true">/</span>
+                  <button
+                    type="button"
+                    className="studio-link"
+                    onClick={() => open(rootId, parts.slice(0, i + 1).join("/"))}
+                  >
+                    {part}
+                  </button>
+                </span>
+              ))}
+            </nav>
+            {!currentRoot.exists ? (
+              <p role="status">This storage location is unavailable.</p>
+            ) : file && currentRoot.can_adopt !== false ? (
+              <StudioVaultFile compact key={file} root={rootId} path={file} onClose={() => open(rootId, path)} />
+            ) : file ? (
+              <div className="src-read-only-file">
+                <strong>{file.split("/").at(-1)}</strong>
+                <a
+                  className="pw-button"
+                  href={studioApi.fileBrowserOpen(rootId, file)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Filestash
+                </a>
+                <button type="button" className="pw-button" onClick={() => open(rootId, path)}>
+                  Back to folder
+                </button>
+              </div>
             ) : (
-              <FolderPreview key={selectedId} root={rootId} path={path} onClose={closePreview} />
+              <FolderFiles
+                key={selectedId}
+                root={currentRoot}
+                path={path}
+                actions={actions}
+                onOpen={(entry) => (entry.kind === "dir" ? open(rootId, entry.path) : open(rootId, path, entry.path))}
+              />
             )}
-          </div>
+          </>
         )}
-      </SourcePreview>
+      </section>
     </>
   );
 }
