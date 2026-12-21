@@ -91,6 +91,7 @@ func platformSteps() []steprunner.Step {
 		{Child: "LITELLM_BASE_URL"}, {Child: "LITELLM_API_KEY_FILE"},
 		{Child: "CHAT_DIRECT_BASE_URL"}, {Child: "CHAT_DIRECT_OPTIONS"},
 		{Child: "CHAT_DIRECT_API_KEY_FILE"}, {Child: "CHAT_DIRECT_API_KEY"},
+		{Child: "DECISION_API_KEY_FILE"}, {Child: "DECISION_API_KEY"},
 	})
 	return []steprunner.Step{
 		// Document context (chunking retained; dead-end embedding step removed until SurrealDB vector index is wired).
