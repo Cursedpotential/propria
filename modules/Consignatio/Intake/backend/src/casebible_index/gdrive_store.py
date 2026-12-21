@@ -961,14 +961,16 @@ class GoogleDriveStore:
             if not head or not head["size"]:
                 raise ObjectStoreError("The committed package metadata is missing from Google Drive")
 
-    async def require_move_source(self, key: str, version: str, size: int) -> None:
-        """Reject a copy-only grant before adding a Package or copying any bytes."""
+    async def require_move_source(self, key: str, version: str, size: int) -> str:
+        """Return the verified digest of the movable revision before copying any bytes."""
         from .investigation.container_move import MoveFailed
 
         source = await self._placement_source(key, version, size)
         if not source["can_trash"]:
             raise MoveFailed(f"{key}: this Drive account cannot move the original to Trash. "
                              "Select the owner's copy or connect the owning account.")
+
+        return str(source["sha256"])
 
     async def hide_version(self, key: str, version: str) -> dict[str, object]:
         """Move ``key`` to Trash if its current version matches ``version``."""
