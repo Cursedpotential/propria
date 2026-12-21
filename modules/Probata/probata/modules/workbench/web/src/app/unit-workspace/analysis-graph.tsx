@@ -19,6 +19,7 @@ import {
   type TimelineEvent,
 } from "@/lib/analysis-timeline";
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
+import { ChatExtractionGraph } from "./chat-extraction-graph";
 import { GraphModule } from "./graph-module";
 import { AnchorLinks } from "./analysis-timeline";
 import { geoTrackHref, GeoTrackComparison, useGeoTrackAnalysis } from "./geo/geo-track-analysis";
@@ -59,7 +60,9 @@ const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
 
 export function AnalysisGraph({ containerId, packageId }: { containerId: string; packageId: string }) {
+  const extractionRun = useBrowserSearchParams().get("chat_extraction");
   const geo = useGeoTrackAnalysis();
+  if (extractionRun) return <ChatExtractionGraph key={extractionRun} runId={extractionRun} />;
   return (
     <>
       <GeoTrackComparison selection={geo} />
