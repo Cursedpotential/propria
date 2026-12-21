@@ -362,6 +362,8 @@ func (r messengerRecord) row(in MessengerSelectionInput, s MessengerSelectionSou
 		"generation": s.GenerationID, "generation_key": key, "context_ordinal": ordinal,
 		"context_record_id": "context_record:" + messengerKey("record", key, ordinal), "source_pos": pos,
 		"source_ref": s.SourceRef, "b2_version_id": s.B2Version, "byte_start": *loc.Start, "byte_end": *loc.End,
+		"source_b2_address": s.SourceRef, "source_b2_version_id": s.B2Version, "source_position": pos,
+		"archive_member": s.Path,
 		"record_sha256": hex.EncodeToString(sum[:]), "record_kind": kind, "record_status": rec.Status,
 		"source_raw_base64": base64.StdEncoding.EncodeToString(rec.Raw),
 	}
@@ -371,13 +373,13 @@ func (r messengerRecord) row(in MessengerSelectionInput, s MessengerSelectionSou
 		row["date"] = rec.OccurredAt.UnixMilli()
 		row["date_sort"] = rec.OccurredAt.UnixMilli()
 		row["thread_key"] = in.ConversationKey
-		row["contact_name"] = rec.Sender
+		row["contact_name"] = in.PeerSender
 		row["element"] = kind
 		switch rec.Sender {
 		case in.OwnerSender:
-			row["type"] = 2
+			row["type"] = "2"
 		case in.PeerSender:
-			row["type"] = 1
+			row["type"] = "1"
 		}
 		if rec.Content != "" {
 			row["body"] = rec.Content
