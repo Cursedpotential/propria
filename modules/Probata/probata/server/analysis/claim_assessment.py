@@ -45,7 +45,7 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
     request_value = body.model_dump(mode="json", exclude={"request_key"}, exclude_none=True)
     with analysis_connection(worker=True) as db:
         candidate = db.query("SELECT * FROM ONLY $candidate", {"candidate": candidate_ref}).first()
-        if not candidate or candidate["source_kind"] != "ai_conversation" or candidate["candidate_type"] != "assertion":
+        if not candidate or candidate["source_kind"] != "ai_conversation":
             raise ValueError("Claim candidate not found")
         previous = _decision_for_key(db, key)
         status = ACTION_STATUS[body.action]
@@ -58,10 +58,12 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
                       "candidate_disposition": disposition, "surface": "P3", "request_key": key,
                       "reason": body.note, "decided_value": {"v": request_value},
                       "decided_by": owner, "decided_at": datetime_value(stamped)}
-            target = {"claim": None, "revision": None, "snapshot": None, "claim_content": None,
+            target = {"item_table": None, "claim": None, "revision": None, "snapshot": None, "claim_content": None,
                       "snapshot_content": None, "prior_revision": None, "prior_content": None}
             if body.action in {"accept", "edit"}:
                 target = publication(candidate, candidate_id, stamped, decision, body.edited)
+            target.setdefault("related", None)
+            target.setdefault("people", [])
             _checked_query(db, PUBLISH_DECISION, {
                 "candidate": candidate_ref, "decision": decision, "action": action, "status": status,
                 "edit": {"statement": body.edited} if body.edited is not None else None,
@@ -78,7 +80,7 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
 def _load(db, candidate_id: str):
     cid = record_id("analysis_candidate", candidate_id)
     row = db.query("SELECT * FROM ONLY $id", {"id": cid}).first()
-    if not row or row["source_kind"] != "ai_conversation" or row["candidate_type"] != "assertion":
+    if not row or row["source_kind"] != "ai_conversation":
         raise ValueError("Review source unavailable")
     return row
 
@@ -97,6 +99,7 @@ def _claim(db, row, rev=None):
 def _verify(row):
     opened = reopen_source(row["payload"]["citation"])
     if ([p["text"] for p in opened["pieces"]] != [row["exact_text"]]
+            or opened["pieces"][0]["role"] != row["source_role"]
             or opened["matter_id"] != row["matter_ref"] or opened["container_id"] != row["container_id"]):
         raise ValueError("The approved source no longer matches this exact passage")
 
@@ -111,6 +114,8 @@ def resolve_claim_review(params: dict) -> dict:
                 _verify(row)
             _apply_decision(cid, command)
             row = _load(db, cid)
+        if row["candidate_type"] != "assertion" and row["status"] in {"accepted", "edited"}:
+            return {"status": "published", "rev": 0}
         rev = _claim(db, row)["rev"] if row["status"] in {"accepted", "edited"} else 0
         return {"status": row["status"], "rev": rev}
 

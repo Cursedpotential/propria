@@ -8,6 +8,9 @@ COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.
 RUN python -m pip install --no-cache-dir --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]'
 ARG PROFFER_WORKER_COMPILED_IMAGE
 LABEL org.propria.compiled-image="${PROFFER_WORKER_COMPILED_IMAGE}"
+RUN python -m pip install --no-cache-dir --no-deps \
+    'https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl' \
+    && python -c "import spacy; spacy.load('en_core_web_sm')"
 RUN --mount=type=bind,target=/inputs --mount=type=bind,from=compiled,source=/inputs.sha256,target=/tmp/compiled.sha256 cd /inputs && python modules/Probata/probata/deploy/builds/verify.py worker /tmp/compiled.sha256
 COPY --from=compiled /usr/local/bin/ /usr/local/bin/
 COPY --from=compiled /internal/rag/res/ /internal/rag/res/

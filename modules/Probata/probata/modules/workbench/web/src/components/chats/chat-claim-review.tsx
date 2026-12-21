@@ -40,13 +40,13 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
           start.mutate();
         }}
       >
-        {start.isPending || status === "running" ? "Extracting claims…" : "Extract claims"}
+        {start.isPending || status === "running" ? "Extracting candidates…" : "Extract candidates"}
       </button>
       {error && <span role="alert">{error}</span>}
       {status === "completed" && <span role="status">{run.data?.candidates ?? 0} candidates · zero model calls</span>}
       {ready && (
         <AppLink className="pw-button" href={chatClaimReviewHref(ready.id)}>
-          Review extracted claims
+          Review extracted candidates
         </AppLink>
       )}
     </div>
@@ -91,7 +91,17 @@ export function ChatClaimReview({ id }: { id: string }) {
   }
   return (
     <section aria-label="Chat claim review" className="pw-record-card m-4 space-y-3">
-      <h2>Review chat claim</h2>
+      <h2>Review {row.candidate_type.replaceAll("_", " ")}</h2>
+      <p>{row.source_role} · {row.reading?.replaceAll("_", " ") ?? "assertion"} · Pass {row.pass_number ?? 1}</p>
+      {row.source_role === "assistant" && <p>Assistant context only. This wording is not attributed to the user.</p>}
+      {row.reading === "reported" && <p>Reported speech. Check who said what before keeping.</p>}
+      {row.reading === "implicit_question" && <p>Possible question inferred from uncertainty.</p>}
+      {row.account_id && <AppLink href={chatClaimReviewHref(row.account_id)}>Open supporting account</AppLink>}
+      {row.mentions?.map((mention) => (
+        <p key={mention.start + ":" + mention.end}>
+          {mention.label} · {mention.text} · [{mention.start}, {mention.end})
+        </p>
+      ))}
       <blockquote className="whitespace-pre-wrap break-words">{row.exact_text}</blockquote>
       <AppLink className="pw-button" href={source}>
         Open exact chat passage
@@ -135,7 +145,7 @@ export function ChatClaimReview({ id }: { id: string }) {
               disabled={decide.isPending || (editing && !draft.trim())}
               onClick={() => submit(editing ? "edit" : "accept")}
             >
-              Keep claim
+              Keep candidate
             </button>
             <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("defer")}>
               Not now
@@ -149,7 +159,7 @@ export function ChatClaimReview({ id }: { id: string }) {
       {decide.error && <p role="alert">{decide.error.message}</p>}
       {published && (
         <div className="flex flex-wrap items-center gap-3">
-          <span role="status">Claim published</span>
+          <span role="status">Candidate published</span>
           <AppLink className="pw-button" href="/workspace?view=timeline&tl_kind=claim&tl_axis=said">
             Open Timeline
           </AppLink>
@@ -158,8 +168,8 @@ export function ChatClaimReview({ id }: { id: string }) {
           </AppLink>
         </div>
       )}
-      {published && <AssessmentCard key={id} id={id} original={row.exact_text} />}
-      {status === "rejected" && <p role="status">Claim dropped</p>}
+      {published && row.candidate_type === "assertion" && <AssessmentCard key={id} id={id} original={row.exact_text} />}
+      {status === "rejected" && <p role="status">Candidate dropped</p>}
       {status === "deferred" && <p role="status">Review deferred</p>}
     </section>
   );
