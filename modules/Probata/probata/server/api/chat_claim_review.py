@@ -14,7 +14,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.analysis.chat_claim_runs import RECIPE, RUN_PREFIX, WORKFLOW, analysis_connection, run_key
+from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, run_key
 from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
 from server.analysis.message_discourse import Stretch
 from server.analysis.message_stretch_review import KIND, verify_message_stretch
@@ -38,13 +38,18 @@ PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statem
 class ExtractionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     citation: PassageCitation
+    semantic: bool = False
 
 
 class ExtractionRun(BaseModel):
     extraction_run_id: str
     state: str
     candidates: int | None = None
-    model_calls: Literal[0] = 0
+    model_calls: int = Field(default=0, ge=0)
+    additions: int = 0
+    omissions: list[str] = Field(default_factory=list)
+    first_candidate_id: CandidateKey | None = None
+    reused: int = 0
     error: str | None = None
 
 
@@ -87,6 +92,50 @@ class CandidatePage(BaseModel):
 class CandidateDetail(ChatCandidate):
     pieces: list[OpenedPiece]
     neighbors: list[OpenedTurn]
+    semantic: list[dict] = Field(default_factory=list)
+    model_settings: dict | None = None
+
+
+class CoveredReading(BaseModel):
+    id: CandidateKey
+    reading: str
+    pass_number: int
+    start: int
+    end: int
+    status: Status
+
+
+class CoveredTurn(BaseModel):
+    turn: int
+    role: str
+    text: str
+    candidates: list[CoveredReading] = Field(default_factory=list)
+
+
+class ConversationCoverage(BaseModel):
+    turns: list[CoveredTurn]
+
+
+def _conversation_readings(citation: PassageCitation, conversation: str):
+    with analysis_connection() as db:
+        return db.query(
+            "SELECT id, status, exact_text, source_role, candidate_type, payload.reading AS reading, "
+            "payload.pass_number AS pass_number, context_anchors[0] AS anchor FROM analysis_candidate "
+            "WHERE source_kind = 'ai_conversation' AND package_id = $package "
+            "AND payload.citation.occurrence_id = $occ AND payload.citation.version_id = $version "
+            "AND payload.citation.generation_id = $generation AND payload.citation.plan_digest = $digest "
+            "AND context_anchors[0].conversation_id = $conversation",
+            {"package": citation.package_id, "occ": citation.occurrence_id, "version": citation.version_id,
+             "generation": citation.generation_id, "digest": citation.plan_digest, "conversation": conversation},
+        ).first()
+
+
+def _reading_detail(candidate_id: str) -> dict:
+    with analysis_connection() as db:
+        row = db.query("SELECT payload.semantic AS semantic, payload.model_settings AS model_settings, "
+                       "payload.semantic_runs AS reviews FROM ONLY $id",
+                       {"id": _checked_id(candidate_id)}).first() or {}
+    return row["reviews"][-1] if row.get("reviews") else row
 
 
 class MessageStretchTurn(BaseModel):
@@ -293,11 +342,20 @@ def chat_claim_router(studio) -> APIRouter:
     async def start_extraction(body: ExtractionInput, _actor: Owner) -> ExtractionRun:
         await approved_source(body.citation)
         citation = body.citation.model_dump(mode="json", exclude_none=True)
-        run_id = run_key(citation)
+        recipe = SEMANTIC if body.semantic else RECIPE
+        settings = None
+        if body.semantic:
+            from server.api.chat_model_settings import load_settings
+            saved = await load_settings()
+            if set(saved.tasks) != {"extraction", "omission", "classification", "attribution"}:
+                raise HTTPException(409, "Choose and save all four model tasks in Workbench settings first")
+            settings = saved.model_dump(mode="json")
+        run_id = run_key(citation, recipe, settings)
         client = await temporal_bridge.connect()
         try:
             await client.start_workflow(
-                WORKFLOW, {"citation": citation, "run_id": run_id, "recipe": RECIPE}, id=run_id,
+                WORKFLOW, {"citation": citation, "run_id": run_id, "recipe": recipe,
+                           **({"settings": settings} if settings else {})}, id=run_id,
                 task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
                 id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
@@ -342,7 +400,33 @@ def chat_claim_router(studio) -> APIRouter:
             span.model_dump() for span in row.citation.spans], include_neighbors=True)
         if ([(p["text"], p["role"]) for p in original["pieces"]] != [(row.exact_text, row.source_role)]):
             raise HTTPException(409, "The saved candidate no longer matches its exact source")
-        return CandidateDetail(**row.model_dump(), pieces=original["pieces"], neighbors=original["neighbors"])
+        meta = await asyncio.to_thread(_reading_detail, candidate_id)
+        return CandidateDetail(**row.model_dump(), pieces=original["pieces"], neighbors=original["neighbors"],
+                               semantic=meta.get("semantic") or [], model_settings=meta.get("model_settings"))
+
+    @router.get("/review/candidates/{candidate_id}/conversation-coverage",
+                operation_id="getChatConversationCoverage")
+    async def coverage(candidate_id: str, _actor: Owner) -> ConversationCoverage:
+        item = await asyncio.to_thread(_read_candidate, candidate_id)
+        if not isinstance(item, ChatCandidate):
+            raise HTTPException(422, "Select a chat reading")
+        cit = item.citation
+        source = await approved_source(cit, reopening=True)
+        original = await sources.conversation(source, cit.chunk_id, [span.model_dump() for span in cit.spans])
+        turns = {t["turn_id"]: CoveredTurn(**t) for t in original["turns"]}
+        rows = await asyncio.to_thread(_conversation_readings, cit, original["conversation_id"])
+        for row in rows:
+            anchor = row["anchor"]
+            turn = turns.get(anchor["turn"])
+            a, b = anchor["cp_start"], anchor["cp_end"]
+            if (not turn or turn.role != row["source_role"] or not 0 <= a < b <= len(turn.text)
+                    or turn.text[a:b] != row["exact_text"]):
+                raise HTTPException(409, "An existing reading no longer matches its pinned turn")
+            turn.candidates.append(CoveredReading(id=str(row["id"].id), start=a, end=b, status=row["status"],
+                reading=row.get("reading") or row["candidate_type"], pass_number=row.get("pass_number") or 1))
+        for turn in turns.values():
+            turn.candidates.sort(key=lambda x: (x.start, x.end, x.pass_number, x.id))
+        return ConversationCoverage(turns=list(turns.values()))
 
     @router.post("/review/candidates/{candidate_id}/decision", operation_id="decideChatClaimCandidate")
     async def decide(candidate_id: str, body: DecisionInput, actor: Owner) -> DecisionReceipt:
@@ -423,4 +507,7 @@ def chat_claim_router(studio) -> APIRouter:
         await _start_review(candidate_id)
         return ClaimAssessment(workflow_id=current.workflow_id, state="running", stage="Checking review")
 
+    from server.api.chat_model_settings import chat_model_settings_router
+
+    router.include_router(chat_model_settings_router(studio))
     return router
