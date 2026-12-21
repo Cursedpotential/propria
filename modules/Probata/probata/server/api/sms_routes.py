@@ -1112,7 +1112,7 @@ def register_sms_routes(app: FastAPI) -> None:
     async def message_table_window(
         table: str, start: datetime | None = Query(default=None, alias="from"),
         end: datetime | None = Query(default=None, alias="to"),
-        limit: int = Query(default=50, ge=1, le=200), offset: int | None = Query(default=None, ge=0), q: str = "",
+        limit: int = Query(default=50, ge=1, le=250), offset: int | None = Query(default=None, ge=0), q: str = "",
         cursor: str | None = Query(default=None, min_length=1, max_length=8192, pattern=r"^[A-Za-z0-9_-]+$"),
     ) -> dict:
         """Read one table in [from, to), or page across the normalized timeline."""
