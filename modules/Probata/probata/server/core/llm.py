@@ -75,6 +75,14 @@ def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = 
         raise LLMError(f"LiteLLM chat response has no message content: {data}") from None
 
 
+def decision_model() -> str:
+    """Resolve the LiteLLM deployment for new SMS and contextual decisions.
+
+    Existing Temporal runs keep their original model pin.
+    """
+    return os.getenv("DECISION_MODEL", "").strip() or os.getenv("SMS_DISCOURSE_DECISION_MODEL", "").strip()
+
+
 def decide(
     model: str, state: str, questions: dict[str, Any], *, timeout: float | None = None,
 ) -> dict[str, Any]:
