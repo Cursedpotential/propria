@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"strings"
 
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"go.temporal.io/sdk/activity"
@@ -104,6 +105,14 @@ type registeredSource struct {
 // detection afterwards (SourceKindFor) and registered by the next step.
 func (a *Activities) DetectMemberFormat(ctx context.Context, in DetectRequest) (Detection, error) {
 	var empty Detection
+	if a != nil && in.VaultMember != nil {
+		if in.VaultMember.Package != in.PackageID {
+			return empty, temporal.NewNonRetryableApplicationError("vault member belongs to a different Package", "PackageProcessSelection", nil)
+		}
+		fileHost := *a
+		fileHost.Opener = acquisition.VaultSource{Member: *in.VaultMember}
+		a = &fileHost
+	}
 	if a == nil || a.Opener == nil || strings.TrimSpace(a.BackendURL) == "" {
 		return empty, temporal.NewNonRetryableApplicationError("member detection is not configured: set INTAKE_CONTEXT_BACKEND_URL and INTAKE_CONTEXT_BACKEND_TOKEN_FILE on the Go worker", "PackageProcessUnconfigured", nil)
 	}

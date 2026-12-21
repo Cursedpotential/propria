@@ -30,6 +30,16 @@ class ConversationSelection(BaseModel):
     verdict: Literal["select", "noise"]
 
 
+class MessengerParticipants(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owner_sender: Pin
+    peer_sender: Pin
+    owner_id: Pin
+    peer_id: Pin
+    export_account: Pin | None = None
+    thread_path: Pin | None = None
+
+
 class SBVSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_key: Pin
@@ -40,6 +50,7 @@ class SBVSelection(BaseModel):
     generation_id: Pin
     conversation_key_rule: Literal["07-B0 fn::sbr_conversation_key", "messenger-adopted-thread-v1"]
     own_lines: list[Pin]
+    messenger_participants: MessengerParticipants | None = None
     conversations: list[ConversationSelection] = Field(min_length=1, max_length=20)
 
 
@@ -67,8 +78,9 @@ def _package_thread_key(package_id: str) -> str:
 def _messenger_catalog_pin(member: dict) -> tuple[str, str, str | None]:
     receipt = member.get("location_receipt") or {}
     indexed = receipt.get("indexed_source") or (member.get("membership_source") or {}).get("catalog") or {}
+    # ProcessingInput already verifies the placed original against its completed move.
     algorithm = "sha1" if indexed.get("sha1") else "sha256"
-    digest = indexed.get(algorithm)
+    digest = indexed.get(algorithm) or receipt.get(algorithm)
     size = 40 if algorithm == "sha1" else 64
     if (
         not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{" + str(size) + "}", digest)
@@ -84,12 +96,22 @@ async def _messenger_submission(
     conversation, *extra = body.conversations
     if extra or conversation.conversation_key != _package_thread_key(body.package_id) or body.own_lines:
         raise HTTPException(422, "Messenger selection must identify one whole adopted thread package")
+    participants = body.messenger_participants
+    if conversation.verdict == "select" and (
+        participants is None or participants.owner_id == participants.peer_id
+        or participants.owner_sender == participants.peer_sender
+    ):
+        raise HTTPException(422, "Bind the two verified Messenger senders to distinct Analysis people")
     reader = getattr(context.app.state, "studio_processing_input", None)
     if reader is None:
         raise HTTPException(503, "The adopted Studio thread resolver is unavailable")
     document = await reader.read(body.package_id)
     identity = document.get("thread_identity") or {}
     account, thread = identity.get("account_id"), identity.get("thread_path")
+    uploaded_flat = not (account and thread)
+    if uploaded_flat and participants is not None:
+        account = account or participants.export_account
+        thread = thread or participants.thread_path
     if not isinstance(account, str) or not account or not isinstance(thread, str) or not thread:
         raise HTTPException(409, "The adopted Messenger package needs its original account and thread path")
     thread_parts = PurePosixPath(thread).parts
@@ -110,7 +132,11 @@ async def _messenger_submission(
         )
         if not transcript:
             continue
-        if path.parent.parts[-len(thread_parts):] != thread_parts or len(matches) != 1:
+        # Multipart uploads retain filenames but can lack the export folder metadata.
+        # The Messenger writer independently matches every JSON envelope's embedded thread path.
+        matching_path = path.parent.parts[-len(thread_parts):] == thread_parts
+        uploaded_json = uploaded_flat and re.fullmatch(r"message_[1-9][0-9]*\.json", path.name)
+        if (not matching_path and not uploaded_json) or len(matches) != 1:
             raise HTTPException(409, "Every adopted Messenger transcript must belong to this verified thread folder")
         verified = matches[0]
         count = verified.get("record_count")
@@ -156,6 +182,8 @@ async def _messenger_submission(
         "verdict": conversation.verdict,
         "membership_revision": document["membership_revision"],
         "sources": sorted(sources, key=lambda source: (source["path"], source["b2_version"])),
+        **(participants.model_dump(exclude={"export_account", "thread_path"})
+           if participants is not None else {}),
     }
 
 
@@ -167,8 +195,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
         raise HTTPException(409, "The selected Messenger thread differs from the open package")
     decisions = await store.query(
         """
-        SELECT verdict, target, request_key, decided_value.v AS binding,
-               (target.selected = true AND target.selection = id) AS published
+        SELECT verdict, target, request_key, decided_value.v AS binding
         FROM review_decision WHERE anchor.package_id = $package AND surface = 'sbv_preview'
           AND decided_value.v.matter_id = $matter
           AND target_field = 'selection' AND string::starts_with(anchor.conversation ?? '', 'messenger:')
@@ -193,7 +220,13 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
         raise HTTPException(409, "The saved selection belongs to a different set of verified transcript parts")
     if body.conversation_key is None:
         return {"state": "stored", "selected": [key], "truncated": False}
-    if not decision.get("published"):
+    run_id = "run_" + _digest(["facebook", body.package_id, decision["request_key"]])[:12]
+    runs = await store.query(
+        "SELECT status FROM type::record('run', $run_id);",
+        {"run_id": run_id},
+    )
+    runs = _analysis_rows(runs)
+    if not runs or runs[0].get("status") != "completed":
         return {"state": "selected", "records": [], "truncated": False}
     records = []
     total = sum(source["record_count"] for source in sources)
@@ -201,8 +234,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
     if skip >= total:
         raise HTTPException(422, "The requested Messenger records are outside this published thread")
     for source in sources:
-        table = source["format"]
-        if table not in MESSENGER_FORMATS:
+        if source["format"] not in MESSENGER_FORMATS:
             raise HTTPException(409, "The saved decision contains an unsupported transcript format")
         if skip >= source["record_count"]:
             skip -= source["record_count"]
@@ -212,7 +244,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
             break
         rows = await store.query(
             f"SELECT record_kind AS kind, record_status, context_ordinal AS ordinal, source_pos, record_sha256, "
-            f"byte_start, byte_end FROM {table} WHERE package_id = $package AND thread = $thread "
+            f"byte_start, byte_end FROM facebook_raw WHERE package_id = $package AND thread = $thread "
             f"AND generation = $generation AND occurrence_id = $occurrence AND version_id = $version "
             f"AND b2_version_id = $provider AND context_ordinal > $skip ORDER BY ordinal LIMIT {remaining};",
             {"package": body.package_id, "thread": decision["target"], "generation": source["generation_id"],
