@@ -409,6 +409,7 @@ def extract_approved_chat_claims(params: dict) -> dict:
             "first_candidate_id": str(pending[0]["id"].id) if pending else next(iter(reused), None),
             "reused": len(reused), "passes": passes[0].get("passes", []),
             "mode_id": (params.get("settings") or {}).get("active_mode"),
+            "baseline_run_id": (params.get("settings") or {}).get("baseline", {}).get("run_id"),
             "settings_revision": (params.get("settings") or {}).get("revision"),
             "omissions": issues, "additions": sum(c["content"]["payload"]["pass_number"] == 2 for c in candidates)}
 

@@ -16,6 +16,7 @@ services:
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
+      OPENROUTER_CHAT_API_KEY_FILE: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
       PROFFER_PLACEMENT_URL: ""
       SOURCE_PREVIEW_CALLBACK_URL: "${PROFFER_SOURCE_PREVIEW_CALLBACK_URL:?Set PROFFER_SOURCE_PREVIEW_CALLBACK_URL in Coolify}"
       TOOLKIT_VALIDATION_PREFIX: "${TOOLKIT_VALIDATION_PREFIX:?Set TOOLKIT_VALIDATION_PREFIX for retained validation artifacts}"
@@ -48,6 +49,12 @@ services:
       PROPRIA_UPLOAD_STORAGE_VOLUME_NAME: "${PROPRIA_UPLOAD_STORAGE_VOLUME_NAME:?Set project.PROPRIA_UPLOAD_STORAGE_VOLUME_NAME}"
       PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
     volumes:
+      - type: bind
+        source: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
+        target: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
+        read_only: true
+        bind:
+          create_host_path: false
       # Coolify's Compose validator requires literal bind paths.
       - type: bind
         source: /data/probata/run/studio
