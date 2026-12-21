@@ -260,6 +260,7 @@ def run_small_model_layer(
     specialist_labels: dict[str, list[str]],
     nli_runner: SmallModelRunner | None = None,
     nli_labels: list[str] | None = None,
+    disagreement_threshold: float = DEFAULT_DISAGREEMENT_THRESHOLD,
 ) -> tuple[dict[str, ModelScores], ModelScores | None, bool]:
     """Run every configured specialist classifier plus the NLI baseline.
 
@@ -275,7 +276,7 @@ def run_small_model_layer(
     if nli_runner is not None:
         nli_scores = nli_runner.run(text, nli_labels or ["entailment", "contradiction", "neutral"])
 
-    disagreement = compute_disagreement(specialist_scores, nli_scores)
+    disagreement = compute_disagreement(specialist_scores, nli_scores, threshold=disagreement_threshold)
     return specialist_scores, nli_scores, disagreement
 
 
@@ -658,6 +659,7 @@ class BehavioralPipeline:
             specialist_labels=self.specialist_labels,
             nli_runner=self.nli_runner,
             nli_labels=self.nli_labels,
+            disagreement_threshold=self.disagreement_threshold,
         )
 
         cross_check = run_decision_layer(
@@ -698,15 +700,6 @@ class BehavioralPipeline:
             )
 
         span_verdict: str | None = None
-        if context is not None:
-            records.append(
-                build_observation_record(
-                    context,
-                    turn_ref=turn_ref,
-                    actor_ref=actor_ref,
-                    described_conduct=text,
-                )
-            )
         if claim_span is not None and source_text is not None:
             span_verdict = run_span_verifier(
                 self.router,
@@ -724,6 +717,19 @@ class BehavioralPipeline:
                         choice=span_verdict,
                     )
                 )
+
+        if context is not None and span_verdict == "literally_supported" and claim_span and source_text and claim_span in source_text:
+            start = source_text.index(claim_span)
+            records.append(
+                build_observation_record(
+                    context,
+                    turn_ref=turn_ref,
+                    actor_ref=actor_ref,
+                    described_conduct=claim_span,
+                    start=start,
+                    end=start + len(claim_span),
+                )
+            )
 
         return PipelineResult(
             stretch_id=stretch_id,

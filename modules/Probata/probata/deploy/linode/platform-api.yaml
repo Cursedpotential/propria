@@ -18,6 +18,12 @@ services:
         format: raw
     volumes:
       - type: bind
+        source: "${BEHAVIORAL_MODEL_DIR:?Set private model directory}"
+        target: &behavioral_model_dir /opt/behavioral-models
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
         target: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
         read_only: true
@@ -158,6 +164,9 @@ services:
     secrets:
       - legal-records-token
     environment:
+      BEHAVIORAL_MODEL_DIR: *behavioral_model_dir
+      BEHAVIORAL_REASONING_MODEL: "${BEHAVIORAL_REASONING_MODEL:-}"
+      BEHAVIORAL_REASONING_PROVIDER: "${BEHAVIORAL_REASONING_PROVIDER:-litellm}"
       OPENROUTER_CHAT_API_KEY_FILE: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
       LEGAL_RECORDS_TOKEN_FILE: "${LEGAL_RECORDS_TOKEN_FILE:?Set LEGAL_RECORDS_TOKEN_FILE in Coolify}"
       PROFFER_SOURCE_PREVIEW_WORKER_HOST: "${PROFFER_SOURCE_PREVIEW_WORKER_HOST:?Set PROFFER_SOURCE_PREVIEW_WORKER_HOST in Coolify}"

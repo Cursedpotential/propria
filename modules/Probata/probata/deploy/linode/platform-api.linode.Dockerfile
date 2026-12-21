@@ -3,7 +3,7 @@ ARG PLATFORM_API_COMPILED_IMAGE
 FROM ${PLATFORM_API_COMPILED_IMAGE} AS compiled
 FROM ${PLATFORM_API_BASE_IMAGE}
 COPY modules/Probata/probata/requirements.txt /tmp/propria-runtime-requirements.txt
-RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]' openrouter
+RUN uv pip install --system --no-cache --constraint /tmp/propria-runtime-requirements.txt 'surrealdb[pydantic]' openrouter onnxruntime==1.23.2
 ARG PLATFORM_API_COMPILED_IMAGE
 LABEL org.propria.compiled-image="${PLATFORM_API_COMPILED_IMAGE}"
 RUN --mount=type=bind,target=/inputs --mount=type=bind,from=compiled,source=/inputs.sha256,target=/tmp/compiled.sha256 cd /inputs && python modules/Probata/probata/deploy/builds/verify.py api /tmp/compiled.sha256

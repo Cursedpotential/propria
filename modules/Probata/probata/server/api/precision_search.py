@@ -14,8 +14,8 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from server.core.llm import LLMError, decide, decision_model, decision_provider
-from server.analysis.search_intent import plan_question, words, meaning_question, supported_choice
+from server.core.llm import decision_model, decision_provider
+from server.analysis.search_intent import plan_question, words
 from server.api.sms_routes import _sql, message_context
 
 
@@ -267,128 +267,6 @@ def _candidate_text(row: dict[str, Any], request: str = "") -> str:
     return json.dumps({"request": request, "context": context, "TARGET": target}, ensure_ascii=False)
 
 
-def _extract_label(response: Any) -> str:
-    """Extract a decision label from the /systemone response, tolerating shapes."""
-    answers = response.get("answers") or {}
-    result = answers.get("classification") if isinstance(answers, dict) else None
-    return str(result.get("choice") or "unclear") if isinstance(result, dict) else "unclear"
-
-
-def _stage2_classify(
-    candidates: list[dict[str, Any]],
-    positive_criteria: str | None,
-    exclusion_criteria: str | None,
-    bulk_model: str | None,
-    verify_model: str | None,
-    escalate_unclear: bool,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Classify each candidate window via the shared decision provider.
-
-    Returns ``(matched_items, unclear_items, excluded_items, model_receipts)``.
-    Items filtered by the exclusion gate are returned in ``excluded_items`` with
-    the decision label and short reason — nothing is silently hidden.
-    """
-    matched: list[dict[str, Any]] = []
-    unclear: list[dict[str, Any]] = []
-    excluded: list[dict[str, Any]] = []
-    receipts: list[dict[str, Any]] = []
-
-    if not bulk_model:
-        for row in candidates:
-            item = dict(row)
-            item["decision"] = "unclear"
-            item["reason"] = "No decision model configured"
-            unclear.append(item)
-            receipts.append({"model": None, "decision": "unclear", "reason": "model_unconfigured", "id": _item_id(item)})
-        return matched, unclear, excluded, receipts
-
-    questions = {"classification": meaning_question(positive_criteria, exclusion_criteria)}
-    unavailable = False
-    for row in candidates:
-        item = dict(row)
-        item.setdefault("evidence_promoted", False)
-        item["decision"] = "unclear"
-        receipt = {"model": bulk_model, "decision": "unclear", "reason": None, "id": _item_id(item)}
-
-        window = _candidate_text(item, positive_criteria)
-        if unavailable:
-            item["reason"] = "Decision model unavailable for this run"
-            unclear.append(item)
-            receipts.append({**receipt, "reason": "provider_unavailable"})
-            continue
-        try:
-            response = decide(bulk_model, window, questions, timeout=30.0)
-        except LLMError as error:
-            unavailable = True
-            item["reason"] = "Decision model unavailable"
-            unclear.append(item)
-            receipt["reason"] = type(error).__name__
-            receipts.append(receipt)
-            continue
-
-        label = _extract_label(response)
-        answer = response.get("answers", {}).get("classification") or {}
-        item["confidence"] = answer.get("confidence")
-        receipt.update(provider=decision_provider(), resolved_model=response.get("model"), confidence=item["confidence"])
-        receipt["decision"] = label
-        receipt["reason"] = response.get("reason") if isinstance(response, dict) else None
-
-        # Keep weak plurality decisions visible without presenting them as confirmations.
-        if label != supported_choice(answer):
-            item["reason"] = "No majority for one interpretation. Review the original exchange."
-            receipt.update(decision="unclear", model_choice=label, reason="no_majority")
-            unclear.append(item)
-            receipts.append(receipt)
-            continue
-        if label in ("match", "directed_at_recipient"):
-            item["decision"] = "match"
-            if label == "directed_at_recipient":
-                item["match_subtype"] = "directed_at_recipient"
-            item["reason"] = response.get("reason") or "Model selected the positive criteria for this target"
-            matched.append(item)
-        elif label in ("excluded", "excluded_other_sense", "third_party_or_quoted"):
-            item["decision"] = "excluded_other_sense"
-            if label == "third_party_or_quoted":
-                item["reason"] = "Third-party or quoted usage (not directed at recipient)"
-            else:
-                item["reason"] = (
-                    response.get("reason") or "Meaning or attribution differs from the question"
-                )
-            excluded.append(item)
-        else:
-            item["reason"] = (
-                response.get("reason") or "Insufficient context for a confident classification"
-            )
-            unclear.append(item)
-
-        receipts.append(receipt)
-
-        # Escalate only unclear items to verify_cheap when configured.
-        if escalate_unclear and item["decision"] == "unclear" and verify_model:
-            try:
-                verify_response = decide(verify_model, window, questions, timeout=30.0)
-                verify_label = _extract_label(verify_response)
-                receipt["escalated_model"] = verify_model
-                receipt["escalated_decision"] = verify_label
-                if verify_label == "match" and supported_choice(verify_response["answers"]["classification"]) == "match":
-                    unclear.remove(item)
-                    item["decision"] = "match"
-                    item["reason"] = "Escalated to verify_cheap and confirmed match"
-                    matched.append(item)
-                elif verify_label in ("excluded", "excluded_other_sense", "third_party_or_quoted"):
-                    unclear.remove(item)
-                    item["decision"] = "excluded_other_sense"
-                    item["reason"] = "Escalated to verify_cheap: other sense"
-                    excluded.append(item)
-                else:
-                    receipt["escalated_reason"] = "verify_cheap also unclear"
-            except LLMError as error:
-                receipt["escalated_error"] = type(error).__name__
-
-    return matched, unclear, excluded, receipts
-
-
-# ---------------------------------------------------------------------------
 # Stage 3: custom ontology_class CRUD (existing SCHEMAFULL SurrealDB table).
 # ---------------------------------------------------------------------------
 
@@ -479,13 +357,14 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
                                    if rule.get(k) and not getattr(body, k)})
     candidates, coverage = await _stage1_candidates(request, body, rule, keywords, hints)
 
-    # Stage 2: decision-model classification + exclusion.
+    from server.analysis.behavioral.search_review import review_page
     from app.config import settings as _settings
 
     bulk_model = decision_model()
     verify_model = _decision_verify_model(_settings)
     matched, unclear, excluded, receipts = await run_in_threadpool(
-        _stage2_classify, candidates, positive, exclusion, bulk_model, verify_model, body.escalate_unclear,
+        review_page, candidates, positive, exclusion, bulk_model, verify_model, body.escalate_unclear,
+        _candidate_text,
     )
 
     # Every hit keeps evidence_promoted: false and exact source references.
