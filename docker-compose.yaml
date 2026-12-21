@@ -1,0 +1,19 @@
+name: propria-litellm-arm
+services:
+  litellm:
+    image: docker.litellm.ai/berriai/litellm@sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c
+    pull_policy: never
+    entrypoint: ["/bin/sh", "/run/propria/litellm-start.sh"]
+    restart: unless-stopped
+    ports:
+      - "${LITELLM_ORIGIN_ADDRESS:?required}:${LITELLM_ORIGIN_PORT:?required}:4000"
+    volumes:
+      - /data/probata/secrets/hetzner/litellm-start.sh:/run/propria/litellm-start.sh:ro
+    extra_hosts:
+      - "propria-auth-pg:${LITELLM_DB_RELAY_ADDRESS:?required}"
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:4000/health/liveliness', timeout=4).read()"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 40s
