@@ -80,6 +80,7 @@ const assessmentPath = (id: string) => `/v1/review/candidates/${encodeURICompone
 
 type ExtractionRun = Omit<Schema["ExtractionRun"], "model_calls"> & {
   model_calls: number;
+  baseline_run_id?: string | null;
   mode_id?: string | null;
   settings_revision?: number | null;
   passes?: Array<{
@@ -91,6 +92,21 @@ type ExtractionRun = Omit<Schema["ExtractionRun"], "model_calls"> & {
     calls: number;
     outputs: number;
     issues: string[];
+    recovered?: number;
+    invalid_references?: number;
+    malformed?: number;
+    repaired_batches?: number;
+    repairs?: number;
+    skipped?: number;
+    resolution?: string;
+    prompt_ref?: string | null;
+    prompt_hash?: string | null;
+    windows?: Array<{
+      targets: number[][];
+      triggers: string[];
+      gaps: number[][];
+      accepted: number;
+    }>;
   }>;
   omissions?: string[];
   additions?: number;
@@ -180,8 +196,12 @@ export const chatClaimApi = {
       }>;
     }>(`${assessmentPath(candidateId)}/message-context?${query}`, { signal });
   },
-  start: (citation: ClaimCitation, semantic: boolean, fresh = false) =>
-    post<ExtractionRun>("/v1/extraction/runs", { citation, ...(semantic && { semantic, ...(fresh && { fresh }) }) }),
+  start: (citation: ClaimCitation, semantic: boolean, fresh = false, baselineRunId?: string) =>
+    post<ExtractionRun>("/v1/extraction/runs", {
+      citation,
+      ...(semantic && { semantic }),
+      ...(semantic && fresh && { fresh, ...(baselineRunId && { baseline_run_id: baselineRunId }) }),
+    }),
   run: (id: string, signal: AbortSignal) =>
     apiFetch<ExtractionRun>(`/v1/extraction/runs/${encodeURIComponent(id)}`, { signal }),
   coverage: (id: string, signal: AbortSignal) =>

@@ -88,6 +88,7 @@ func platformSteps() []steprunner.Step {
 	}
 	// Only the source read and omission activities need the model connections.
 	chatReadEnv := joinEnv(claimEnv, []steprunner.EnvBinding{
+		{Child: "OPENROUTER_CHAT_API_KEY_FILE"},
 		{Child: "LITELLM_BASE_URL"}, {Child: "LITELLM_API_KEY_FILE"},
 		{Child: "CHAT_DIRECT_BASE_URL"}, {Child: "CHAT_DIRECT_OPTIONS"},
 		{Child: "CHAT_DIRECT_API_KEY_FILE"}, {Child: "CHAT_DIRECT_API_KEY"},
