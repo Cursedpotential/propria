@@ -56,6 +56,16 @@ A previous comparison used LangChainGo and the existing RAGFlow full-text path t
 - `modules/workbench/web/src/lib/chat-claim-review.ts`
 - `modules/workbench/web/src/components/chats/chat-claim-review.tsx`
 
+## Plugins and skills for this chat
+
+Use these during the work. Load only the skill needed for the next step. If a tool is unavailable, use the existing repo or live service directly, note the gap and keep going.
+
+- **Unified Thinking** — Start before planning. Read `modules/think/skills/think/SKILL.md` and use `modules/think/skills/reasoning/SKILL.md` for decisions. Use sequential orchestration for the work list. For competing options or linked decisions, use a graph and check system-wide and second-order effects. Compare specialist disagreements, source dependencies and alternative explanations. Check how a wrong attribution would affect review and publication.
+- **Implementation** — Use Matt Pocock Skills `research` for planning and `code-review` on the diff, Andrej Karpathy Skills `karpathy-guidelines` for the smallest effective change, Superpowers `systematic-debugging` for failures and `verification-before-completion` for delivery. Apply pstack `principle-prove-it-works` to the same live check.
+- **SurrealDB** — Use the SurrealDB plugin and its relevant native skills for graph work. Discover skills with workspace search and consult `library/README.md` for the analyst or graph adviser role. Inspect real shapes first. Before writes, confirm the configured target with `RETURN [session::ns(),session::db()];`. Follow claim, context, contradiction and review links. Distinguish separate sources from repeated copies and verify the saved decision after reload.
+- **Specialists** — Use Context7 for LangChainGo and RAGFlow APIs and backend-data-skills:using-vector-databases for retrieval issues. Use Infrastructure Drift Detector if model routes or running worker versions differ.
+- **ReAct validation** — Keep `react_enabled` and `sequential_orchestration` on together. Run one real stretch, open related passages in Workbench and verify the review decision and linked source versions after reload. Record the action, expected and observed result, and any remaining difference. Correct failures and rerun. Keep private source text out of the thinking graph.
+
 ## Context and closeout
 
 - **RULINGS** — Matt asked for “Everything a plan before implementation.” Keep the workflow simple. Use existing Temporal for durable steps and human review, LangChainGo for analysis orchestration and RAGFlow for source retrieval. Other tools can fill a demonstrated gap. Use existing configuration and the shared Platform API.

@@ -54,6 +54,16 @@ The separate normalized-message extractor stages comparison results. The approve
 - `server/api/entity_routes.py`
 - `server/analysis/chat_claim_runs.py`
 
+## Plugins and skills for this chat
+
+Use these during the work. Load only the skill needed for the next step. If a tool is unavailable, use the existing repo or live service directly, note the gap and keep going.
+
+- **Unified Thinking** — Start before planning. Read `modules/think/skills/think/SKILL.md` and use `modules/think/skills/reasoning/SKILL.md` for decisions. Use sequential orchestration for the work list. For competing options or linked decisions, use a graph and check system-wide and second-order effects. Map a turn to its distinct candidate types, speakers and shared spans. Compare extraction recipes on the same annotated window.
+- **Implementation** — Use Matt Pocock Skills `domain-modeling` for planning and `code-review` on the diff, Andrej Karpathy Skills `karpathy-guidelines` for the smallest effective change, Superpowers `systematic-debugging` for failures and `verification-before-completion` for delivery. Apply pstack `principle-prove-it-works` to the same live check.
+- **SurrealDB** — Use the SurrealDB plugin and its relevant native skills for graph work. Discover skills with workspace search and consult `library/README.md` for the analyst or graph adviser role. Inspect real shapes first. Before writes, confirm the configured target with `RETURN [session::ns(),session::db()];`. Inspect candidate, mention, identity and event records with their actual edges. Check that replay keeps distinct interpretations and does not duplicate records.
+- **Specialists** — Use Context7 for LangExtract and Temporal integration. Use People Discovery only for existing authorized identity-resolution work when a mention is ambiguous.
+- **ReAct validation** — Keep `react_enabled` and `sequential_orchestration` on together. Compare both passes to the annotated units. Reopen a candidate from the queue, verify its exact offsets and speaker, then replay and compare IDs. Record the action, expected and observed result, and any remaining difference. Correct failures and rerun. Keep private source text out of the thinking graph.
+
 ## Context and closeout
 
 - **RULINGS** — Matt asked for “Everything a plan before implementation.” Keep the workflow simple. Use existing Temporal for durable steps and human review, LangChainGo for analysis orchestration and RAGFlow for source retrieval. Other tools can fill a demonstrated gap. Use existing configuration and the shared Platform API.
