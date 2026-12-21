@@ -108,7 +108,7 @@ function PassEditor({
   return (
     <fieldset className="min-w-0 space-y-2 rounded-pw-control border border-pw-border-subtle p-3">
       <legend className="px-1 font-medium">
-        {passLabels[pass.kind]} � {taskLabel(pass.task)}
+        {passLabels[pass.kind]} · {taskLabel(pass.task)}
       </legend>
       <div className="flex flex-wrap gap-2">
         <label className="flex items-center gap-1">
