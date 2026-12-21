@@ -16,7 +16,7 @@ from provider_credentials import DRIVE_SCOPE
 
 DRIVE_API = "https://www.googleapis.com/drive/v3/files"
 DRIVE_FOLDER = "application/vnd.google-apps.folder"
-DRIVE_FIELDS = "id,name,mimeType,size,modifiedTime,headRevisionId,capabilities(canDownload)"
+DRIVE_FIELDS = "id,name,mimeType,size,modifiedTime,headRevisionId,sha256Checksum,capabilities(canDownload)"
 DRIVE_FOLDER_ID = re.compile(r"[A-Za-z0-9_-]{1,1024}")
 
 

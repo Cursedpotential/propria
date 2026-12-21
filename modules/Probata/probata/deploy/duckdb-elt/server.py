@@ -229,6 +229,11 @@ def holdings_lookup(operation, *, authorized_roots, authorized_subject=None, **r
             from holdings_provider import read
 
             return read(catalog, authorized_roots, **request)
+        if operation == "metadata" and request.get("observation_id"):
+            from holdings_http import recorded_filestash_binding
+
+            row = catalog.metadata(roots=authorized_roots, **request)
+            return {**row, "read_binding": recorded_filestash_binding(row, HOLDINGS_RESOLVER_BINDINGS_FILE)}
         return getattr(catalog, operation)(roots=authorized_roots, **request)
     except HoldingsError as error:
         raise SearchError(error.code) from None

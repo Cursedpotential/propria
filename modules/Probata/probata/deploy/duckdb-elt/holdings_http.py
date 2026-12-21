@@ -210,8 +210,16 @@ def _navigation_candidate(row, application, bindings_file, *, basis="latest_cata
                 raise ValueError("invalid Filestash mount label")
             if sum(item.get("label") == label for item in mounts) != 1:
                 return None, "ambiguous_filestash_mount"
-            return {"application": application, "basis": basis,
-                    "mount_label": label, "relative_path": relative_path}, None
+            candidate = {"application": application, "basis": basis,
+                         "mount_label": label, "relative_path": relative_path}
+            if basis == "recorded_observation":
+                profile = selected[0].get("read_profile")
+                if profile is None:
+                    return None, "missing_filestash_read_profile"
+                if not isinstance(profile, str) or not re.fullmatch(r"[a-z0-9][a-z0-9.-]*", profile):
+                    raise ValueError("invalid Filestash read profile")
+                candidate["read_profile"] = profile
+            return candidate, None
         bindings = config.get("spacedrive", [])
         if not isinstance(bindings, list):
             raise ValueError("invalid Spacedrive bindings")
@@ -239,6 +247,16 @@ def _navigation_candidate(row, application, bindings_file, *, basis="latest_cata
         return None, "binding_config_unavailable"
     except (ValueError, TypeError, KeyError):
         return None, "invalid_binding_config"
+
+
+def recorded_filestash_binding(row, bindings_file):
+    """Resolve the same registered mount for an authorized, exact source observation."""
+    candidate, reason = _navigation_candidate(
+        row, "filestash", bindings_file, basis="recorded_observation",
+    )
+    if candidate is None:
+        return {"reason": reason}
+    return {"profile": candidate["read_profile"], "key": candidate["relative_path"]}
 
 
 def resolve_occurrence(catalog, *, roots, occurrence_id, observation_id, intent, application,
