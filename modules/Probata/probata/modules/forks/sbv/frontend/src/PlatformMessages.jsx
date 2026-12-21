@@ -97,7 +97,7 @@ export default function PlatformMessages() {
       </aside>
       {table?.kind === 'normalized' && (
         <section aria-label="Normalized message timeline" className="platform-messages__reader platform-messages__timeline">
-          <MessageThread key={table.id} messageLimit={100} timelineTotal={table.total}
+          <MessageThread key={table.id} timelineTotal={table.total}
             timelineUrl={tablesUrl + '/' + encodeURIComponent(table.id) + '/window'}
             />
         </section>
@@ -168,7 +168,7 @@ function TableMessages({ table }) {
       <section aria-label="Message thread" data-show-thread={showThread} className="platform-messages__reader">
         <button ref={backButton} type="button" className="btn btn-outline-secondary btn-sm platform-messages__back"
           onClick={() => setShowThread(false)}>Back to conversations</button>
-        <MessageThread key={conversation ? `${conversation.type}:${conversation.address}` : undefined} conversation={conversation} messageLimit={100}
+        <MessageThread key={conversation ? `${conversation.type}:${conversation.address}` : undefined} conversation={conversation}
           messagesUrl={endpoint + '/messages'} />
       </section>
     </>
