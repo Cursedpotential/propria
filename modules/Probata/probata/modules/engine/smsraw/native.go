@@ -274,7 +274,11 @@ func nativeRow(n NativeInput, r ProcessRequest, source, member string, zone *tim
 	case "outbound":
 		msgType = "2"
 	default:
-		return nil, errors.New("source does not establish message direction")
+		// Voice can include a delivery notice or media with an empty sender.
+		// Keep the native record in RAW. Only known directions can be projected.
+		if n.Format != parseonly.FormatGoogleVoice || direction != "unknown" {
+			return nil, errors.New("source does not establish message direction")
+		}
 	}
 	if n.Format == parseonly.FormatGoogleVoice && rec.Kind != "message" {
 		return nil, errors.New("source record is outside the selected message thread")
