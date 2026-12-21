@@ -18,6 +18,10 @@ services:
       SMSRAW_IO_SECONDS: "${SMSRAW_IO_SECONDS:-1740}"
       SEAFILE_METADATA_ROOT: /metadata
       PROPRIA_VAULT_JOURNAL: /state/journal
+      PROPRIA_FILESTASH_PROFILES: /run/sms-vault/filestash/connections.json
+      PROPRIA_VAULT_PLACEMENT_PROFILES: "${PROPRIA_VAULT_PLACEMENT_PROFILES:?Set source profiles by scheme}"
+      PROPRIA_VAULT_PLACEMENT_CONCURRENCY: "${PROPRIA_VAULT_PLACEMENT_CONCURRENCY:?Set concurrent file transfers}"
+      PROPRIA_VAULT_RANGE_BYTES: "${PROPRIA_VAULT_RANGE_BYTES:?Set readback window}"
       PROPRIA_SEAFILE_CONNECTION_FILE: /run/sms-vault/seafile/connection.json
       PROPRIA_VAULT_WORKER_TOKEN_FILE: /run/sms-vault/worker/token
       SMSRAW_SURREAL_PASSWORD_FILE: /run/sms-vault/worker/analysis-password
@@ -35,6 +39,11 @@ services:
       - type: bind
         source: "${SEAFILE_METADATA_ROOT:?Set Seafile metadata directory}/storage/fs"
         target: /metadata/storage/fs
+        read_only: true
+        bind: {create_host_path: false}
+      - type: bind
+        source: "${PROPRIA_VAULT_PLACEMENT_PROFILES_DIR:?Set the worker-readable Filestash profile directory}"
+        target: /run/sms-vault/filestash
         read_only: true
         bind: {create_host_path: false}
       - type: bind

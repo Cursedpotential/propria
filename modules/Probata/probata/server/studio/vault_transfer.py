@@ -41,9 +41,13 @@ async def current(store, source):
 
 
 async def stage(args, vault, client):
-    scope = f"/packages/{args.package}" if args.package else ""
-    url = (os.environ["PROPRIA_WORKER_PLATFORM_URL"].rstrip("/") +
-           f"/v1/studio/cells/{args.cell}{scope}/move-receipts")
+    operation = getattr(args, "operation_id", None)
+    base = os.environ["PROPRIA_WORKER_PLATFORM_URL"].rstrip("/") + "/v1/studio"
+    if operation:
+        url = f"{base}/placement/pending/{operation}"
+    else:
+        scope = f"/packages/{args.package}" if args.package else ""
+        url = f"{base}/cells/{args.cell}{scope}/move-receipts"
     token = Path(os.environ["PROPRIA_VAULT_WORKER_TOKEN_FILE"]).read_text().strip()
     headers = {"Authorization": "Bearer " + token}
 
@@ -53,14 +57,27 @@ async def stage(args, vault, client):
             params["retained_sms"] = "true"
         response = await client.get(url, headers=headers, params=params)
         response.raise_for_status()
-        return response.json()
+        result = response.json()
+        if operation and result["operation_id"] != operation:
+            raise ValueError("Unexpected pending placement")
+        return result
 
     data = await inventory(not args.retire_manifest)
+    if operation:
+        args.cell, args.package, args.actor = data["cell"], data["package"], data["actor"]
+        if data.get("completed") and not data.get("activated"):
+            response = await client.post(url, headers=headers, json=data["completed"])
+            response.raise_for_status()
+            data = await inventory(False)
+            if not data.get("activated"):
+                raise ValueError("Membership activation pending")
     if data.get("completed"):
         print("Already completed")
         return
     home = data["home"]
     revision = data["membership_revision"]
+    if getattr(args, "expected_revision", revision) != revision:
+        raise ValueError("Cell revision changed before transfer")
     if args.move_at_revision is not None:
         if revision != args.move_at_revision:
             raise ValueError("Cell revision changed before transfer")
@@ -114,7 +131,10 @@ async def stage(args, vault, client):
 
     async def complete(operation_id, state):
         operation = await finish(vault, state, operation_id, record, store_for)
-        result = (await inventory(False))["completed"]
+        after = await inventory(False)
+        result = after["completed"]
+        if getattr(args, "operation_id", None) and not after.get("activated"):
+            raise ValueError("Membership activation pending")
         if not result or result["operation"] != operation:
             raise ValueError("Completed move not confirmed")
         print("Completed move verified", operation, flush=True)
@@ -139,7 +159,7 @@ async def stage(args, vault, client):
         if any(not k.startswith(prefix) or src["storage_scheme"] not in args.profile for k, src in items.items()):
             raise ValueError("Inventory differs from selected Package or storage profiles")
     for key, src in sorted(items.items(), key=lambda pair: (pair[0].endswith("/manifest.json"), pair[1]["size"])):
-        if not key.startswith(home["prefix"]) or key != src["key"]:
+        if not key.startswith(home["prefix"]) or (not operation and key != src["key"]):
             raise ValueError("Invalid placement")
         path = "/" + home["folder"] + "/" + key.removeprefix(home["prefix"])
         target = vault._path(path)
@@ -215,7 +235,7 @@ async def stage(args, vault, client):
     if args.publish_manifest or args.move_at_revision is not None:
         manifest, members = await publish_manifest(vault, final, record)
         print("Manifest verified", manifest["operation"], len(members), "members")
-        if args.move_at_revision is not None:
+        if operation or args.move_at_revision is not None:
             state = await inventory(False)
             if state["membership_revision"] != revision or state["files"] != final["files"]:
                 raise ValueError("Placement changed before retirement")

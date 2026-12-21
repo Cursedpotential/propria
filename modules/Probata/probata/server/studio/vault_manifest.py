@@ -34,6 +34,10 @@ def members_for(data, library):
         ids = paths.pop(path, [])
         role = "metadata" if PACKAGE_METADATA in PurePosixPath(path).parts else "derivative"
         members.append(dict(item, association_ids=ids, role="original" if ids else role))
+    if data.get("operation_id"):
+        if paths or baseline or not members or any(m["role"] != "original" for m in members):
+            raise ValueError("Pending Package inventory differs from reviewed originals")
+        return None, members
     if paths or not baseline or not members:
         raise ValueError("Missing associations or Package manifest")
     recovered = []
@@ -62,10 +66,13 @@ def members_for(data, library):
 
 
 async def manifest_bytes(vault, data, baseline, members):
-    async with vault.read(baseline["path"], baseline["commit"]) as response:
-        raw = await response.aread()
-    if hashlib.sha256(raw).hexdigest() != baseline["sha256"]:
-        raise ValueError("Unverified baseline manifest")
+    if baseline is None:
+        raw = data["package_metadata"]["manifest.json"]
+    else:
+        async with vault.read(baseline["path"], baseline["commit"]) as response:
+            raw = await response.aread()
+        if hashlib.sha256(raw).hexdigest() != baseline["sha256"]:
+            raise ValueError("Unverified baseline manifest")
     doc = json.loads(raw)
     if (doc["container_id"], doc["package_id"]) != (data["cell"], data["package"]):
         raise ValueError("Manifest belongs to a different Package")
@@ -88,8 +95,54 @@ async def manifest_bytes(vault, data, baseline, members):
     return (json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
 
 
+def metadata_fields(data, library, name, raw):
+    folder, = {entry["path"].split("/", 1)[0] for entry in data["files"]}
+    path = str(PurePosixPath("/", data["home"]["folder"], folder, PACKAGE_METADATA, name))
+    sha = hashlib.sha256(raw).hexdigest()
+    op = digest_id("metadata", library, path, data["operation_id"], sha)
+    return dict(operation=op, source=None, path=path, size=len(raw), sha256=sha)
+
+
+def metadata_member(receipt):
+    return dict({k: receipt[k] for k in ("path", "operation", "commit", "size", "sha256")},
+                association_ids=[], role="metadata")
+
+
+async def publish_new(vault, data, record, name, raw, **extra):
+    fields = metadata_fields(data, vault.library, name, raw) | extra
+    prior = data["latest"].get(fields["operation"])
+    if prior and any(prior[k] != v for k, v in fields.items()):
+        raise ValueError("Pending metadata changed")
+    if prior and prior["event"] == "verified copy":
+        return prior
+    if not prior or prior["event"] == "failed":
+        await record("transfer intent", **fields)
+    elif prior["event"] != "transfer intent":
+        raise ValueError("Unexpected metadata journal state")
+    path = vault._path(fields["path"])
+    exists = await vault.prepare(path)
+    if not exists:
+        async def chunks():
+            yield raw
+        await vault.upload(path, chunks(), len(raw))
+    head = (await vault.api())["head_commit_id"]
+    if await vault.checksum(path, head) != (fields["sha256"], fields["size"]):
+        raise ValueError("Package metadata differs at vault destination")
+    fields["commit"] = head
+    await record("verified copy", **fields)
+    return fields
+
+
 async def publish_manifest(vault, data, record):
     baseline, members = members_for(data, vault.library)
+    if baseline is None:
+        definition = data["package_metadata"]["package.yaml"].encode()
+        saved = await publish_new(vault, data, record, "package.yaml", definition)
+        members.append(metadata_member(saved))
+        raw = await manifest_bytes(vault, data, baseline, members)
+        result = await publish_new(vault, data, record, "manifest.json", raw,
+                                   inventory_operations=[m["operation"] for m in members])
+        return result, members
     path = baseline["path"]
     raw = await manifest_bytes(vault, data, baseline, members)
     sha = hashlib.sha256(raw).hexdigest()
