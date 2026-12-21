@@ -853,6 +853,8 @@ def register_sms_routes(app: FastAPI) -> None:
     """Mount /v1/sms/*; errors take the /v1 {error, detail} shape (server/api/errors.py)."""
     from server.api.sms_thread_decisions import register_sms_thread_decisions
 
+    from server.api.message_progress import register_progress
+    register_progress(app, NAMES["process_workflow"])
     register_sms_thread_decisions(app, _sql)
 
     @app.post("/v1/sms/packages/{package_id}/process", tags=["sms"])
@@ -862,27 +864,26 @@ def register_sms_routes(app: FastAPI) -> None:
 
         actor = owner(request).subject
         placement = _placement_service(app)
-        status = await placement.placement_status(package_id=package_id)
-        if not any(p["package_id"] == package_id and p.get("processing_ready") is True
-                   for p in status["packages"]):
+        # Resolve against the current completed move once. resolve_sms checks both
+        # the selected original revision and digest, and supplies the device owner.
+        package = await run_in_threadpool(placement.workspace.package_document, package_id, member_limit=1)
+        if not package or not package.get("adopted"):
             raise HTTPException(409, "Cell move incomplete")
-        cell_id = status["container_id"]
-        head = await run_in_threadpool(placement.workspace.get_created_container, cell_id)
-        holder = HOLDER_BY_CELL.get(head["label"]) if head else None
-        if holder != "matt":
-            raise HTTPException(409, "This review applies only to the owner's SMS Cell")
+        cell_id = package["owner_container_id"]
         pin = await run_in_threadpool(resolve_sms, placement.workspace, cell_id,
                                       package=package_id, revision=(body.version, body.sha256))
+        holder = pin.proof["holder"]
+        if holder != "matt":
+            raise HTTPException(409, "This review applies only to the owner's SMS Cell")
         location = {"key": pin.key, "storage_scheme": pin.store["scheme"],
                     "bucket": pin.store["bucket"], "size": pin.size}
-        if pin.version != body.version or pin.proof["sha256"] != body.sha256:
-            raise HTTPException(409, "The original does not match the reviewed revision")
         filename = PurePosixPath(location["key"]).name
         peer = re.match(r"^\+[0-9]+(?= - |\.)", filename)
         if peer and peer.group() != body.thread_key:
             raise HTTPException(409, "The export names a different conversation")
-        decisions, = await _sql("SELECT thread_key, decision FROM sms_thread_decision")
-        if not any(d["thread_key"] == body.thread_key and d["decision"] == "keep" for d in decisions):
+        decisions, = await _sql("SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = $thread",
+                                thread=body.thread_key)
+        if decisions != ["keep"]:
             raise HTTPException(409, "Review this conversation and save Keep before importing")
         payload = {
             "cell_id": cell_id, "source_id": _source_item(location)["source_id"],
@@ -890,7 +891,8 @@ def register_sms_routes(app: FastAPI) -> None:
             "source_store": pin.store, "backup_holder": holder,
             "native": {**body.model_dump(exclude={"version"}), "actor": actor},
         }
-        return await _workflow(NAMES["process_workflow"], payload, timeout=float(NAMES["process_seconds"]))
+        from server.api.message_progress import submit
+        return await submit(request, payload, package_id, NAMES, _setting("PROPRIA_VAULT_WORKER_QUEUE"))
 
     @app.get("/v1/sms/sources", tags=["sms"], summary="SMS backups with a saved Package placement")
     async def list_sources() -> Any:
