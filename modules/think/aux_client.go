@@ -17,6 +17,7 @@ import (
 // Auxiliary model client. All configuration resolves from runtime environment:
 //   THINK_AUX_API_BASE   OpenAI-compatible base URL (e.g. LiteLLM / NVIDIA NIM)
 //   THINK_AUX_API_KEY    bearer token for the auxiliary endpoint
+//   THINK_AUX_API_KEY_FILE  runtime-mounted bearer token file
 //   THINK_AUX_MODEL      primary model id
 //   THINK_AUX_FALLBACK_MODEL model id used if the primary call fails
 //
@@ -76,6 +77,9 @@ func auxClientFromEnv() *auxClient {
 	auxOnce.Do(func() {
 		base := strings.TrimSpace(os.Getenv("THINK_AUX_API_BASE"))
 		key := strings.TrimSpace(os.Getenv("THINK_AUX_API_KEY"))
+		if key == "" {
+			key, _ = secret("THINK_AUX_API_KEY_FILE")
+		}
 		model := strings.TrimSpace(os.Getenv("THINK_AUX_MODEL"))
 		fallback := strings.TrimSpace(os.Getenv("THINK_AUX_FALLBACK_MODEL"))
 		auxGlobal = &auxClient{
@@ -157,8 +161,8 @@ func (c *auxClient) call(ctx context.Context, model, prompt string) (auxOutcome,
 	if err := json.Unmarshal(raw, &parsed); err != nil {
 		return auxOutcome{}, fmt.Errorf("decode auxiliary response: %w", err)
 	}
-	if len(parsed.Choices) == 0 {
-		return auxOutcome{}, errors.New("auxiliary response contained no choices")
+	if len(parsed.Choices) == 0 || strings.TrimSpace(parsed.Choices[0].Message.Content) == "" {
+		return auxOutcome{}, errors.New("auxiliary response contained no answer")
 	}
 	outcome := auxOutcome{Text: parsed.Choices[0].Message.Content, Model: parsed.Model}
 	if parsed.Usage != nil {

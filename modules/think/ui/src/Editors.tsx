@@ -63,7 +63,9 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     if (initialPreset) return initialPreset.structure;
     const fromArgs = validStructure(initialFromArgs.structure);
     if (fromArgs) return fromArgs;
-    const selected = editor.type === "create" && editor.method;
+    const selected = editor.type === "create"
+      ? editor.method ?? (typeof initialFromArgs.method === "string" ? initialFromArgs.method : undefined)
+      : undefined;
     if (!selected || selected === "graph-thinking" || selected === "decide") return "network";
     if (selected === "evaluate") return "tree";
     if (["verify-claim", "debug", "thinking-scientific-method", "thinking-five-whys-plus"].includes(selected)) return "chain";
@@ -78,7 +80,10 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     network: "graph-of-thoughts",
     cognitive_orchestration: "graph-of-thoughts",
   });
-  const [method, setMethod] = useState(editor.type === "create" ? editor.method ?? "" : "");
+  const [method, setMethod] = useState(() => {
+    if (editor.type !== "create") return "";
+    return editor.method ?? (typeof initialFromArgs.method === "string" ? initialFromArgs.method : "");
+  });
   const [reactEnabled, setReactEnabled] = useState(() => {
     if (initialPreset) return initialPreset.react_enabled;
     if (initialFromArgs.react_enabled !== undefined) return Boolean(initialFromArgs.react_enabled);

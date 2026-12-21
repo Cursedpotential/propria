@@ -46,7 +46,16 @@ function ThinkGraph() {
   const [chatOpen, setChatOpen] = useState(false);
   const [library, setLibrary] = useState(false);
   const [commandMenu, setCommandMenu] = useState(false);
-  const [methods, setMethods] = useState<Method[]>([]);
+  const [methods, setMethods] = useState<Method[]>(() => {
+    const catalog = document.getElementById("think-method-catalog")?.textContent;
+    if (!catalog) return [];
+    try {
+      const entries: unknown = JSON.parse(catalog);
+      return Array.isArray(entries) ? entries : [];
+    } catch {
+      return [];
+    }
+  });
   const [layoutVersion, setLayoutVersion] = useState(0);
   const [snapshot, setSnapshot] = useState<GraphData>();
   const [editor, setEditor] = useState<Editor>();
@@ -327,8 +336,10 @@ function ThinkGraph() {
 
   async function showMethods() {
     try {
-      const result = await tool<{ methods: Method[] }>("think_methods", { query: "all" });
-      setMethods(result.methods);
+      if (!methods.some((method) => method.group !== "core")) {
+        const result = await tool<{ methods: Method[] }>("think_methods", { query: "all" });
+        setMethods(result.methods);
+      }
       setLibrary(true);
     } catch (error) { setError(errorText(error)); }
   }
@@ -373,7 +384,7 @@ function ThinkGraph() {
       }
       if (target.name === "resume_latest") {
         const latest = [...graphs].sort((left, right) =>
-          (right.created ?? "").localeCompare(left.created ?? "")).find((item) => item.storage === "run");
+          (right.updated_at ?? right.created ?? "").localeCompare(left.updated_at ?? left.created ?? "")).find((item) => item.storage === "run");
         if (!latest) { setNotice("No runs to resume."); return; }
         await tool<RunResume>("think_resume", { graph: latest.id, run: latest.id });
         await openGraph(latest.id, { switchMode: true });

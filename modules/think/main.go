@@ -140,7 +140,7 @@ func methodCatalog() ([]map[string]string, error) {
 
 func newMCP(s *store, graphUI []byte) *mcp.Server {
 	server := mcp.NewServer(&mcp.Implementation{Name: "think", Version: "3.1.0"}, &mcp.ServerOptions{
-		Instructions: "When no method is specified load think_skill thinking-model-router. For decisions load think_skill reasoning and graph-thinking. Start a graph-of-thoughts run before choosing. Call graph_open directly with its ID. Use think_code_search and think_code_execute for operations. Test each alternative, compare, then choose or defer.",
+		Instructions: "When asked to use Unified Thinking, honor explicitly named methods. Otherwise load thinking-model-router, choose the structure for the task, and load reasoning and the selected method via think_skill. Use graph-thinking to compare alternatives and sequential thinking for ordered dependencies. Start the run before evaluating, call graph_open with its ID, and record verifiable checks as work happens. Resume an existing run before continuing it. Use think_code_search and think_code_execute for operations.",
 	})
 	if len(graphUI) > 0 {
 		addGraphApp(server, graphUI)

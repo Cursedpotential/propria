@@ -1,10 +1,38 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
+
+func embedMethodPicker(html []byte) []byte {
+	methods, err := methodCatalog()
+	if err != nil {
+		return html
+	}
+	for _, method := range methods {
+		delete(method, "path")
+	}
+	body, err := json.Marshal(methods)
+	if err != nil {
+		return html
+	}
+	before, after, found := bytes.Cut(html, []byte("</head>"))
+	if !found {
+		return html
+	}
+	var result bytes.Buffer
+	result.Grow(len(html) + len(body) + 75)
+	result.Write(before)
+	result.WriteString(`<script id="think-method-catalog" type="application/json">`)
+	result.Write(body)
+	result.WriteString("</script></head>")
+	result.Write(after)
+	return result.Bytes()
+}
 
 func graphAppToolMeta() mcp.Meta {
 	audience := []string{"model", "app"}
@@ -12,6 +40,7 @@ func graphAppToolMeta() mcp.Meta {
 }
 
 func addGraphApp(server *mcp.Server, html []byte) {
+	html = embedMethodPicker(html)
 	const uri = "ui://think/graph.html"
 	const mime = "text/html;profile=mcp-app"
 	policy := mcp.Meta{"ui": map[string]any{
