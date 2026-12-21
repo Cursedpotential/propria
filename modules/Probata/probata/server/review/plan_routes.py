@@ -121,7 +121,8 @@ async def read_turn_texts(store: Any, plan: dict[str, Any], turns: dict[int, dic
         if await store.get_generation(*pins) is None:
             raise HTTPException(404, f"Context generation {plan['generation_id']} not found")
         while len(found) < len(turns):
-            page = await store.list_records(*pins, after_ordinal=after, limit=RECORD_PAGE)
+            # Do not load unrelated turns beyond the last requested position.
+            page = await store.list_records(*pins, after_ordinal=after, limit=min(RECORD_PAGE, last - after))
             for row in page["items"]:
                 ordinal = row["ordinal"]
                 turn = turns.get(ordinal)

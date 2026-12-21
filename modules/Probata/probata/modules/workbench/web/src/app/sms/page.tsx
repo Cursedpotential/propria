@@ -2,7 +2,7 @@ import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
 import "@/app/unit-workspace/workspace.css";
-import { processSmsBackup, smsReads, saveSmsChoices, finishSmsReview, type SmsSource } from "@/lib/platform-workbench-api";
+import { processSmsBackup, smsReads, saveSmsChoices, finishSmsReview, smsAttachmentPath, type SmsSource } from "@/lib/platform-workbench-api";
 import { Button } from "@/components/ui/button";
 import { SmsWorkspace } from "@/surfaces/redesign/sms-workspace";
 
@@ -102,6 +102,38 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
 
 type Job = { run: string; source: string; name: string };
 
+function ExportAttachments({ runId }: { runId: string }) {
+  const [expanded, setExpanded] = useState(false);
+  const attachments = useQuery({
+    queryKey: ["platform-sms", "run-attachments", runId],
+    queryFn: ({ signal }) => smsReads.attachments(runId, signal),
+    enabled: expanded, retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
+  });
+  const items = attachments.data?.items ?? [];
+  return <>
+    <button type="button" className="underline" aria-expanded={expanded}
+      aria-controls="sms-export-attachments" onClick={() => setExpanded(!expanded)}>
+      {expanded ? "Hide attachments" : "Attachments"}
+    </button>
+    {expanded && <div id="sms-export-attachments"
+      className="absolute inset-x-0 bottom-full max-h-[45vh] overflow-auto border-t border-pw-border-subtle bg-pw-canvas p-3">
+      {attachments.isPending ? <p role="status">Opening attachments…</p> :
+        attachments.isError ? <div>
+          <p role="alert">{attachments.error.message}</p>
+          <button type="button" className="underline" onClick={() => void attachments.refetch()}>Retry attachments</button>
+        </div> :
+        !items.length ? <p>No attachments in this export.</p> :
+        <ul aria-label="Export attachments" className="grid gap-2">
+          {items.map(item => <li key={item.index}>
+            <a className="break-all underline" href={smsAttachmentPath(runId, item.index)}
+              target="_blank" rel="noreferrer">{item.file_name || `Attachment ${item.index}`}</a>
+            <span className="ml-2 text-pw-text-muted">{item.mime_type}</span>
+          </li>)}
+        </ul>}
+    </div>}
+  </>;
+}
+
 function SmsReview() {
   const [processing, setProcessing] = useState(false);
   const [jobs, setJobs] = useState<Job[]>(() => {
@@ -182,6 +214,7 @@ function SmsReview() {
         : <span className="max-w-[42%] truncate" title={result?.source_file_name || job.name}>{result?.source_file_name || job.name}</span>}
       <span className="min-w-0 flex-1 break-words" role="status">{[running > 1 && `${running} active`,receipt,state].filter(Boolean).join(" · ")}</span>
       <nav aria-label="Export receipt actions" className="flex flex-wrap items-center gap-x-3">
+        {result?.status === "completed" && <ExportAttachments key={job.run} runId={job.run} />}
         <a className="underline" href="/sbv/?table=sms_raw">RAW</a>
         <a className="underline" href="/activity">Activity</a>
         <button type="button" className="underline" aria-label="Refresh status" onClick={() => void check.refetch()}>Refresh</button>

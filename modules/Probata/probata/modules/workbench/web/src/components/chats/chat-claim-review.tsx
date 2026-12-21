@@ -27,6 +27,7 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const client = useQueryClient();
   const [semantic, setSemantic] = useState(false);
   const [fresh, setFresh] = useState(false);
+  const [baselineRunId, setBaselineRunId] = useState("");
   const settings = useQuery({
     queryKey: chatModelSettingsKey,
     queryFn: ({ signal }) => chatModelSettingsApi.read(signal),
@@ -34,8 +35,8 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   });
   const activeMode = settings.data?.modes?.find(({ id }) => id === settings.data?.active_mode);
   const start = useMutation({
-    mutationFn: (options: { semantic: boolean; fresh: boolean }) =>
-      chatClaimApi.start(citation, options.semantic, options.fresh),
+    mutationFn: (options: { semantic: boolean; fresh: boolean; baselineRunId?: string }) =>
+      chatClaimApi.start(citation, options.semantic, options.fresh, options.baselineRunId),
   });
   const runId = start.data?.extraction_run_id;
   const run = useQuery({
@@ -81,6 +82,18 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
             />
             Run fresh for comparison
           </label>
+          {fresh && (
+            <label className="grid gap-1">
+              Baseline run ID (optional)
+              <input
+                className="rounded-pw-control border border-pw-border-subtle bg-pw-surface px-2 py-1"
+                disabled={busy}
+                value={baselineRunId}
+                spellCheck={false}
+                onChange={(event) => setBaselineRunId(event.target.value)}
+              />
+            </label>
+          )}
         </>
       )}
       <button
@@ -89,7 +102,7 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
         disabled={busy}
         onClick={() => {
           if (runId) void client.invalidateQueries({ queryKey: ["chat-claim-run", runId] });
-          start.mutate({ semantic, fresh: semantic && fresh });
+          start.mutate({ semantic, fresh: semantic && fresh, baselineRunId: baselineRunId.trim() });
         }}
       >
         {busy ? "Extracting candidates…" : "Extract candidates"}
@@ -102,14 +115,24 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
           {receipt.additions != null && ` · ${receipt.additions} additions`}
         </span>
       )}
-      {!!receipt?.passes?.length && (
-        <details className="basis-full">
+      {receipt && (
+        <details className="min-w-0 basis-full space-y-2">
           <summary>
-            Model passes{receipt.mode_id && ` · ${receipt.mode_id}`}
+            Run details{receipt.mode_id && ` · ${receipt.mode_id}`}
             {receipt.settings_revision != null && ` · Settings revision ${receipt.settings_revision}`}
           </summary>
+          <dl className="grid gap-x-3 sm:grid-cols-[max-content_minmax(0,1fr)]">
+            <dt>Run ID</dt>
+            <dd className="break-all">{receipt.extraction_run_id}</dd>
+            {receipt.baseline_run_id && (
+              <>
+                <dt>Baseline run ID</dt>
+                <dd className="break-all">{receipt.baseline_run_id}</dd>
+              </>
+            )}
+          </dl>
           <ul className="space-y-2">
-            {receipt.passes.map((pass) => (
+            {receipt.passes?.map((pass) => (
               <li key={pass.id}>
                 <p>
                   {typeLabel(pass.kind)} · {typeLabel(pass.task)} · {pass.provider} · {pass.model}
@@ -117,6 +140,41 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
                 <p>
                   {pass.calls} calls · {pass.outputs} outputs
                 </p>
+                <dl className="grid gap-x-3 text-pw-text-muted sm:grid-cols-[max-content_minmax(0,1fr)]">
+                  {([
+                    ["Resolution", pass.resolution],
+                    ["Prompt revision", pass.prompt_ref],
+                    ["Prompt hash", pass.prompt_hash],
+                    ["New spans or readings", pass.kind === "extraction" ? pass.recovered : undefined],
+                    ["Invalid references", pass.invalid_references],
+                    ["Malformed responses", pass.malformed],
+                    ["Repaired windows", pass.repaired_batches],
+                    ["Repair attempts", pass.repairs],
+                    ["Skipped windows", pass.skipped],
+                  ] as const).map(([label, value]) =>
+                    value == null ? null : (
+                      <div key={label} className="contents">
+                        <dt>{label}</dt>
+                        <dd className="break-all">{value}</dd>
+                      </div>
+                    )
+                  )}
+                </dl>
+                {!!pass.windows?.length && (
+                  <details>
+                    <summary>Windows ({pass.windows.length})</summary>
+                    <ol className="ml-5 list-decimal space-y-1">
+                      {pass.windows.map((window, index) => (
+                        <li key={index}>
+                          <p>Accepted {window.accepted}</p>
+                          {window.triggers.length > 0 && <p>Triggers {window.triggers.join(", ")}</p>}
+                          <p>Targets {window.targets.map(formatRunSpan).join(" · ")}</p>
+                          {window.gaps.length > 0 && <p>Gaps {window.gaps.map(formatRunSpan).join(" · ")}</p>}
+                        </li>
+                      ))}
+                    </ol>
+                  </details>
+                )}
                 {!!pass.issues?.length && (
                   <ul>
                     {pass.issues.map((issue, index) => (
@@ -146,6 +204,10 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
       )}
     </div>
   );
+}
+
+function formatRunSpan([piece, start, end]: number[]) {
+  return `Piece ${piece} [${start}, ${end})`;
 }
 
 export function ChatClaimReview({ id }: { id: string }) {

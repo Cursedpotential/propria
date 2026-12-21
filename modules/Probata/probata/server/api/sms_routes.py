@@ -560,6 +560,21 @@ async def _sources(app: FastAPI, *, review: bool = False) -> list[dict[str, Any]
                 continue
             key = location["key"]
             if key.startswith(prefix) and _is_original_backup(key):
+                # A historical Drive placement can outlive its parent folder. Keep
+                # the receipt but never offer a trashed export for a new import.
+                if not ready and location.get("storage_scheme") == "gdrive":
+                    from casebible_index.gdrive_store import parse_version_id
+                    from casebible_index.object_store import ObjectStoreError
+
+                    file_id, _ = parse_version_id(location["version"])
+                    try:
+                        async with placement.object_store(*_placed_store(location)) as drive:
+                            metadata = await drive._get_file_by_id(file_id, allow_not_found=True)
+                    except ObjectStoreError:
+                        # A provider outage is not evidence that the owner discarded a file.
+                        metadata = None
+                    if metadata and metadata.get("trashed") is True:
+                        continue
                 item = _source_item(location)
                 if ready:
                     try:
