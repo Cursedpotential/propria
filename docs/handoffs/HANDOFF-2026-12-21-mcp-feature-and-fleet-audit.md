@@ -38,3 +38,13 @@ The runtime resolved the private ContextForge hostname. Direct requests from ins
 ## Resumption
 
 Trace ContextForge virtual-server and provider calls from the private runtime with phase-level timings. Verify fixes through the affected installed operations and signed-in launchers. Keep the Surreal Cloud marker available as write/readback evidence. Verify an Analysis graph edit using a dedicated record and run the Think method and export acceptance against the exact feature conversation once identified.
+
+## Owner scope correction and follow-up verification
+
+The active review is SurrealDB and Geospatial Intelligence. Court Filing, Docstore, File Toolkit and Agent Workers are deferred. Shared search is being rebuilt. See [the current priorities](../URGENT-TODO.md#mcp-acceptance-priorities--2026-12-21) and [TASK-341](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-341).
+
+- SurrealDB's Cloud verification record still returned the exact marker through the installed Code Mode tool. The installed workspace action returned `Unknown tool: open-workspace` for the same Cloud target. The private service listed three tools and returned the Cloud launch payload for its published tool `surreal-workspace-open-workspace`. The short hyphenated name failed on that same service. The ChatGPT app again displayed Analysis before the frame disappeared with “App unavailable.” The name mismatch is confirmed on the installed action. Its relationship to each browser failure remains unverified.
+- The original Geo release brief and the owner's rebuild decisions were recovered from Engram `conv_5oZwYLZjXVj80EoTpMJA8`. The hosted version 1.0.3 lists six entry points, 19 reference files and 21 operations. A single live Code Mode composition opened all six skills. The Geo launch action returned the catalog, CRS and database design references returned text, a WGS84 to EPSG:3857 projection ran through pyproj 3.8.0, and a signed-nanosecond clock comparison returned the expected 200 ms across the minute boundary.
+- The original 68-file v2 donor archive is broader than the live file catalog. The source contains standalone Google Timeline conversion, hardened DuckDB extraction and tile-generation scripts, plus references absent as standalone paths from the hosted catalog. Some capabilities could be represented by merged references or separate project-owned adapters. Their equivalence and live access were not established. Geo acceptance requires the owner’s skills, references and executable logic for rebuilding the database. Dawarich and retired database connections are outside this check.
+
+No runtime, routing, or database changes were made in the follow-up.

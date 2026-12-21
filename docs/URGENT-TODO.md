@@ -164,3 +164,9 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [ ] Replace the retired Propria API source and report bindings as part of application work. Both old routes return 500 after the approved retirement.
 - [ ] Verify Dawarich with approved API authentication. Confirm execution in Claude after the connector's OAuth and tool discovery pass.
 - [ ] TASK-315. Use one configurable LiteLLM decision route for contextual search and SMS discourse. Verify the upstream credential and both workloads on the same provider. Check NIM availability.
+
+### MCP acceptance priorities • 2026-12-21
+
+- [ ] TASK-291. Restore the SurrealDB workspace launcher and verify that a saved record reopens in the app with the same target selected. The installed launcher sends `open-workspace`; the hosted server publishes `surreal-workspace-open-workspace`. The private server answered on its published name, and the Cloud record still reads back through Code Mode.
+- [ ] TASK-341. Audit Geospatial Intelligence against the original skill and reference corpus and exercise its spatial, temporal and conversion operations for the Geo rebuild. Treat database connectivity as secondary to the skills and executable logic. Leave the retired Geo databases alone and exclude Dawarich from this acceptance check.
+- Defer Court Filing, Docstore, File Toolkit and Agent Workers in this review. Leave shared search to its rebuild.
