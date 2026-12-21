@@ -178,7 +178,7 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
                 async with service.object_store("gdrive", bucket) as drive:
                     for m in saved:
                         if m.get("storage_scheme") == "gdrive" and m["bucket"] == bucket:
-                            await drive.require_move_source(m["key"], m["provider_version"], m["size"])
+                            m["sha256"] = await drive.require_move_source(m["key"], m["provider_version"], m["size"])
         except MoveFailed as exc:
             raise HTTPException(409, str(exc)) from exc
         except (ObjectStoreError, httpx.HTTPError) as exc:
