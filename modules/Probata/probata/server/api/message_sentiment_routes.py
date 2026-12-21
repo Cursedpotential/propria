@@ -13,6 +13,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
+from server.core.llm import decision_model as configured_decision_model
 from server.analysis.message_discourse import DiscourseReceipt, pin_discourse_run
 from server.analysis.message_sentiment import (
     RUN_PREFIX, WORKFLOW, MessageID, Receipt, Selection, SelectionError, read_selection,
@@ -88,7 +89,7 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
         rows = await run_in_threadpool(read_selection, body)
     except SelectionError as exc:
         raise HTTPException(422, str(exc)) from None
-    decision_model = os.environ.get("SMS_DISCOURSE_DECISION_MODEL", "").strip()
+    decision_model = configured_decision_model()
     if not decision_model:
         raise HTTPException(503, "The conversation decision model is not configured.")
     pin = pin_discourse_run(rows, model, decision_model)
