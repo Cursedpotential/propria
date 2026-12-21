@@ -36,6 +36,8 @@ class MessengerParticipants(BaseModel):
     peer_sender: Pin
     owner_id: Pin
     peer_id: Pin
+    export_account: Pin | None = None
+    thread_path: Pin | None = None
 
 
 class SBVSelection(BaseModel):
@@ -76,8 +78,9 @@ def _package_thread_key(package_id: str) -> str:
 def _messenger_catalog_pin(member: dict) -> tuple[str, str, str | None]:
     receipt = member.get("location_receipt") or {}
     indexed = receipt.get("indexed_source") or (member.get("membership_source") or {}).get("catalog") or {}
+    # ProcessingInput already verifies the placed original against its completed move.
     algorithm = "sha1" if indexed.get("sha1") else "sha256"
-    digest = indexed.get(algorithm)
+    digest = indexed.get(algorithm) or receipt.get(algorithm)
     size = 40 if algorithm == "sha1" else 64
     if (
         not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{" + str(size) + "}", digest)
@@ -105,6 +108,10 @@ async def _messenger_submission(
     document = await reader.read(body.package_id)
     identity = document.get("thread_identity") or {}
     account, thread = identity.get("account_id"), identity.get("thread_path")
+    uploaded_flat = not (account and thread)
+    if uploaded_flat and participants is not None:
+        account = account or participants.export_account
+        thread = thread or participants.thread_path
     if not isinstance(account, str) or not account or not isinstance(thread, str) or not thread:
         raise HTTPException(409, "The adopted Messenger package needs its original account and thread path")
     thread_parts = PurePosixPath(thread).parts
@@ -125,7 +132,11 @@ async def _messenger_submission(
         )
         if not transcript:
             continue
-        if path.parent.parts[-len(thread_parts):] != thread_parts or len(matches) != 1:
+        # Multipart uploads retain filenames but can lack the export folder metadata.
+        # The Messenger writer independently matches every JSON envelope's embedded thread path.
+        matching_path = path.parent.parts[-len(thread_parts):] == thread_parts
+        uploaded_json = uploaded_flat and re.fullmatch(r"message_[1-9][0-9]*\.json", path.name)
+        if (not matching_path and not uploaded_json) or len(matches) != 1:
             raise HTTPException(409, "Every adopted Messenger transcript must belong to this verified thread folder")
         verified = matches[0]
         count = verified.get("record_count")
@@ -171,7 +182,8 @@ async def _messenger_submission(
         "verdict": conversation.verdict,
         "membership_revision": document["membership_revision"],
         "sources": sorted(sources, key=lambda source: (source["path"], source["b2_version"])),
-        **(participants.model_dump() if participants is not None else {}),
+        **(participants.model_dump(exclude={"export_account", "thread_path"})
+           if participants is not None else {}),
     }
 
 
@@ -213,6 +225,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
         "SELECT status FROM type::record('run', $run_id);",
         {"run_id": run_id},
     )
+    runs = _analysis_rows(runs)
     if not runs or runs[0].get("status") != "completed":
         return {"state": "selected", "records": [], "truncated": False}
     records = []
