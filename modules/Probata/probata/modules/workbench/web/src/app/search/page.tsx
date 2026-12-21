@@ -17,6 +17,7 @@ import {
   type SearchChanges,
 } from "@/lib/search-model";
 import { ContextSearch } from "./context-search";
+import { ConnectedSearch } from "./connected-search";
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
@@ -82,6 +83,8 @@ export function SearchContent({
     params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
   const quality = qualityView(params.get("quality"));
   const scope = searchScope(params.get("scope"));
+  const google = params.get("provider") === "google";
+  const pageClass = embedded ? "min-w-0 space-y-4" : "mx-auto max-w-[96rem] space-y-4 p-4";
   const [loaded, setLoaded] = useState<Loaded>({});
   const onRows = useCallback(
     (lane: LaneKind, entries: LaneEntry[]) =>
@@ -95,9 +98,39 @@ export function SearchContent({
   const found = selPath && selLane ? loaded[selLane]?.find((entry) => entry.row.path === selPath) : undefined;
   const settled = selLane ? loaded[selLane] !== undefined : false;
 
-  return (
-    <div className={embedded ? "min-w-0 space-y-4" : "mx-auto max-w-[96rem] space-y-4 p-4"}>
+  const heading = (
+    <>
       {!embedded && <h1 className="text-xl font-semibold">Search</h1>}
+      <div role="group" aria-label="Search source" className="flex gap-2">
+        <Button
+          type="button"
+          size="sm"
+          variant={google ? "outline" : "default"}
+          aria-pressed={!google}
+          onClick={() => go({ provider: null }, false)}
+        >
+          Workspace
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          variant={google ? "default" : "outline"}
+          aria-pressed={google}
+          onClick={() => go({ provider: "google" }, false)}
+        >
+          Google
+        </Button>
+      </div>
+    </>
+  );
+
+  if (google) {
+    return <div className={pageClass}>{heading}<ConnectedSearch /></div>;
+  }
+
+  return (
+    <div className={pageClass}>
+      {heading}
       <SearchBox key={q} initial={q} onSubmit={submit} />
       <ContextSearch initial={q} key={"context-" + q} />
       <label className="flex items-center gap-2 text-sm">
