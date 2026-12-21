@@ -313,6 +313,20 @@ func run(ctx context.Context) error {
 		return err
 	}
 
+	var serviceListener net.Listener
+	var serviceHost string
+	if tsnetConfigured {
+		node := &tsnet.Server{Hostname: hostname, Dir: state, AuthKey: authKey, AdvertiseTags: []string{tag}}
+		defer node.Close()
+		listener, err := node.ListenService(service, tsnet.ServiceModeHTTP{HTTPS: true, Port: 443})
+		if err != nil {
+			return fmt.Errorf("tsnet listen: %w", err)
+		}
+		defer listener.Close()
+		serviceListener = listener
+		serviceHost = strings.TrimSuffix(listener.FQDN, ".")
+	}
+
 	mcpServer := newMCP(databaseStore, graphUI)
 	handler := mcp.NewStreamableHTTPHandler(func(_ *http.Request) *mcp.Server { return mcpServer }, &mcp.StreamableHTTPOptions{
 		Stateless:                  true,
@@ -335,8 +349,7 @@ func run(ctx context.Context) error {
 	}
 	// Authenticated MCP endpoint.
 	mcpHandler := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if tsnetConfigured {
-			serviceHost := strings.TrimSuffix(hostname, ".")
+		if serviceListener != nil {
 			if !strings.EqualFold(r.Host, serviceHost) && !strings.EqualFold(r.Host, serviceHost+":443") {
 				http.Error(w, "Forbidden: invalid Think service host", http.StatusForbidden)
 				return
@@ -398,20 +411,12 @@ func run(ctx context.Context) error {
 		log.Printf("Think listening on %s", listenAddr)
 	}
 
-	// Optional Tailscale listener (only when fully configured).
-	if tsnetConfigured {
-		node := &tsnet.Server{Hostname: hostname, Dir: state, AuthKey: authKey, AdvertiseTags: []string{tag}}
-		defer node.Close()
-		tlsListener, err := node.ListenService(service, tsnet.ServiceModeHTTP{HTTPS: true, Port: 443})
-		if err != nil {
-			return fmt.Errorf("tsnet listen: %w", err)
-		}
-		defer tlsListener.Close()
+	if serviceListener != nil {
 		log.Printf("Think MCP listening on Tailscale Service %s", service)
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := serve(tlsListener); !errors.Is(err, http.ErrServerClosed) {
+			if err := serve(serviceListener); !errors.Is(err, http.ErrServerClosed) {
 				log.Printf("Think Tailscale listener stopped: %v", err)
 				select {
 				case errCh <- err:
