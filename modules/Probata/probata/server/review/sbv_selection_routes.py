@@ -13,6 +13,7 @@ from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .journal import JournalUnavailable, PostgresDecisionJournal
+from ..studio.processing_input import flat_messenger_part
 from .routes import PREFIX, _check_workflow_id, authorize_decision
 from .temporal_client import SELECTED_MESSAGES_WORKFLOW, SendError, TemporalReviewClient
 
@@ -159,7 +160,7 @@ async def _messenger_submission(
         # Multipart uploads retain filenames but can lack the export folder metadata.
         # The Messenger writer independently matches every JSON envelope's embedded thread path.
         matching_path = path.parent.parts[-len(thread_parts):] == thread_parts
-        uploaded_json = uploaded_flat and re.fullmatch(r"message_[1-9][0-9]*\.json", path.name)
+        uploaded_json = uploaded_flat and flat_messenger_part(member["path"])
         if (not matching_path and not uploaded_json) or len(matches) != 1:
             raise HTTPException(409, "Every adopted Messenger transcript must belong to this verified thread folder")
         verified = matches[0]
