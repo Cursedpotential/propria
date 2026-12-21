@@ -15,7 +15,7 @@ said say says tell told telling ask asked message messages text texts instances 
 
 
 def words(text):
-    return [w for w in re.findall(r"[^\W_]+(?:'\w+)?", text.casefold().replace("’", "'"))
+    return [w for w in re.findall(r"[^\W_]+(?:'\w+)?", text.casefold().replace("\u2019", "'"))
             if len(w) > 1 and w not in _FUNCTION_WORDS]
 
 
