@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import json
 import os
 from typing import Any
 from urllib.parse import quote, urlsplit
@@ -378,7 +379,7 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
     if previous:
         if previous.get("request_digest") != request_digest:
             raise HTTPException(409, "Request key already names a different Apply")
-        return previous["plan"]
+        return _checked_pending_plan(previous, operation)
 
     revision = int(body.expected_membership_revision)
     head = _head(ws, cell_id)
@@ -425,7 +426,9 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
     plan["plan_digest"] = fingerprint(plan)
     _save_once(ws, key, {"kind": "cell_apply_vault_pending", "unit_id": key,
                         "container_id": cell_id, "package_id": package,
-                        "request_digest": request_digest, "plan": plan})
+                        "request_digest": request_digest, "operation_id": operation,
+                          "plan_json": json.dumps(plan, sort_keys=True, separators=(",", ":"),
+                                                  ensure_ascii=False)})
     return plan
 
 
@@ -434,9 +437,17 @@ def read_pending_vault_apply(ws: Any, operation: str) -> dict | None:
     row = ws._read("cs_meta", digest_id("cell-apply-vault-pending", operation))
     if not row or row.get("kind") != "cell_apply_vault_pending":
         return None
-    plan = row["plan"]
-    if plan["operation"] != operation or fingerprint(
-            {k: v for k, v in plan.items() if k != "plan_digest"}) != plan["plan_digest"]:
+    return _checked_pending_plan(row, operation)
+
+
+def _checked_pending_plan(row: dict, operation: str) -> dict:
+    try:
+        serialized = row.get("plan_json")
+        plan = json.loads(serialized) if serialized is not None else row.get("plan")
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(409, "Pending vault plan is inconsistent") from exc
+    if not isinstance(plan, dict) or plan.get("operation") != operation or fingerprint(
+            {k: v for k, v in plan.items() if k != "plan_digest"}) != plan.get("plan_digest"):
         raise HTTPException(409, "Pending vault plan is inconsistent")
     return plan
 
@@ -804,10 +815,11 @@ def package_receipt(ws: Any, cell_id: str, home: str, package_id: str, definitio
                     members: list[dict]) -> dict | None:
     """Resolve the current Package against Studio's committed placement and relocation."""
     pending = ws._query(
-        "SELECT VALUE plan FROM cs_meta WHERE kind = 'cell_apply_vault_pending' "
+        "SELECT VALUE operation_id FROM cs_meta WHERE kind = 'cell_apply_vault_pending' "
         "AND package_id = $package LIMIT 1;", {"package": package_id})
-    if pending:
-        return pending_package_receipt(ws, pending[0])
+    if pending and pending[0]:
+        plan = read_pending_vault_apply(ws, pending[0])
+        return pending_package_receipt(ws, plan) if plan else None
     from propria_containerkit.placement import PlacementStore, in_package_folder, package_folder_of
 
     rows = ws._query(
