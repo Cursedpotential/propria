@@ -543,6 +543,11 @@ async def start_processing(
         "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
         "context_products_version": "retained-context-products/v1",
     }
+    if listing is not None and any(member.get("vault_member") for member in listing["members"]):
+        queue = os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip()
+        if not queue:
+            raise HTTPException(503, "Cell file worker is not configured for Messenger processing")
+        payload["vault_activity_task_queue"] = queue
     with suppress(WorkflowAlreadyStartedError):
         # No execution timeout: members stream files of any size.
         await client.start_workflow(
