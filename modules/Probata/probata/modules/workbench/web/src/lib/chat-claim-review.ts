@@ -1,5 +1,6 @@
 import { apiFetch } from "./api-client";
 import type { components } from "./generated/platform-api";
+import type { ChatModelSettings } from "./chat-model-settings";
 
 type Schema = components["schemas"];
 export type ClaimCitation = Schema["PassageCitation"];
@@ -43,6 +44,50 @@ type MessageStretchDetail = MessageStretchCandidate & {
 
 const assessmentPath = (id: string) => `/v1/review/candidates/${encodeURIComponent(id)}/assessment`;
 
+type ExtractionRun = Omit<Schema["ExtractionRun"], "model_calls"> & {
+  model_calls: number;
+  omissions?: string[];
+  additions?: number;
+  first_candidate_id?: string | null;
+};
+
+export type SemanticSourceRef = [number, number, number] | ["neighbor", number, number, number];
+
+type SemanticReading = {
+  pass_number?: number;
+  times?: Array<{
+    source: SemanticSourceRef;
+    text?: string;
+    clock: string;
+    relationship: string;
+    precision: string;
+    uncertainty?: string | null;
+    relative_to?: SemanticSourceRef | null;
+  }>;
+  qualifiers?: SemanticSourceRef[];
+  unit?: [number, number, number, string];
+} & Partial<Record<"speaker" | "subject" | "recipient" | "reporter" | "knowledge_basis" |
+  "uncertainty" | "reason" | "form", string | SemanticSourceRef | null>>;
+
+type ChatCandidateDetail = Schema["CandidateDetail"] & {
+  semantic?: SemanticReading[];
+  model_settings?: ChatModelSettings | null;
+};
+
+export type ConversationCoverageTurn = {
+  turn: number;
+  role: string;
+  text: string;
+  candidates: Array<{
+    id: string;
+    reading: string;
+    pass_number: number;
+    start: number;
+    end: number;
+    status: string;
+  }>;
+};
+
 export const chatClaimApi = {
   assessment: (id: string, signal: AbortSignal) => apiFetch<Assessment>(assessmentPath(id), { signal }),
   assess: (id: string) => post<Assessment>(assessmentPath(id), {}),
@@ -63,14 +108,19 @@ export const chatClaimApi = {
       }>;
     }>(`${assessmentPath(candidateId)}/message-context?${query}`, { signal });
   },
-  start: (citation: ClaimCitation) => post<Schema["ExtractionRun"]>("/v1/extraction/runs", { citation }),
+  start: (citation: ClaimCitation, semantic: boolean) =>
+    post<ExtractionRun>("/v1/extraction/runs", { citation, ...(semantic && { semantic }) }),
   run: (id: string, signal: AbortSignal) =>
-    apiFetch<Schema["ExtractionRun"]>(`/v1/extraction/runs/${encodeURIComponent(id)}`, { signal }),
+    apiFetch<ExtractionRun>(`/v1/extraction/runs/${encodeURIComponent(id)}`, { signal }),
+  coverage: (id: string, signal: AbortSignal) =>
+    apiFetch<{ turns: ConversationCoverageTurn[] }>(
+      `/v1/review/candidates/${encodeURIComponent(id)}/conversation-coverage`, { signal },
+    ),
   queue: (signal: AbortSignal) => apiFetch<{ items: Array<Schema["ChatCandidate"] | MessageStretchCandidate> }>(
     "/v1/review/queue", { signal },
   ),
   detail: (id: string, signal: AbortSignal) =>
-    apiFetch<Schema["CandidateDetail"] | MessageStretchDetail>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
+    apiFetch<ChatCandidateDetail | MessageStretchDetail>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
   decide: (id: string, action: ClaimAction, requestKey: string, edited?: string) =>
     post<Schema["DecisionReceipt"]>(`/v1/review/candidates/${encodeURIComponent(id)}/decision`, {
       action,

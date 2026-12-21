@@ -19,6 +19,7 @@ WORKFLOW = "ExtractApprovedChatClaims"
 RUN_PREFIX = "chat-claims-"
 LEGACY = "explicit-chat-accounts/v1"
 RECIPE = "typed-chat-passes/v2"
+SEMANTIC = "semantic-chat-passes/v3"
 HUMAN_ROLES = {"human", "user"}
 
 # Keep explicit accounts and attributed reports. The surface text remains a
@@ -37,7 +38,11 @@ def key(value: Any) -> str:
     return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode()).hexdigest()
 
 
-def run_key(citation: dict, recipe: str = RECIPE) -> str:
+def run_key(citation: dict, recipe: str = RECIPE, settings: dict | None = None) -> str:
+    if recipe == SEMANTIC:
+        if not settings or not settings.get("tasks"):
+            raise ValueError("Semantic extraction requires saved task settings")
+        return RUN_PREFIX + key([recipe, citation, settings])
     return RUN_PREFIX + key([recipe, citation])
 
 
@@ -47,7 +52,8 @@ def analysis_connection(*, worker: bool = False):
 
 def _window(params):
     citation = params["citation"]
-    if params["recipe"] != RECIPE or params["run_id"] != run_key(citation):
+    if params["recipe"] not in (RECIPE, SEMANTIC) or params["run_id"] != run_key(
+            citation, params["recipe"], params.get("settings")):
         raise ValueError("Wrong extraction recipe or pin")
     return reopen_source(citation)
 
@@ -60,7 +66,14 @@ def read_chat_units(params):
     from server.analysis.chat_passes import first_read
 
     opened = _window(params)
-    return {"pin": _fingerprint(opened), "units": first_read(opened["pieces"])}
+    units = first_read(opened["pieces"])
+    result = {"pin": _fingerprint(opened), "units": units}
+    if params["recipe"] == SEMANTIC:
+        from server.analysis.chat_semantic import semantic_pass
+        proposal = semantic_pass(opened, params["settings"]["tasks"], list(units))
+        result["semantic"] = proposal
+        units.extend(u for u in proposal["units"] if u not in units)
+    return result
 
 
 def find_chat_omissions(params):
@@ -71,7 +84,14 @@ def find_chat_omissions(params):
     first = params["read_chat_units"]
     if first["pin"] != _fingerprint(opened):
         raise ValueError("Chat window changed between passes")
-    return omissions(opened["pieces"], first["units"], spacy.load("en_core_web_sm"))
+    result = omissions(opened["pieces"], first["units"], spacy.load("en_core_web_sm"))
+    if params["recipe"] == SEMANTIC:
+        from server.analysis.chat_semantic import semantic_pass
+        original = first["units"] + result["extra"]
+        audit = semantic_pass(opened, params["settings"]["tasks"], original, audit=True)
+        result["semantic"] = audit
+        result["extra"].extend(u for u in audit["units"] if u not in original and u not in result["extra"])
+    return result
 
 
 def _legacy_units(pieces):
@@ -89,9 +109,23 @@ KINDS = {"reported": "assertion", "observation": "assertion", "thought": "interp
          "implicit_question": "question", "assistant_context": "interpretation"}
 
 
+def _semantic_detail(detail, opened, number):
+    """Materialize validated references only after rechecking the source window."""
+    from server.analysis.chat_semantic import _reference_text
+    times = []
+    for entry in detail.get("times", []):
+        loc = entry["source"]
+        point = opened["neighbors"][loc[1]] if len(loc) == 4 else opened["pieces"][loc[0]]
+        origin = point.get("turn_start", 0)
+        times.append({**entry, "text": _reference_text(loc, opened),
+                      "turn_id": point["turn_id"], "start": origin + loc[-2], "end": origin + loc[-1],
+                      "said_at": (point.get("time") or {}).get("said_at") or point.get("at")})
+    return {**detail, "times": times, "pass_number": number}
+
+
 def source_candidates(opened, citation, run_id, passes=None):
     candidates = {}
-    recipe = RECIPE if passes else LEGACY
+    recipe = passes.get("recipe", RECIPE) if passes else LEGACY
     pieces = opened["pieces"]
     if passes and passes["read_chat_units"]["pin"] != _fingerprint(opened):
         raise ValueError("Chat window changed before staging")
@@ -122,6 +156,16 @@ def source_candidates(opened, citation, run_id, passes=None):
             "exact_text": quote, "unit_id": citation["package_id"],
             "occurrence_id": citation["occurrence_id"], "version_id": citation["version_id"],
         }
+        meta = {}
+        if recipe == SEMANTIC:
+            unit = [index, left, right, reading]
+            evidence = []
+            for number, part in enumerate((passes["read_chat_units"], second), 1):
+                for detail in part.get("semantic", {}).get("metadata", []):
+                    if detail["unit"] == unit:
+                        evidence.append(_semantic_detail(detail, opened, number))
+            meta = {"semantic": evidence, "model_settings": passes["settings"],
+                    "selection": citation["spans"], "selection_turn_starts": [p["turn_start"] for p in pieces]}
         candidates[candidate_id] = {
             "id": record_id("analysis_candidate", candidate_id),
             "content": {
@@ -130,19 +174,29 @@ def source_candidates(opened, citation, run_id, passes=None):
                 "matter_ref": opened["matter_id"], "source_kind": "ai_conversation", "source_role": piece["role"],
                 "candidate_type": kind, "statement": quote, "exact_text": quote,
                 "status": "pending", "context_anchors": [anchor],
-                "payload": {"citation": exact, "said_at": (piece.get("time") or {}).get("said_at"),
+                "payload": {**meta, "citation": exact, "said_at": (piece.get("time") or {}).get("said_at"),
                             "rule": recipe, "reading": reading, "pass_number": stage,
                             "mentions": mentions, "context_turns": context},
-                "provenance": {"origin": "deterministic_check", "author": recipe, "run": run_id},
+                "provenance": {"origin": "ai_proposal" if meta.get("semantic") else "deterministic_check",
+                               "author": recipe, "run": run_id, "recipe_version": recipe,
+                               **({"model_name": passes["settings"]["tasks"][
+                                   "extraction" if stage == 1 else "omission"]["model"]} if meta.get("semantic") else {})},
             },
         }
         if kind in {"assertion", "recollection"}:
             accounts[index, left, right] = candidate_id
-        elif (index, left, right) in accounts:
-            account_id = accounts[index, left, right]
-            candidates[candidate_id]["content"]["payload"]["account_id"] = account_id
-            if kind == "event_candidate":
-                candidates[account_id]["content"]["payload"]["event_id"] = candidate_id
+    for candidate_id, item in candidates.items():
+        payload = item["content"]["payload"]
+        span = payload["citation"]["spans"][0]
+        if item["content"]["candidate_type"] not in {"event_candidate", "lead", "interpretation", "question"}:
+            continue
+        matches = [account for (idx, a, b), account in accounts.items()
+                   if pieces[idx]["turn_id"] == span["turn_id"] and pieces[idx]["start"] + a == span["start"]
+                   and pieces[idx]["start"] + b == span["end"]]
+        if len(matches) == 1:
+            payload["account_id"] = matches[0]
+            if item["content"]["candidate_type"] == "event_candidate":
+                candidates[matches[0]]["content"]["payload"]["event_id"] = candidate_id
     return list(candidates.values())
 
 
@@ -177,6 +231,46 @@ def _registry_mentions(db, candidates):
             existing["person_ids"] = ids
 
 
+
+def _reuse_readings(db, candidates, citation, run_id):
+    """Preserve earlier dispositions and attach a new pass to an exact pending match."""
+    rows = db.query(
+        "SELECT id, payload.citation.spans[0] AS span, payload.reading AS reading, status "
+        "FROM analysis_candidate WHERE source_kind = 'ai_conversation' AND package_id = $pkg "
+        "AND payload.citation.occurrence_id = $occ AND payload.citation.version_id = $version "
+        "AND payload.citation.generation_id = $gen AND payload.citation.plan_digest = $digest "
+        "AND extraction_run_id != $run AND payload.reading != NONE",
+        {"pkg": citation["package_id"], "occ": citation["occurrence_id"], "version": citation["version_id"],
+         "gen": citation["generation_id"], "digest": citation["plan_digest"], "run": run_id},
+    ).first()
+    existing = {key([r["span"], r["reading"]]): r for r in rows}
+    replaced, supplemental, fresh = {}, [], []
+    for item in candidates:
+        payload = item["content"]["payload"]
+        match = existing.get(key([payload["citation"]["spans"][0], payload["reading"]]))
+        if not match:
+            fresh.append(item)
+            continue
+        replaced[str(item["id"].id)] = str(match["id"].id)
+        if payload["semantic"] and match["status"] == "pending":
+            supplemental.append({"target": match["id"], "review": {
+                "run_id": run_id, "semantic": payload["semantic"], "model_settings": payload["model_settings"],
+                "selection": payload["selection"], "selection_turn_starts": payload["selection_turn_starts"]}})
+    for item in fresh:
+        payload = item["content"]["payload"]
+        for field in ("account_id", "event_id"):
+            if payload.get(field) in replaced:
+                payload[field] = replaced[payload[field]]
+    return fresh, supplemental, list(replaced.values())
+
+
+_ATTACH_REVIEWS = """
+    FOR $addition IN $supplements {
+        LET $existing_candidate = $addition.target;
+        UPDATE $existing_candidate SET payload.semantic_runs = array::append(
+            payload.semantic_runs ?? [], $addition.review) WHERE status = 'pending';
+    };
+"""
 
 SAVE_CANDIDATES = """
 BEGIN TRANSACTION;
@@ -217,26 +311,37 @@ def extract_approved_chat_claims(params: dict) -> dict:
     """Normal Temporal activity entry point. History receives the pin and counts, never the text."""
     citation, run_id = params["citation"], params["run_id"]
     recipe = params.get("recipe", LEGACY)
-    if recipe not in {LEGACY, RECIPE} or run_id != run_key(citation, recipe):
+    if recipe not in {LEGACY, RECIPE, SEMANTIC} or run_id != run_key(citation, recipe, params.get("settings")):
         raise ValueError("Extraction run does not match its approved source pin")
     stamp = datetime.now(UTC)
     opened = reopen_source(citation)
-    candidates = source_candidates(opened, citation, run_id, params if recipe == RECIPE else None)
+    candidates = source_candidates(opened, citation, run_id, params if recipe != LEGACY else None)
+    passes = [params.get(name, {}).get("semantic", {}) for name in ("read_chat_units", "find_chat_omissions")]
+    calls = sum(p.get("calls", 0) for p in passes)
+    issues = [issue for p in passes for issue in p.get("issues", [])]
     source = ref("analysis/main", citation["occurrence_id"], citation["version_id"])
     receipt = {
         "started_at": datetime_value(stamp), "completed_at": datetime_value(datetime.now(UTC)),
         "outcome": "completed", "coverage": {
             "search_or_selection_method": recipe, "included_source_refs": [source],
-            "failed_source_refs": [], "omitted_source_refs": [], "limitations": ["Explicit first-person accounts only" if recipe == LEGACY else "Local linguistic candidates, unverified roles and dates"],
+            "failed_source_refs": [], "omitted_source_refs": [], "limitations": [
+                "Explicit first-person accounts only" if recipe == LEGACY else "Unverified roles and dates", *issues],
         },
         "processing_identity": {"run_id": run_id, "idempotency_key": run_id, "recipe_version": recipe,
                                 "input_snapshot": source},
     }
     with analysis_connection(worker=True) as db:
-        if recipe == RECIPE:
+        supplements, reused = [], []
+        if recipe == SEMANTIC:
+            candidates, supplements, reused = _reuse_readings(db, candidates, citation, run_id)
+        if recipe != LEGACY:
             _registry_mentions(db, candidates)
-        _checked_query(db, SAVE_CANDIDATES, {"run": record_id("processing_run", run_id),
-                                            "receipt": receipt, "candidates": candidates, "message_pins": []})
+        query = SAVE_CANDIDATES
+        if supplements:
+            query = query.replace("FOR $item IN $candidates", _ATTACH_REVIEWS + "FOR $item IN $candidates")
+        _checked_query(db, query, {"run": record_id("processing_run", run_id),
+                                            "receipt": receipt, "candidates": candidates, "message_pins": [],
+                                            "supplements": supplements})
         counts = db.query(
             "SELECT count() AS total FROM analysis_candidate WHERE extraction_run_id = $run GROUP ALL",
             {"run": run_id},
@@ -246,7 +351,10 @@ def extract_approved_chat_claims(params: dict) -> dict:
             "AND status IN ['pending','deferred'] ORDER BY id", {"run": run_id},
         ).first()
     return {"extraction_run_id": run_id, "candidates": counts[0]["total"] if counts else 0,
-            "pending": [str(row["id"].id) for row in pending], "model_calls": 0}
+            "pending": [str(row["id"].id) for row in pending], "model_calls": calls,
+            "first_candidate_id": str(pending[0]["id"].id) if pending else next(iter(reused), None),
+            "reused": len(reused),
+            "omissions": issues, "additions": sum(c["content"]["payload"]["pass_number"] == 2 for c in candidates)}
 
 
 PUBLISH_DECISION = """
@@ -334,7 +442,7 @@ def publication(candidate: dict, candidate_id: str, moment: datetime, decision, 
     claim = record_id("claim", [[anchor["platform"], anchor.get("account") or "", anchor["conversation"], anchor["turn"]],
                                 anchor["cp_start"], anchor["cp_end"], anchor["ordinal"]])
     table, fields = _typed_fields(candidate, candidate["statement"])
-    if candidate["payload"].get("rule") == RECIPE:
+    if candidate["payload"].get("rule") in (RECIPE, SEMANTIC):
         claim = record_id(table, candidate_id)
     snapshot = record_id("knowledge_snapshot", candidate_id)
     revision = record_id("item_revision", [claim, 1])
@@ -342,7 +450,7 @@ def publication(candidate: dict, candidate_id: str, moment: datetime, decision, 
     content = {
         "matter_ref": candidate["matter_ref"], "container_id": candidate["container_id"],
         "package_id": candidate["package_id"], "context_anchors": [anchor],
-        **fields, "source_role": candidate["source_role"], "discovered_at": candidate["created_at"],
+        **fields, "source_role": candidate["source_role"],
         "said_at": datetime_value(candidate["payload"].get("said_at")),
         "said_at_source": "Exact chat turn timestamp", "occurred": {"precision": "unknown"},
         "occurred_stated": {"precision": "unknown"}, "unresolved_time": ["Occurrence date is unresolved"],
@@ -353,6 +461,15 @@ def publication(candidate: dict, candidate_id: str, moment: datetime, decision, 
         "provenance": candidate["provenance"], "rev": 1, "stage": "analysis",
         "review_state": "reviewed", "kept": decision,
     }
+    temporal = [t for detail in candidate["payload"].get("semantic", []) for t in detail.get("times", [])
+                if t.get("clock") == "occurrence" and t.get("turn_id") == anchor["turn"]
+                and anchor["cp_start"] <= t["start"] < t["end"] <= anchor["cp_end"]]
+    if temporal:
+        content["unresolved_time"] = list(dict.fromkeys(t["text"] for t in temporal))
+        if len(content["unresolved_time"]) == 1:
+            stamp = temporal[0]
+            content["occurred_stated"] = {"precision": stamp["precision"], "stated_words": stamp["text"],
+                                          "basis": "Source wording, unresolved " + stamp["relationship"]}
     prior = None
     if edit is not None:
         prior = {**content, "stage": "context", "review_state": "candidate", "kept": None}

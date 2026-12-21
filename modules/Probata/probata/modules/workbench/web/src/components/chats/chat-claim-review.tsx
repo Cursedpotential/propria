@@ -1,19 +1,30 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AssessmentCard } from "./claim-assessment-card";
+import { ChatConversationCoverage } from "./chat-conversation-coverage";
+import { ChatModelSettingsDialog } from "./chat-model-settings-dialog";
 import { useRef, useState } from "react";
 import { AppLink } from "@/lib/router-compat";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
+import { typeLabel } from "@/lib/labels";
 import {
   chatClaimApi,
   chatClaimQueueKey,
   chatClaimReviewHref,
   type ClaimAction,
   type ClaimCitation,
+  type SemanticSourceRef,
 } from "@/lib/chat-claim-review";
+
+function sourceSpan(ref: SemanticSourceRef) {
+  return ref[0] === "neighbor"
+    ? `Context turn ${ref[1]} · [${ref[2]}, ${ref[3]})`
+    : `Piece ${ref[0]} · [${ref[1]}, ${ref[2]})`;
+}
 
 export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const client = useQueryClient();
-  const start = useMutation({ mutationFn: () => chatClaimApi.start(citation) });
+  const [semantic, setSemantic] = useState(false);
+  const start = useMutation({ mutationFn: (useSemantic: boolean) => chatClaimApi.start(citation, useSemantic) });
   const runId = start.data?.extraction_run_id;
   const run = useQuery({
     queryKey: ["chat-claim-run", runId],
@@ -21,31 +32,54 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
     enabled: !!runId,
     refetchInterval: ({ state }) => (state.data?.state === "running" ? 1500 : false),
   });
-  const status = run.data?.state ?? start.data?.state;
+  const receipt = run.data ?? start.data;
+  const status = receipt?.state;
+  const busy = start.isPending || status === "running";
   const candidates = useQuery({
     queryKey: chatClaimQueueKey,
     queryFn: ({ signal }) => chatClaimApi.queue(signal),
-    enabled: status === "completed",
+    enabled: status === "completed" && !receipt?.first_candidate_id,
   });
-  const ready = candidates.data?.items.find((item) => item.extraction_run_id === runId);
+  const ready = receipt?.first_candidate_id ?? candidates.data?.items.find((item) => item.extraction_run_id === runId)?.id;
   const error = start.error?.message || run.error?.message || run.data?.error || candidates.error?.message;
   return (
     <div className="flex flex-wrap items-center gap-3">
+      <label className="flex items-center gap-2">
+        Extraction mode
+        <select className="rounded-pw-control border border-pw-border-subtle bg-pw-surface px-2 py-1"
+          disabled={busy} value={semantic ? "semantic" : "local"}
+          onChange={(event) => setSemantic(event.target.value === "semantic")}>
+          <option value="local">Local rules</option>
+          <option value="semantic">Local rules and model review</option>
+        </select>
+      </label>
       <button
         type="button"
         className="pw-button"
-        disabled={start.isPending || status === "running"}
+        disabled={busy}
         onClick={() => {
           if (runId) void client.invalidateQueries({ queryKey: ["chat-claim-run", runId] });
-          start.mutate();
+          start.mutate(semantic);
         }}
       >
-        {start.isPending || status === "running" ? "Extracting candidates…" : "Extract candidates"}
+        {busy ? "Extracting candidates…" : "Extract candidates"}
       </button>
+      <ChatModelSettingsDialog citation={citation} />
       {error && <span role="alert">{error}</span>}
-      {status === "completed" && <span role="status">{run.data?.candidates ?? 0} candidates · zero model calls</span>}
-      {ready && (
-        <AppLink className="pw-button" href={chatClaimReviewHref(ready.id)}>
+      {status === "completed" && receipt && (
+        <span role="status">
+          {receipt.candidates ?? 0} candidates · {receipt.model_calls} model calls
+          {receipt.additions != null && ` · ${receipt.additions} additions`}
+        </span>
+      )}
+      {!!receipt?.omissions?.length && (
+        <details className="basis-full">
+          <summary>Omission review ({receipt.omissions.length})</summary>
+          <ul className="space-y-1">{receipt.omissions.map((description, index) => <li key={index}>{description}</li>)}</ul>
+        </details>
+      )}
+      {ready && status === "completed" && (
+        <AppLink className="pw-button" href={chatClaimReviewHref(ready)}>
           Review extracted candidates
         </AppLink>
       )}
@@ -70,6 +104,7 @@ export function ChatClaimReview({ id }: { id: string }) {
       await Promise.all([
         client.invalidateQueries({ queryKey: chatClaimQueueKey }),
         client.invalidateQueries({ queryKey: ["chat-claim-candidate", id] }),
+        client.invalidateQueries({ queryKey: ["chat-claim-conversation-coverage"] }),
         client.invalidateQueries({ queryKey: ["analysis-timeline-module"] }),
         client.invalidateQueries({ queryKey: ["analysis-graph"] }),
       ]);
@@ -91,7 +126,10 @@ export function ChatClaimReview({ id }: { id: string }) {
   }
   return (
     <section aria-label={isStretch ? "SMS stretch review" : "Chat claim review"} className="pw-record-card m-4 space-y-3">
-      <h2>Review {row.candidate_type.replaceAll("_", " ")}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2>Review {typeLabel(row.candidate_type)}</h2>
+        {!isStretch && <ChatModelSettingsDialog citation={row.citation} />}
+      </div>
       {isStretch ? (
         <>
           <p>{row.statement}</p>
@@ -146,6 +184,56 @@ export function ChatClaimReview({ id }: { id: string }) {
           ))}
         </details>
       )}
+      {!!row.semantic?.length && (
+        <details className="space-y-3">
+          <summary>Model readings</summary>
+          {row.semantic.map(({ times, pass_number, qualifiers, unit, ...reading }, index) => (
+            <section key={index} className="space-y-2 rounded-pw-control border border-pw-border-subtle p-3">
+              {pass_number != null && <h3>Pass {pass_number}</h3>}
+              {unit && <p>{typeLabel(unit[3])} · {sourceSpan([unit[0], unit[1], unit[2]])}</p>}
+              <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
+                {Object.entries(reading).filter(([, value]) => value != null).map(([key, value]) => (
+                  <div key={key} className="contents">
+                    <dt className="text-pw-text-muted">{typeLabel(key)}</dt>
+                    <dd className="break-words">{Array.isArray(value) ? sourceSpan(value) : typeLabel(value)}</dd>
+                  </div>
+                ))}
+              </dl>
+              {!!qualifiers?.length && <p>Qualifiers · {qualifiers.map(sourceSpan).join(" · ")}</p>}
+              {!!times?.length && (
+                <ul className="space-y-2">
+                  {times.map((time, timeIndex) => (
+                    <li key={timeIndex}>
+                      {time.text && <q>{time.text}</q>}
+                      <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
+                        <dt>Clock</dt><dd>{typeLabel(time.clock)}</dd>
+                        <dt>Relationship</dt><dd>{typeLabel(time.relationship)}</dd>
+                        <dt>Precision</dt><dd>{typeLabel(time.precision)}</dd>
+                        {time.uncertainty && <><dt>Uncertainty</dt><dd>{typeLabel(time.uncertainty)}</dd></>}
+                        <dt>Source span</dt><dd>{sourceSpan(time.source)}</dd>
+                        {time.relative_to && <><dt>Relative to</dt><dd>{sourceSpan(time.relative_to)}</dd></>}
+                      </dl>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          ))}
+        </details>
+      )}
+      {row.model_settings && (
+        <details>
+          <summary>Run models · Settings revision {row.model_settings.revision}</summary>
+          <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
+            {Object.entries(row.model_settings.tasks).map(([task, choice]) => (
+              <div key={task} className="contents">
+                <dt>{typeLabel(task)}</dt><dd className="break-words">{choice.provider} · {choice.model}</dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      <ChatConversationCoverage key={id} id={id} />
         </>
       )}
       {editable && (
