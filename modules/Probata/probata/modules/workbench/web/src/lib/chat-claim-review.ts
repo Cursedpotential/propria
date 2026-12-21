@@ -100,6 +100,7 @@ type ExtractionRun = Omit<Schema["ExtractionRun"], "model_calls"> & {
 export type SemanticSourceRef = [number, number, number] | ["neighbor", number, number, number];
 
 type SemanticReading = {
+  occurrence_year?: number | null;
   pass_number?: number;
   pass_id?: string;
   model?: string;
