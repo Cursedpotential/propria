@@ -51,6 +51,7 @@ NORMALIZED_MESSAGE_TABLE = "message"
 EXPORT_MESSAGE_TABLES = {
     "imessage_raw": "iMessage",
     "google_voice_raw": "Google Voice",
+    "facebook_raw": "Facebook Messenger",
 }
 MESSAGE_TABLES = {
     RAW_TABLE: ("Matt's SMS", "raw"),
@@ -73,12 +74,12 @@ NORMALIZED_NATIVE_ATTACHMENT_COLUMNS = (
     "raw.source_b2_address AS source_location, raw.source_b2_version_id AS source_version"
 )
 NORMALIZED_MESSAGE_COLUMNS = (
-    "id, date, body, direction, sender.name ?? type::string(sender) AS sender, "
+    "id, date, body, direction, sender.name ?? sender.canonical_name ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id, "
     + NORMALIZED_NATIVE_ATTACHMENT_COLUMNS
 )
 NORMALIZED_TIMELINE_COLUMNS = (
-    "id, date, body, direction, sender.name ?? sender.normalized_value ?? type::string(sender) AS sender, "
+    "id, date, body, direction, sender.name ?? sender.canonical_name ?? sender.normalized_value ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, raw.attachment_references AS attachment_references, "
     "type::record('run', raw.run).cell_id AS cell_id, "
     "platform, kind, device.line.normalized_value AS device_line, "

@@ -30,6 +30,14 @@ class ConversationSelection(BaseModel):
     verdict: Literal["select", "noise"]
 
 
+class MessengerParticipants(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    owner_sender: Pin
+    peer_sender: Pin
+    owner_id: Pin
+    peer_id: Pin
+
+
 class SBVSelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
     request_key: Pin
@@ -40,6 +48,7 @@ class SBVSelection(BaseModel):
     generation_id: Pin
     conversation_key_rule: Literal["07-B0 fn::sbr_conversation_key", "messenger-adopted-thread-v1"]
     own_lines: list[Pin]
+    messenger_participants: MessengerParticipants | None = None
     conversations: list[ConversationSelection] = Field(min_length=1, max_length=20)
 
 
@@ -84,6 +93,12 @@ async def _messenger_submission(
     conversation, *extra = body.conversations
     if extra or conversation.conversation_key != _package_thread_key(body.package_id) or body.own_lines:
         raise HTTPException(422, "Messenger selection must identify one whole adopted thread package")
+    participants = body.messenger_participants
+    if conversation.verdict == "select" and (
+        participants is None or participants.owner_id == participants.peer_id
+        or participants.owner_sender == participants.peer_sender
+    ):
+        raise HTTPException(422, "Bind the two verified Messenger senders to distinct Analysis people")
     reader = getattr(context.app.state, "studio_processing_input", None)
     if reader is None:
         raise HTTPException(503, "The adopted Studio thread resolver is unavailable")
@@ -156,6 +171,7 @@ async def _messenger_submission(
         "verdict": conversation.verdict,
         "membership_revision": document["membership_revision"],
         "sources": sorted(sources, key=lambda source: (source["path"], source["b2_version"])),
+        **(participants.model_dump() if participants is not None else {}),
     }
 
 
@@ -167,8 +183,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
         raise HTTPException(409, "The selected Messenger thread differs from the open package")
     decisions = await store.query(
         """
-        SELECT verdict, target, request_key, decided_value.v AS binding,
-               (target.selected = true AND target.selection = id) AS published
+        SELECT verdict, target, request_key, decided_value.v AS binding
         FROM review_decision WHERE anchor.package_id = $package AND surface = 'sbv_preview'
           AND decided_value.v.matter_id = $matter
           AND target_field = 'selection' AND string::starts_with(anchor.conversation ?? '', 'messenger:')
@@ -193,7 +208,12 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
         raise HTTPException(409, "The saved selection belongs to a different set of verified transcript parts")
     if body.conversation_key is None:
         return {"state": "stored", "selected": [key], "truncated": False}
-    if not decision.get("published"):
+    run_id = "run_" + _digest(["facebook", body.package_id, decision["request_key"]])[:12]
+    runs = await store.query(
+        "SELECT status FROM type::record('run', $run_id);",
+        {"run_id": run_id},
+    )
+    if not runs or runs[0].get("status") != "completed":
         return {"state": "selected", "records": [], "truncated": False}
     records = []
     total = sum(source["record_count"] for source in sources)
@@ -201,8 +221,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
     if skip >= total:
         raise HTTPException(422, "The requested Messenger records are outside this published thread")
     for source in sources:
-        table = source["format"]
-        if table not in MESSENGER_FORMATS:
+        if source["format"] not in MESSENGER_FORMATS:
             raise HTTPException(409, "The saved decision contains an unsupported transcript format")
         if skip >= source["record_count"]:
             skip -= source["record_count"]
@@ -212,7 +231,7 @@ async def _read_messenger_selection(store, body: SBVAnalysisRead) -> dict:
             break
         rows = await store.query(
             f"SELECT record_kind AS kind, record_status, context_ordinal AS ordinal, source_pos, record_sha256, "
-            f"byte_start, byte_end FROM {table} WHERE package_id = $package AND thread = $thread "
+            f"byte_start, byte_end FROM facebook_raw WHERE package_id = $package AND thread = $thread "
             f"AND generation = $generation AND occurrence_id = $occurrence AND version_id = $version "
             f"AND b2_version_id = $provider AND context_ordinal > $skip ORDER BY ordinal LIMIT {remaining};",
             {"package": body.package_id, "thread": decision["target"], "generation": source["generation_id"],
