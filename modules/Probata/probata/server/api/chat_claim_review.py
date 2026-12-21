@@ -439,6 +439,89 @@ def _review_command(candidate_id, body, actor, stage):
         raise HTTPException(409, str(error)) from None
 
 
+def _conversation_windows(rows: list[dict], pin: dict) -> list[dict]:
+    """Select each approved human source character once across overlapping chunks."""
+    seen: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
+    windows = []
+    for row in rows:
+        spans = []
+        for piece in row["pieces"]:
+            if piece["role"] not in {"human", "user"}:
+                continue
+            turn = (piece["turn_id"], piece["field_pointer"])
+            start, end = piece["start"], piece["end"]
+            uncovered = []
+            for lo, hi in sorted(seen[turn]):
+                if hi <= start:
+                    continue
+                if lo >= end:
+                    break
+                if start < lo:
+                    uncovered.append((start, lo))
+                start = max(start, hi)
+                if start >= end:
+                    break
+            if start < end:
+                uncovered.append((start, end))
+            for start, end in uncovered:
+                spans.append({
+                    "conversation_id": piece["conversation_id"],
+                    "turn_id": turn[0],
+                    "field_pointer": turn[1],
+                    "start": start,
+                    "end": end,
+                })
+            seen[turn].extend(uncovered)
+        for index in range(0, len(spans), 32):
+            windows.append({**pin, "chunk_id": row["chunk_id"], "spans": spans[index:index + 32], "scope": {}})
+    return windows
+
+
+def _conversation_candidates(run_ids: list[str], offset: int, limit: int) -> ConversationCandidatePage:
+    if not run_ids:
+        return ConversationCandidatePage(items=[])
+    with analysis_connection() as db:
+        rows = db.query(
+            f"SELECT {PROJECTION}, created_at FROM analysis_candidate WHERE {REVIEWABLE} "
+            "AND extraction_run_id IN $runs ORDER BY created_at ASC, id ASC LIMIT $limit START $offset",
+            {"runs": run_ids, "limit": limit + 1, "offset": offset},
+        ).first()
+    return ConversationCandidatePage(
+        items=[_candidate(row) for row in rows[:limit]],
+        next_offset=offset + limit if len(rows) > limit else None,
+    )
+
+
+async def _conversation_progress(run_id: str) -> tuple[ConversationExtractionRun, list[str]]:
+    if not re.fullmatch(re.escape(CONVERSATION_RUN_PREFIX) + r"[0-9a-f]{64}", run_id):
+        raise HTTPException(404, "Chat conversation extraction not found")
+    try:
+        state = (await temporal_bridge.describe(run_id))["status"]
+        if state == "completed":
+            client = await temporal_bridge.connect()
+            progress = await client.get_workflow_handle(run_id).result()
+        elif state == "running":
+            progress = await temporal_bridge.query(run_id, "progress", timeout=10)
+        else:
+            return ConversationExtractionRun(
+                extraction_run_id=run_id, state="failed", error="The conversation extraction did not complete.",
+            ), []
+    except temporal_bridge.BridgeError as error:
+        if error.kind == "not_found":
+            raise HTTPException(404, "Chat conversation extraction not found") from None
+        raise HTTPException(503, "Conversation extraction progress is temporarily unavailable") from None
+    completed = [child["run_id"] for child in progress["children"] if child["status"] == "completed"]
+    return ConversationExtractionRun(
+        extraction_run_id=run_id,
+        state=state,
+        windows=progress["total"],
+        completed=progress["completed"],
+        failed=progress["failed"],
+        candidates=progress["candidates"],
+        model_calls=progress["model_calls"],
+    ), completed
+
+
 def chat_claim_router(studio) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["chat-claim-review"])
     sources = ChatPassageSource(studio)
