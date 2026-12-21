@@ -139,7 +139,11 @@ export function ContextSearch({ initial }: { initial: string }) {
     <details
       className="rounded border p-3 text-sm"
       onToggle={(e) => {
-        if (e.currentTarget.open) void perform(refresh);
+        // Nested rule, coverage and thread disclosures share this event.
+        if (e.target !== e.currentTarget || !e.currentTarget.open) return;
+        void refresh().catch((error: unknown) => {
+          setNotice(error instanceof Error ? error.message : "Saved meanings unavailable");
+        });
       }}
     >
       <summary className="cursor-pointer font-medium">
