@@ -97,16 +97,21 @@ class DiscourseReceipt(BaseModel):
     thread_id: str
     cutoff: str
     decision_model: str
+    providers: dict[str, str] | None = None
     inputs: list[SourcePin]
     chunks: list[ClassifiedWindow]
     applied_rule: dict | None = None
 
 
-def pin_discourse_run(rows: list[dict], model: str, decision_model: str, applied_rule: dict | None = None) -> dict:
+def pin_discourse_run(rows: list[dict], model: str, decision_model: str, applied_rule: dict | None = None,
+                      providers: dict[str, str] | None = None) -> dict:
     pin = pin_run(rows, model)
     pin["recipe"] = DISCOURSE_RECIPE
     pin["decision_model"] = decision_model
     pin["run_id"] = RUN_PREFIX + key([DISCOURSE_RECIPE, model, decision_model, pin["input_fingerprint"]])
+    if providers:
+        pin["providers"] = providers
+        pin["run_id"] = RUN_PREFIX + key([pin["run_id"], sorted(providers.items())])
     if applied_rule:
         pin["applied_rule"] = applied_rule
         pin["run_id"] = RUN_PREFIX + key([pin["run_id"], applied_rule["rule_revision"],
@@ -116,7 +121,7 @@ def pin_discourse_run(rows: list[dict], model: str, decision_model: str, applied
 
 def _read_pinned(pin: dict) -> list[dict]:
     rows = read_selection(Selection(message_ids=pin["message_ids"]), worker=True)
-    if pin_discourse_run(rows, pin["model"], pin["decision_model"], pin.get("applied_rule")) != pin:
+    if pin_discourse_run(rows, pin["model"], pin["decision_model"], pin.get("applied_rule"), pin.get("providers")) != pin:
         raise SelectionError("The selected source changed. Select it again.")
     return rows
 
@@ -151,6 +156,7 @@ def plan_message_discourse(pin: dict) -> dict:
             "run_id": pin["run_id"], "recipe": DISCOURSE_RECIPE, "model": pin["model"],
             "thread_id": rows[0]["thread_id"], "cutoff": rows[-1]["said_at"],
             "decision_model": pin["decision_model"],
+            **({"providers": pin["providers"]} if pin.get("providers") else {}),
             **({"applied_rule": pin["applied_rule"]} if pin.get("applied_rule") else {}),
             "inputs": [
                 SourcePin(**{field: row.get(field) for field in SourcePin.model_fields}).model_dump()
@@ -175,13 +181,13 @@ def _window_messages(rows: list[dict], window: Window) -> list[dict]:
     return messages
 
 
-def _model_output(model: str, prompt: str, payload: dict, schema: type[ModelOutput], limit: int) -> ModelOutput:
+def _model_output(model: str, prompt: str, payload: dict, schema: type[ModelOutput], limit: int, route: str) -> ModelOutput:
     try:
         raw = chat(
             model,
             [{"role": "system", "content": prompt},
              {"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
-            temperature=0, max_tokens=limit, timeout=65,
+            temperature=0, max_tokens=limit, timeout=65, route=route,
             chat_template_kwargs={"enable_thinking": False},
             response_format={"type": "json_object"},
         ).strip()
@@ -211,7 +217,7 @@ def segment_message_discourse(params: dict) -> dict:
     result = _model_output(
         pin["model"], SEGMENT_PROMPT,
         {"messages": _window_messages(rows, window), "allowed_ends": allowed, **window.model_dump()},
-        Segmentation, 1024,
+        Segmentation, 1024, pin.get("providers", {}).get("segmentation", "litellm"),
     )
     ends = [segment.end for segment in result.segments]
     if ends != sorted(set(ends)) or ends[-1] != window.target_end:
@@ -266,7 +272,7 @@ def classify_message_discourse(params: dict) -> dict:
     try:
         result = decide(
             pin["decision_model"], json.dumps(messages, ensure_ascii=False),
-            questions, timeout=65,
+            questions, timeout=65, route=pin.get("providers", {}).get("decision"),
         )
     except LLMError:
         raise RuntimeError("The configured multiple-choice model did not return a result.") from None
