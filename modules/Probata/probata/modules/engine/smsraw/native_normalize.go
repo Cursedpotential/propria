@@ -71,6 +71,9 @@ LET $owners = array::distinct(SELECT VALUE in FROM holder_of
 `+trackedSMS+`
 LET $known = array::distinct(array::flatten($tracked.counterparts));
 LET $thread = type::record('thread', [$platform, $key]);
+-- The owner reviewed this direct iMessage export and confirmed its clock.
+-- It does not enroll the SMS conversation in ongoing tracking.
+LET $reviewed_export = $platform = 'imessage' AND $run.native_input.zone = 'UTC';
 IF array::len($owners) = 1 {
     LET $owner = $owners[0];
     FOR $row IN (SELECT id, date, raw_timestamp, direction, body FROM %[5]s
@@ -82,7 +85,7 @@ IF array::len($owners) = 1 {
             OR (time_status = 'local_zone_confirmed' AND string::matches(raw_timestamp, /[0-9]:[0-9]{2}/)))) {
         LET $date = time::from_millis(<int>$row.date);
         LET $person = fn::sbr_who($key, [], $owner, $date);
-        IF $person != $owner AND ($key IN $tracked.conversation_key OR $person IN $known) {
+        IF $person != $owner AND ($reviewed_export OR $key IN $tracked.conversation_key OR $person IN $known) {
             UPSERT ONLY $thread MERGE { conversation_key: $key, platform: $platform,
                 is_group: false, counterparts: [$person] } RETURN NONE;
             LET $id = type::record('message', [$platform, record::id($row.id)]);
