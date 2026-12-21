@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from typing import Any
 
 import httpx
@@ -11,6 +12,11 @@ from fastapi import FastAPI, HTTPException, Query
 from .workspace_snapshot import read_workspace_catalog
 
 from .cell_vault import CellVault
+
+
+def flat_messenger_part(path: str) -> bool:
+    """Route flat export candidates to byte detection. The parser verifies the thread."""
+    return re.fullmatch(r"message_[1-9][0-9]*\.json", path) is not None
 
 
 async def verify_originals(move):
@@ -123,10 +129,9 @@ class ProcessingInput:
         identity = package.get("identity") or {}
         thread_identity = {key: identity[key] for key in ("thread_path", "account_id") if identity.get(key)}
         messenger = package.get("kind") == "human_conversation" and len(thread_identity) == 2
-        if messenger:
-            from .vault_delivery import _pin
+        from .vault_delivery import _pin
 
-            move_pin = _pin(move)
+        move_pin = _pin(move)
         members = []
         for original in selected["sources"]:
             association, location = original["association"], original["location"]
@@ -156,7 +161,7 @@ class ProcessingInput:
                     "consolidated": original["consolidated"],
                 }
             )
-            if messenger:
+            if messenger or flat_messenger_part(path):
                 receipt = original["location_receipt"]
                 members[-1]["vault_member"] = move_pin | {
                     "member_operation": receipt["operation"],
