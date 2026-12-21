@@ -49,7 +49,8 @@ def register_activity_routes(app: FastAPI) -> None:
             result = await describe(workflow_id)
         except BridgeError as exc:
             raise HTTPException(exc.http_status, exc.message) from None
-        if result["status"] == "completed" and result["workflow_type"] == "ContainerPlacementWorkflow":
+        if result["status"] == "completed" and result["workflow_type"] in (
+                "ContainerPlacementWorkflow", "cell_vault_placement_workflow"):
             from server.api.cell_apply import operation_receipt
             from server.api.cell_routes import workspace
 

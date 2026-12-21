@@ -105,6 +105,69 @@ def register_vault_worker(app: FastAPI) -> None:
             raise HTTPException(503, "Studio is loading Cell membership", headers={"Retry-After": "5"})
         return service
 
+    pending_route = "/v1/studio/placement/pending/{operation_id}"
+
+    def pending_inventory(ws, operation_id):
+        from propria_containerkit.home import package_metadata
+        from propria_containerkit.listing import ContainerListing
+        from propria_containerkit.workspace import digest_id
+        from server.api.cell_apply import read_pending_vault_apply
+        from server.studio.move_journal import pending_items, pending_snapshot
+
+        plan = read_pending_vault_apply(ws, operation_id)
+        if plan is None:
+            raise HTTPException(404, "Unknown pending vault placement")
+        vault, expected, activated = pending_snapshot(ws, plan)
+        file_rows = ContainerListing(ws)._files(plan["associations"])
+        definition = plan["definition"]
+        summary = {k: definition.get(k) for k in (
+            "folder", "kind", "representation", "detector", "identity", "stats")}
+        summary.update(package_id=plan["package"], package_revision=1, label=definition["group_key"],
+                       bytes=sum(row["size"] for row in plan["files"]), file_count=len(expected))
+        revision = {"membership_revision": plan["membership_revision"],
+                    "membership_revision_id": digest_id(plan["cell"], str(plan["membership_revision"])),
+                    "membership_digest": plan["membership_digest"]}
+        metadata = package_metadata(plan["cell"], revision, summary, file_rows)
+        result = dict(operation_id=operation_id, cell=plan["cell"], package=plan["package"], actor=plan["actor"],
+                      home={"prefix": plan["home"], "folder": plan["cell_folder"]},
+                      membership_revision=plan["membership_revision"],
+                      files=[dict(association_id=aid, path=path) for aid, path in expected.items()],
+                      items=pending_items(plan), completed=vault.moves.get(plan["package"]),
+                      latest={k: v for k, v in vault.latest.items() if v.get("package") == plan["package"]},
+                      verified={k: v for k, v in vault.verified.items() if v.get("package") == plan["package"]},
+                      activated=activated,
+                      package_metadata={Path(key).name: payload.decode() for key, (payload, _) in metadata.items()})
+        return plan, result
+
+    @app.get(pending_route, tags=["studio"])
+    async def get_pending_move(operation_id: str, request: Request, response: Response) -> dict:
+        require_worker(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        _, result = await run_in_threadpool(pending_inventory, placement(request).workspace, operation_id)
+        return result
+
+    @app.post(pending_route, tags=["studio"])
+    async def record_pending_move(operation_id: str, request: Request, body: dict) -> dict:
+        from propria_containerkit.membership import MembershipError
+        from server.api.cell_apply import activate_pending_vault_apply, read_pending_vault_apply
+        from server.studio.move_journal import append
+
+        require_worker(request)
+        ws = placement(request).workspace
+        plan = await run_in_threadpool(read_pending_vault_apply, ws, operation_id)
+        if plan is None:
+            raise HTTPException(404, "Unknown pending vault placement")
+        result = await run_in_threadpool(
+            append, ws, plan["cell"], plan["package"], body, plan["membership_revision"],
+            plan["definition"]["folder"], {}, pending=plan)
+        if body.get("event") == "completed move":
+            try:
+                await run_in_threadpool(activate_pending_vault_apply, ws, plan)
+            except MembershipError as exc:
+                raise HTTPException(exc.status, str(exc)) from exc
+            result["activated"] = True
+        return result
+
     async def current_files(request, cell_id, package_id):
         service = placement(request)
         files = []

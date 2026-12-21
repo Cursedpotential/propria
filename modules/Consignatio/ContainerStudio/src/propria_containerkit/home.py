@@ -87,6 +87,19 @@ def _package_folder(package: dict) -> str | None:
         return None
 
 
+def package_metadata(container_id: str, revision: dict, package: dict,
+                     files: list[dict]) -> dict[str, tuple[bytes, str]]:
+    """Serialize one explicit revision's Package metadata for any configured storage writer."""
+    pid = package["package_id"]
+    prefix = package_metadata_prefix(pid, _package_folder(package))
+    definition = {"schema": SCHEMA, "container_id": container_id, **revision, **package}
+    return {
+        prefix + "package.yaml": (_yaml(definition), "application/yaml"),
+        prefix + "manifest.json": (_json(definition | {"files": files}), "application/json"),
+    }
+
+
+
 def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict[str, tuple[bytes, str]]:
     """Build every Cell and Package metadata object for one committed revision, keyed by path under the container home.
 
@@ -119,10 +132,7 @@ def build_home(head: dict, files: list[dict], unity: dict | None = None) -> dict
     for package in head["packages"]:
         pid = package["package_id"]
         members = by_package.get(pid, [])
-        definition = {"schema": SCHEMA, "container_id": cid, **revision, **package}
-        prefix = package_metadata_prefix(pid, _package_folder(package))
-        objects[prefix + "package.yaml"] = (_yaml(definition), "application/yaml")
-        objects[prefix + "manifest.json"] = (_json(definition | {"files": members}), "application/json")
+        objects.update(package_metadata(cid, revision, package, members))
     manifest = {"schema": SCHEMA, "contract": CONTRACT, **container, "packages": head["packages"], "files": files}
     objects[f"{CELL_METADATA}/manifest.json"] = (_json(manifest), "application/json")
     return objects
