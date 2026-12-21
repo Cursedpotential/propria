@@ -1,4 +1,4 @@
-"""One OpenAI-compatible client for the LiteLLM proxy; the only way this API calls a model.
+"""Shared model client with an independently configurable decision provider.
 
 Configuration: ``LITELLM_BASE_URL`` (required) and optional
 ``LITELLM_API_KEY_FILE`` (a file holding the proxy key; read on every call so rotation needs no restart).
@@ -75,10 +75,28 @@ def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = 
         raise LLMError(f"LiteLLM chat response has no message content: {data}") from None
 
 
+def decision_model() -> str:
+    """Resolve the decision model for new SMS and contextual decisions.
+
+    Existing Temporal runs keep their original model pin.
+    """
+    return os.getenv("DECISION_MODEL", "").strip() or os.getenv("SMS_DISCOURSE_DECISION_MODEL", "").strip()
+
+
+def decision_provider() -> str:
+    return os.getenv("DECISION_PROVIDER", "litellm").strip().lower()
+
+
 def decide(
     model: str, state: str, questions: dict[str, Any], *, timeout: float | None = None,
 ) -> dict[str, Any]:
-    """Ask the configured LiteLLM decision model named fixed-choice questions."""
+    """Use one provider for every decision consumer, preserving workflow model pins."""
+    provider = decision_provider()
+    if provider == "openrouter":
+        from server.core.openrouter_decisions import request_decisions
+        return request_decisions(model, state, questions, timeout)
+    if provider != "litellm":
+        raise LLMError("Unknown decision provider")
     return _post("/systemone", {"model": model, "state": state, "questions": questions}, timeout)
 
 
