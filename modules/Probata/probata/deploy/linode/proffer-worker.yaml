@@ -48,14 +48,9 @@ services:
       PROPRIA_UPLOAD_STORAGE_BUCKET: "${PROPRIA_UPLOAD_STORAGE_BUCKET:?Set project.PROPRIA_UPLOAD_STORAGE_BUCKET}"
       PROPRIA_UPLOAD_STORAGE_VOLUME_NAME: "${PROPRIA_UPLOAD_STORAGE_VOLUME_NAME:?Set project.PROPRIA_UPLOAD_STORAGE_VOLUME_NAME}"
       PROPRIA_STUDIO_SOCKET_PATH: "${PROPRIA_STUDIO_SOCKET_DIR:?Set PROPRIA_STUDIO_SOCKET_DIR}/listing.sock"
+    secrets:
+      - openrouter-chat
     volumes:
-      - type: bind
-        source: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
-        target: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
-        read_only: true
-        bind:
-          create_host_path: false
-      # Coolify's Compose validator requires literal bind paths.
       - type: bind
         source: /data/probata/run/studio
         target: /data/probata/run/studio
@@ -237,3 +232,6 @@ networks:
   probata:
     external: true
     name: probata
+secrets:
+  openrouter-chat:
+    file: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
