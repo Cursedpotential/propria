@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { specialistReviewApi } from "@/lib/behavior-review";
+import { AppLink } from "@/lib/router-compat";
 
 const headNames: Record<string, string> = {
   multilabel: "Multilabel behavior",
@@ -40,7 +41,12 @@ export function SmsSpecialistReview({ id }: { id: string }) {
       {run.error && <p role="alert">{run.error.message}</p>}
       {receipt && (
         <>
-          <p role="status">Saved specialist results · Observation revision {receipt.observation_revision}</p>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p role="status">Saved specialist results · Observation revision {receipt.observation_revision}</p>
+            <AppLink className="pw-button" href={`/workspace?${new URLSearchParams({ view: "graph", sms_review: id })}`}>
+              Open observation in Graph
+            </AppLink>
+          </div>
           <p className="text-sm">Uncalibrated scores are shown per model and source turn. Natural language inference checks each turn against the reviewed description.</p>
           <blockquote>{receipt.reviewed_description}</blockquote>
           <ol className="space-y-2">
