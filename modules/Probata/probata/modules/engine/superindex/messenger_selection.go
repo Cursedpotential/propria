@@ -364,7 +364,7 @@ func (r messengerRecord) row(in MessengerSelectionInput, s MessengerSelectionSou
 		"source_ref": s.SourceRef, "b2_version_id": s.B2Version, "byte_start": *loc.Start, "byte_end": *loc.End,
 		"source_b2_address": s.SourceRef, "source_b2_version_id": s.B2Version, "source_position": pos,
 		"archive_member": s.Path,
-		"record_sha256": hex.EncodeToString(sum[:]), "record_kind": kind, "record_status": rec.Status,
+		"record_sha256":  hex.EncodeToString(sum[:]), "record_kind": kind, "record_status": rec.Status,
 		"source_raw_base64": base64.StdEncoding.EncodeToString(rec.Raw),
 	}
 	if rec.Status == "parsed" && rec.OccurredAt != nil && rec.Sender != "" {
@@ -410,7 +410,6 @@ const messengerTarget = `
 LET $device = type::record('device', $device_id);
 LET $thread = type::record('thread', ['facebook', $conversation]);
 LET $run = type::record('run', $run_id);
-IF (SELECT VALUE kind FROM ONLY $device) != 'account_export' { THROW 'invalid_device'; };
 `
 
 const messengerBegin = "BEGIN TRANSACTION;" + messengerTarget + `
@@ -427,6 +426,22 @@ IF $prior != NONE {
 		decided_value = {v: $binding}, anchor = $anchor, surface = 'sbv_preview',
 		request_key = $request_key, decided_by = 'matt', decided_at = $at RETURN NONE;
 
+};
+IF $binding.verdict = 'select' {
+	LET $owner = type::record('person', $binding.owner_id);
+	LET $peer = type::record('person', $binding.peer_id);
+	IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
+	LET $native_key = string::concat('facebook:', $binding.account_id);
+	LET $existing = SELECT * FROM ONLY $device;
+	IF $existing = NONE {
+		CREATE $device SET kind = 'account_export', native_key = $native_key RETURN NONE;
+	} ELSE IF $existing.kind != 'account_export' OR $existing.native_key != $native_key OR $existing.third_party_device {
+		THROW 'invalid_device';
+	};
+	LET $holders = SELECT VALUE in FROM holder_of WHERE out = $device AND valid_to = NONE;
+	IF array::len($holders) = 0 {
+		RELATE $owner->holder_of->$device SET basis = 'approved_messenger_selection' RETURN NONE;
+	} ELSE IF $holders != [$owner] { THROW 'device_holder_conflict'; };
 };
 COMMIT TRANSACTION;
 `
@@ -642,10 +657,28 @@ LET $peer = type::record('person', $peer_id);
 IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
 UPSERT $thread SET platform = 'facebook', conversation_key = $conversation,
 	device = $device, is_group = false, counterparts = [$peer] RETURN NONE;
-FOR $source IN $sources {
-	LET $rows = SELECT id, sender_name, date_ms, body FROM facebook_raw WHERE (run = $run_id OR runs CONTAINS $run_id)
-		AND thread = $thread AND occurrence_id = $source.occurrence AND generation_key = $source.generation
-		AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE;
+COMMIT TRANSACTION;`, vars)
+	if err != nil {
+		return err
+	}
+	// Match the existing Context page size. Each chunk is a separate idempotent
+	// transaction so a retry never has to repeat one unbounded write.
+	const normalizeBatch = 500
+	for _, source := range in.Sources {
+		vars["occurrence"] = source.OccurrenceID
+		vars["generation"] = source.generation(in.MatterID)
+		for after := int64(0); after < source.RecordCount; after += normalizeBatch {
+			vars["after"] = after
+			vars["through"] = min(after+normalizeBatch, source.RecordCount)
+			if activity.IsActivity(ctx) {
+				activity.RecordHeartbeat(ctx, map[string]any{"generation_key": vars["generation"], "normalized_through": after})
+			}
+			_, err = messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
+LET $owner = type::record('person', $owner_id);
+LET $peer = type::record('person', $peer_id);
+LET $rows = SELECT id, sender_name, date_ms, body FROM facebook_raw WHERE (run = $run_id OR runs CONTAINS $run_id)
+		AND thread = $thread AND occurrence_id = $occurrence AND generation_key = $generation
+		AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE AND context_ordinal > $after AND context_ordinal <= $through;
 	FOR $row IN $rows {
 		LET $sent = $row.sender_name = $owner_sender;
 		IF !$sent AND $row.sender_name != $peer_sender { THROW 'unmapped_messenger_sender'; };
@@ -659,7 +692,18 @@ FOR $source IN $sources {
 			body: $row.body, attachments: []
 		} RETURN NONE;
 	};
-};
+COMMIT TRANSACTION;`, vars)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	_, err = messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
+LET $expected = (SELECT VALUE count() FROM facebook_raw WHERE runs CONTAINS $run_id
+	AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE GROUP ALL)[0] ?? 0;
+LET $actual = (SELECT VALUE count() FROM message WHERE thread = $thread
+	AND raw.runs CONTAINS $run_id GROUP ALL)[0] ?? 0;
+IF $actual != $expected { THROW 'incomplete_normalized_thread'; };
 UPSERT $run SET run_id = $run_id, status = 'completed', cell_id = $cell,
 	package_id = $package, selection_request_key = $request_key, tables = ['facebook_raw'], created_at = time::now() RETURN NONE;
 COMMIT TRANSACTION;`, vars)
