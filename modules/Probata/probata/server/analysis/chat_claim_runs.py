@@ -280,8 +280,8 @@ IF $replayed = NONE {
                 WHERE status IN ['accepted','edited'] AND matter_ref = $claim_content.matter_ref;
             IF $other != NONE {
                 LET $account = IF $item_table = 'event' { $other } ELSE { $claim };
-                LET $event = IF $item_table = 'event' { $claim } ELSE { $other };
-                RELATE $account->describes->$event SET status = 'proposed',
+                LET $related_event = IF $item_table = 'event' { $claim } ELSE { $other };
+                RELATE $account->describes->$related_event SET status = 'proposed',
                     basis = 'Two reviewed readings of the same source passage',
                     source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
             };
