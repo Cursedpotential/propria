@@ -325,6 +325,7 @@ def run_decision_layer(
             question.slot,
             question.question,
             list(question.choices),
+            state=stretch_text,
             allow_tiebreak=allow_tiebreak and disagreement,
         )
         if result.tier == TIEBREAK_OR:
@@ -581,11 +582,13 @@ def run_span_verifier(
     """
 
     template = slot_templates()[3]["span_support"]
-    question = template.question.replace("{claim}", claim_span).replace("{source}", source_text[:200])
+    import json
+    question = template.question
     result = router.decide(
         template.slot,
         question,
         list(template.choices),
+        state=json.dumps({"claim": claim_span, "source": source_text}),
         allow_tiebreak=allow_tiebreak,
     )
     if DecisionRouter.is_valid_choice(result.choice, list(template.choices)):
