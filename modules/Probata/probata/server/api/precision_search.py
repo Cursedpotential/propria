@@ -248,16 +248,22 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
     weights = Counter(words(body.query))
     from server.analysis.behavioral.search_review import owner_mention
 
-    incoming = bool(re.search(r"\b(?:me|my|mine)\b", body.query, re.I))
+    incoming = bool(re.search(r"\b(?:me|my|mine)\b", body.query, re.I) and
+                    re.search(r"\b(?:he|she|they)\b", body.query, re.I))
 
     def relevance(row):
-        # Rank direct address and concise utterances within the literal results.
-        # Hints never add voting weight. Keep every candidate available for paging.
+        # A counterpart addressing the owner is a retrieval cue, not a verdict.
+        # Rank utterances with surrounding words ahead of isolated tokens.
+        # Preserve both directions and every candidate for contextual review.
         text = row.get("body") or ""
         tokens = _tokens(text)
         literal = sum(weights[t] for t in set(tokens))
-        addressed = incoming and row.get("direction") == "received" and bool(owner_mention(text))
-        return (-int(bool(literal)), -int(addressed), -literal, len(tokens) if literal and incoming else 0)
+        received = incoming and row.get("direction") == "received"
+        addressed = received and bool(owner_mention(text))
+        initial = received and bool(tokens) and tokens[0] in weights
+        return (-int(bool(literal)), -int(addressed), -int(received), -literal,
+                -int(initial and len(tokens) > 1), -int(initial),
+                len(tokens) if literal and incoming else 0)
 
     direct.sort(key=relevance)
     candidates = _apply_deterministic_filters([*direct, *indirect.values()], body.sender, body.recipient,
