@@ -1,6 +1,6 @@
 # Native Filestash storage gateway
 
-The cleanup route runs from salemnet to the Seafile Cell library backed by salem85. The Linode S3 bucket remains a separate destination. Seafile addresses that bucket directly. The Linode compute host handles metadata only. See [the storage contract](../../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md).
+The cleanup route runs from salemnet to the Seafile Cell library backed by Wasabi. The historical Google Drive block folder remains intact. The Linode S3 bucket remains a separate destination. Seafile addresses that bucket directly. The Linode compute host handles metadata only. See [the storage contract](../../../../../docs/specifications/PRP-003_Data_Knowledge_and_Storage.md).
 
 Build with Dockerfile.fts. The native gateway registers a single set of provider instances for signed S3 requests and WebDAV at `/dav/<Bucket>/`. Use the existing gateway access key and secret for SigV4 and WebDAV Basic over private TLS. This credential grants access to all configured destinations. Keep it on the storage service network. Do not expose the raw block bucket in Workbench. The gateway does not require a Drive filesystem mount.
 
@@ -9,10 +9,10 @@ Set `FILESTASH_STORAGE_CONNECTIONS` to a mounted JSON file containing an array o
 | Connection | Backend | Root | Credentials |
 |---|---|---|---|
 | salemnet source | gdrive | Source account Drive root ID | salemnet write grant |
-| salem85 vault | gdrive | Existing dedicated blocks folder ID, retaining Seafile's existing bucket alias | salem85 grant |
+| Seafile vault | s3 | Wasabi bucket from the active profile, retaining the existing Seafile gateway alias | Wasabi endpoint, region and credentials in the mounted grant |
 | Linode | s3 | Object Storage bucket name | Native S3 endpoint, region and key file |
 
-Both Drive profiles require the expected Google email in `Account`. The connector checks it through Drive About and checks the folder ID before serving. The gateway resolves children by parent ID. Duplicate names require reconciliation. Use the exact managed vault folder ID, since changing it would present an empty store to Seafile.
+Both Drive profiles require the expected Google email in `Account`. The connector checks it through Drive About and checks the folder ID before serving. The gateway resolves children by parent ID. Duplicate names require reconciliation. The former vault folder is a migration source. Keep its grant separate from the active S3 profile. The Holdings broker exposes only the configured Studio prefix in the Wasabi bucket. Seafile block directories remain private to the gateway.
 
 Run the compiled check-native command with the profile JSON on stdin on a host with the same mounted grants. It checks live root metadata only. Before activating transfers, verify signed S3 and authenticated WebDAV, then confirm an existing Seafile revision and its digest through the selected file host. Match outstanding transfer intents against existing objects before issuing another write. Source retirement and the completed move receipt belong to Studio.
 

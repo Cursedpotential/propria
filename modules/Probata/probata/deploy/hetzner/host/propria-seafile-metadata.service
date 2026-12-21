@@ -1,15 +1,15 @@
 [Unit]
 Description=Seafile commit and filesystem metadata on the attached state volume
-RequiresMountsFor=/data/probata/volumes/seafile/state/metadata
+RequiresMountsFor=/mnt/HC_Volume_107813685/seafile/metadata
 Before=docker.service
 
 [Service]
 Type=oneshot
 RemainAfterExit=yes
-ExecStartPre=/usr/bin/test -d /data/probata/volumes/seafile/state/metadata/storage/commits
-ExecStartPre=/usr/bin/test -d /data/probata/volumes/seafile/state/metadata/storage/fs
+ExecStartPre=/usr/bin/test -d /mnt/HC_Volume_107813685/seafile/metadata/storage/commits
+ExecStartPre=/usr/bin/test -d /mnt/HC_Volume_107813685/seafile/metadata/storage/fs
 ExecStartPre=/usr/bin/mkdir -p /mnt/propria-seafile-metadata-ro
-ExecStart=/usr/bin/mount --bind /data/probata/volumes/seafile/state/metadata /mnt/propria-seafile-metadata
+ExecStart=/usr/bin/mount --bind /mnt/HC_Volume_107813685/seafile/metadata /mnt/propria-seafile-metadata
 # Seafile writes private files as root. Map only this read-only view to the worker UID.
 ExecStart=/usr/bin/mount --bind --map-users 0:10001:1 --map-groups 0:10001:1 -o ro,nosuid,nodev,noexec /mnt/propria-seafile-metadata /mnt/propria-seafile-metadata-ro
 ExecStop=/usr/bin/umount /mnt/propria-seafile-metadata-ro
