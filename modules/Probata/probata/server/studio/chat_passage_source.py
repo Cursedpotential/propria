@@ -228,7 +228,7 @@ def _source_map(turn: _Turn, text: str, lo: int, hi: int, chunk_start: int, cid:
     return result
 
 
-def _recovered_placement(workspace, package_id: str) -> dict | None:
+def _recovered_placement(workspace, package_id: str, *, moved: bool = False) -> dict | None:
     """Resolve a pre-Vault citation only through its committed relocation and exact recovery."""
     from propria_containerkit.membership import fingerprint
     from propria_containerkit.pins import primary_uri
@@ -242,8 +242,9 @@ def _recovered_placement(workspace, package_id: str) -> dict | None:
         return None
     cell = package["owner_container_id"]
     vault = CellVault(workspace, cell)
-    if package_id in vault.moves:
+    if (package_id in vault.moves) != moved:
         return None
+    move = vault.require_completed(package_id) if moved else None
     rows = workspace._query(
         "SELECT plan_id, relocated_at FROM cs_audit WHERE kind = 'placement_relocation' "
         "AND container_id = $cell AND $package IN package_ids ORDER BY relocated_at DESC LIMIT 1;",
@@ -275,6 +276,12 @@ def _recovered_placement(workspace, package_id: str) -> dict | None:
                 or loc["size"] != receipt["size"] or not loc.get("version") or not loc.get("sha256")
                 or receipt.get("destination_sha256", loc["sha256"]) != loc["sha256"]):
             raise HTTPException(409, "Restore the cited original and verify its recovery receipt before reopening.")
+        if move:
+            item, = [item for item in move["members"] if aid in item["association_ids"]]
+            verified = vault.verified[item["operation"]]
+            if (verified["source"] != loc or item["sha256"] != loc["sha256"]
+                    or item["size"] != loc["size"]):
+                raise HTTPException(409, "The completed move does not match the approved recovery.")
         occurrence = workspace._read("cs_occurrence", source["observation_id"])
         members.append({
             "path": (occurrence or {}).get("path") or association.get("container_relative_path"),
@@ -414,7 +421,17 @@ class ChatPassageSource:
                         or registered.metadata.get("container_id") != placement["container_id"]
                         or registered.metadata.get("path") != original["path"]):
                     raise HTTPException(409, "The native source registration differs from its Studio placement")
-                if not _same_source(registered, original):
+                if (urlsplit(original["source_ref"]).scheme == "seafile"
+                        and registered.source_ref != original["source_ref"]):
+                    previous = await asyncio.to_thread(
+                        _recovered_placement, self.studio.workspace, package_id, moved=True,
+                    )
+                    matches = [m for m in (previous or {}).get("members", [])
+                               if m["path"] == original["path"] and m["membership_source"] == original["membership_source"]]
+                    if len(matches) != 1 or not _same_source(registered, matches[0]):
+                        continue
+                    original = dict(original, recovery_sha256=matches[0]["recovery_sha256"])
+                elif not _same_source(registered, original):
                     continue
                 pin = {"package_id": package_id, "occurrence_id": receipt_pin.occurrence_id,
                        "version_id": receipt_pin.version_id, "generation_id": receipt_pin.generation_id,
@@ -427,33 +444,66 @@ class ChatPassageSource:
                 return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
         raise ApprovedPlanPending()
 
+    async def _vault_original(self, approved):
+        """Open only the verified original selected by the completed move."""
+        import httpx
+        from server.studio.cell_vault import CellVault
+        from server.studio.vault_delivery import member_redirect
+
+        member = approved.member
+        vault = await asyncio.to_thread(CellVault, self.studio.workspace, approved.registered.metadata["container_id"])
+        move = vault.require_completed(approved.pin["package_id"])
+        item = member["location_receipt"]
+        if (item not in move["members"] or not item["association_ids"]
+                or item["commit"] != member["b2_version"]
+                or CellVault.uri(dict(item, library=move["library"])) != member["source_ref"]):
+            raise HTTPException(409, "The approved chat moved during reopening. Refresh the Package.")
+        response = await member_redirect(move, item["operation"])
+        async with httpx.AsyncClient(timeout=300) as client:
+            async with client.stream("GET", response.headers["location"]) as stream:
+                if stream.status_code != 200:
+                    raise HTTPException(502, "The Vault could not deliver the pinned conversation.")
+                async for block in stream.aiter_bytes():
+                    yield block
+
     async def _original(self, a: ApprovedChatSource, wanted: set[str], *, export_hash=None) -> dict:
         """Read the exact B2 object or member. No source bytes are written to disk."""
         if not wanted:
             return {}
         uri = urlsplit(a.member["source_ref"])
-        if uri.scheme not in accepted_storage_schemes() or not uri.netloc:
+        if (uri.scheme != "seafile" and uri.scheme not in accepted_storage_schemes()) or not uri.netloc:
             raise HTTPException(409, "The placed original has no supported versioned storage location")
         filesystem = self.studio.app.state.container_filesystem
-        digest = hashlib.sha256() if a.member.get("recovery_sha256") else None
+        expected = a.member.get("recovery_sha256")
+        if uri.scheme == "seafile":
+            expected = a.member["location_receipt"]["sha256"]
+        digest = hashlib.sha256() if expected else None
         with os.fdopen(os.memfd_create("approved-chat-original"), "w+b") as memory:
             from casebible_index.object_store import ObjectStoreError
 
-            try:
+            async def blocks():
+                if uri.scheme == "seafile":
+                    async for part in self._vault_original(a):
+                        yield part
+                    return
                 async with filesystem.placement.object_store(uri.scheme, uri.netloc) as objects:
                     if objects.bucket != uri.netloc:
                         raise HTTPException(409, "The source bucket differs from its placement")
                     async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.member["b2_version"]):
-                        memory.write(part)
-                        if digest is not None:
-                            digest.update(part)
-                        if export_hash is not None:
-                            export_hash.update(part)
+                        yield part
+
+            try:
+                async for part in blocks():
+                    memory.write(part)
+                    if digest is not None:
+                        digest.update(part)
+                    if export_hash is not None:
+                        export_hash.update(part)
             except (ObjectStoreError, FileNotFoundError) as exc:
                 raise HTTPException(
                     409, "Check access to the pinned original and restore that exact version if missing."
                 ) from exc
-            if digest is not None and digest.hexdigest() != a.member["recovery_sha256"]:
+            if digest is not None and digest.hexdigest() != expected:
                 raise HTTPException(409, "Restore the exact cited version. Its bytes differ from the recovery receipt.")
             if memory.tell() != _pinned_length(a.registered, a.member):
                 raise HTTPException(409, "The pinned export byte count differs from its recorded source version")
