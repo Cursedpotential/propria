@@ -4,7 +4,7 @@ import hashlib
 from xml.etree import ElementTree
 
 from propria_containerkit.workspace import digest_id
-from server.studio.vault_manifest import manifest_bytes, members_for
+from server.studio.vault_manifest import manifest_bytes, members_for, metadata_fields, metadata_member
 from server.studio.vault_tree import check_tree
 
 
@@ -12,19 +12,31 @@ async def finish(vault, data, operation_id, record, store_for):
     manifest = data["verified"][operation_id]
     if manifest["source"] is not None or data["latest"][manifest["operation"]] != manifest:
         raise ValueError("Expected the verified generated manifest")
-    ops = [*manifest["inventory_operations"], manifest["replaces"]["operation"]]
+    ops = list(manifest["inventory_operations"])
+    if not data.get("operation_id"):
+        ops.append(manifest["replaces"]["operation"])
     sources = [data["verified"][op] for op in ops]
     if len(set(ops)) != len(ops) or any(r["library"] != vault.library for r in sources):
         raise ValueError("Invalid move inventory")
     sources = [r for r in sources if r["source"] is not None]
     pins = {r["source"]["key"]: r["source"] for r in sources}
+    if data.get("operation_id"):
+        pins = data["items"]
+        if len(sources) != len(pins) or any(row["source"] not in pins.values() for row in sources):
+            raise ValueError("Unexpected source in pending Package")
     if len(pins) != len(sources) or data.get("items", pins) != pins:
         raise ValueError("Studio source inventory changed")
     state = dict(data, items=pins)
     if any(data["latest"][op]["event"].startswith("source removal") for op in ops):
         state["retiring_manifest"] = manifest
     baseline, members = members_for(state, vault.library)
-    if baseline != manifest["replaces"] or manifest["inventory_operations"] != [m["operation"] for m in members]:
+    if baseline is None:
+        fields = metadata_fields(data, vault.library, "package.yaml", data["package_metadata"]["package.yaml"].encode())
+        saved = data["verified"][fields["operation"]]
+        if any(saved[k] != v for k, v in fields.items()):
+            raise ValueError("Unexpected Package definition")
+        members.append(metadata_member(saved))
+    if baseline != manifest.get("replaces") or manifest["inventory_operations"] != [m["operation"] for m in members]:
         raise ValueError("Mismatch between original manifest and move receipts")
     if manifest["membership_revision"] != data["membership_revision"]:
         raise ValueError("Membership changed after manifest publication")
