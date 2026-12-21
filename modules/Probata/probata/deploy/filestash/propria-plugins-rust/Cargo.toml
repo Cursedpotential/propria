@@ -1,0 +1,11 @@
+[package]
+name = "propria-filestash-plugins"
+version = "0.1.0"
+edition = "2021"
+description = "Propria-native replacements for 5 closed-source Filestash Enterprise plugins (audit chain, BagIt, RFC 3161 TSA config, recycle bin, Holdings ES query builder)."
+
+[dependencies]
+hex = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
