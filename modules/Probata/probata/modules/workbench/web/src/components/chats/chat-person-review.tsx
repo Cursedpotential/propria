@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { PersonGroups } from "./person-groups";
 import { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 
@@ -21,7 +20,7 @@ function label(action: Matches["history"][number]) {
 }
 
 export function ChatPersonReview({ id, source }: { id: string; source: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("person_review") === "1");
   const client = useQueryClient();
   const path = "/v1/review/candidates/" + encodeURIComponent(id) + "/person-matches";
   const queryKey = ["chat-person-matches", id];
@@ -33,7 +32,7 @@ export function ChatPersonReview({ id, source }: { id: string; source: string })
     mutationFn: (body: Action) => apiFetch<Matches>(path, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     }),
-    onSuccess: (data) => client.setQueryData(queryKey, data),
+    onSuccess: (data) => { client.setQueryData(queryKey, data); void client.invalidateQueries({ queryKey: ["chat-person-inbox"] }); },
     onError: () => { void matches.refetch(); },
   });
   const data = matches.data;
@@ -42,7 +41,7 @@ export function ChatPersonReview({ id, source }: { id: string; source: string })
     save.mutate({ start: m.start, end: m.end, expected: data.expected, request_id: crypto.randomUUID(),
       choice, person_id: person?.person_id });
   }
-  return <details onToggle={(event) => setOpen(event.currentTarget.open)}>
+  return <details open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
     <summary>Review person matches</summary>
     <p>Each choice applies to one mention in this reading. You can revise it before deciding the reading.
       The person registry and other accounts stay unchanged.</p>
@@ -76,6 +75,5 @@ export function ChatPersonReview({ id, source }: { id: string; source: string })
       </fieldset>;
     })}
     {data?.scanned && <p>Background scan recorded. Options above use the current registry.</p>}
-    {open && <PersonGroups />}
   </details>;
 }

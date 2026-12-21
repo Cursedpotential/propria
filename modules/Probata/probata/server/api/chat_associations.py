@@ -130,4 +130,41 @@ def register_associations(router):
                                   review=f"/v1/review/candidates/{cid}/person-matches"))
         return dict(health=health.copy(), batch=batch, interval_seconds=interval, items=items)
 
+
+    @child.get("/review/person-inbox", operation_id="chatPersonInbox")
+    def inbox(actor: Owner) -> dict:
+        from server.analysis.chat_person_matches import context
+        runs, _, _ = _settings()
+        result = dict(enabled=bool(runs), entries=[], scanned=0, eligible=0, error=health["error"])
+        if not runs:
+            return result
+        with analysis_connection() as db:
+            version = _version(registry(db))
+            rows = db.query("""
+                SELECT id, exact_text, payload.citation.spans[0].start AS base_offset,
+                       payload.person_reviews AS reviews, payload.person_association AS proposal
+                FROM analysis_candidate WHERE """ + SCOPE + " ORDER BY id", {"runs": runs}).rows()
+            for row in rows:
+                result["eligible"] += 1
+                proposal = row.get("proposal") or {}
+                if proposal.get("version") != version:
+                    continue
+                result["scanned"] += 1
+                reviewed = {(v["start"], v["end"]): v["choice"] for v in row.get("reviews") or []}
+                for item in proposal["items"]:
+                    start, end = item["start"], item["end"]
+                    decision = reviewed.get((start, end))
+                    if decision in {"link", "separate"} or item["state"] == "exclamation":
+                        continue
+                    left, right = start-row["base_offset"], end-row["base_offset"]
+                    text = row["exact_text"]
+                    if not 0 <= left < right <= len(text):
+                        continue
+                    result["entries"].append(dict(candidate_id=str(row["id"].id), start=start, end=end,
+                        state="deferred" if decision == "defer" else item["state"], choices=len(item["options"]),
+                        text=text[left:right], **context(text, left, right)))
+        priority = {"ambiguous": 0, "unresolved": 1, "deferred": 2, "suggested": 3}
+        result["entries"].sort(key=lambda e: priority.get(e["state"], len(priority)))
+        return result
+
     router.include_router(child)
