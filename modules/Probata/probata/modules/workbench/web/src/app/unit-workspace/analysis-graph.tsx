@@ -21,6 +21,7 @@ import {
 import { AppLink, useBrowserSearchParams } from "@/lib/router-compat";
 import { ChatExtractionGraph } from "./chat-extraction-graph";
 import { GraphModule } from "./graph-module";
+import { SmsObservationGraph } from "./sms-observation-graph";
 import { AnchorLinks } from "./analysis-timeline";
 import { geoTrackHref, GeoTrackComparison, useGeoTrackAnalysis } from "./geo/geo-track-analysis";
 import type { GeoPath } from "@/lib/geo-client";
@@ -60,9 +61,12 @@ const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
 
 export function AnalysisGraph({ containerId, packageId }: { containerId: string; packageId: string }) {
-  const extractionRun = useBrowserSearchParams().get("chat_extraction");
+  const params = useBrowserSearchParams();
+  const extractionRun = params.get("chat_extraction");
+  const observation = params.get("sms_review");
   const geo = useGeoTrackAnalysis();
   if (extractionRun) return <ChatExtractionGraph key={extractionRun} runId={extractionRun} />;
+  if (observation) return <SmsObservationGraph key={observation} candidateId={observation} />;
   return (
     <>
       <GeoTrackComparison selection={geo} />
