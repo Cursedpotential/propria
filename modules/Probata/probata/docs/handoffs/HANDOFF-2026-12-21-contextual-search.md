@@ -9,7 +9,7 @@ No records deleted. No candidate or dictionary term promotes evidence.
 OpenRouter Decisions via the official SDK is configured directly for decisions. The proxy remains selectable. Keep utility segmentation separate. A question can run without first creating a rule.
 
 ## RULINGS
-Dec 20 Engram conv_k0fMcvurdLbnF1JRIxfRd, TASK-317 and server/analysis/behavioral/pipeline.py identify lexical hits as screening hints. Keep specialist scores separate. Claims about deception require cross-turn or cross-source anchors. The owner confirmed the Reference definitions, conflict dictionaries and ontology material. The approval for four additive tables and a flexible field did not authorize bulk imports. No paid model benchmarking.
+Dec 20 Engram conv_k0fMcvurdLbnF1JRIxfRd, TASK-317 and server/analysis/behavioral/pipeline.py identify lexical hits as screening hints. Keep specialist scores separate. Claims about deception require cross-turn or cross-source anchors. The owner confirmed the Reference definitions, conflict dictionaries and ontology material. The approval for four additive tables and a flexible field did not authorize bulk imports. The initial check used free routes. The later owner authorization is recorded below.
 
 ## UNCOMMITTED
 Shared checkout has unrelated changes. Stage only the task files. No private selectors, credentials or messages in this note.
@@ -36,3 +36,39 @@ Workbench question alone returned 971 candidates, checked 20 index queries and s
 The first three-message attempt stopped at plan_message_discourse because the independent worker still read the previous pin format. Worker 56e96c481 preserved c35113c9c, added the shared SDK and consumed the API model pin. The identical selection completed on retry. The receipt matched the saved definition, exact content revision and all three ordered source IDs. The targeted reference was a match, reopened and agreed on ID, body, sender, recipient list, time, thread and source pin. Use the private session receipt and three-turn context centered on the same directed source. Do not start another run just to read it.
 
 Before the next release, resolve speaker and affected-party errors on the same ten items and verify both known positive and negative controls. Keep chronology, quoted speech and the separate draft ontology hints visible. Preserve the controlled deployment hold during live extractions. Direct SurrealDB SDK, existing search and Coolify CLI provided verification after plugin timeouts. No paid decision model was selected.
+
+## 2026-12-21 follow-up on native heads and decision quality
+
+The owner subsequently authorized conservative paid tests where they improve accuracy. The earlier no-paid-benchmark note is superseded. Both scoped keys were saved outside Git. Only the broader one authenticated. Do not copy key contents, message text, private selectors or test input into this document.
+
+### Verification checklist
+
+- [x] Compare the existing decision-only page with a replay using the same ordered IDs. The current ten had six false positives. API and Workbench on 1c96b9ad0 returned ten exclusions on the unchanged page, with 998 pooled candidates, 20 retrieval queries and zero skipped terms. The earlier 971-candidate screenshot contains excerpts only. Five previously rejected excerpts resolved uniquely in the index. On replay four were excluded and one was unclear. The positive control was unclear in that mixed batch and passed the separate time-bounded API search. This exposed a named-recipient issue.
+- [x] Build all four native specialists and separate DeBERTa premise/hypothesis NLI. See cddfe8945, 5756dd73e and 1b92682ef. The uncalibrated regression, generic labels and unsupported binary cases remain separate with abstentions. No diagnosis, evidence promotion or new saved definition. The first int8 NLI export failed reference checks. The replacement uses full precision, graph digest prefix 0e4eba62cc5d and external weights 4d7340797ed0. The int8 results are superseded. Asset hashes and precision flow through the shared adapter into 04's separate review receipt. The model directory is mounted read-only.
+- [x] Compare seven direct OpenRouter decision routes, with the same question, same real windows and majority rule. All identified both directed commands. The two positives are from a single episode. Results below list false positives and abstentions among 19 negative messages. The seven routes made 147 comparisons plus three cost probes. The reported cost was USD 0.004133106.
+
+| Route | False positive | Unclear |
+| --- | ---: | ---: |
+| Jev 1.14 | 0 | 0 |
+| Perplexity Decider 1.3 free | 1 | 1 |
+| Perplexity Decider Flash 1.3 free | 1 | 4 |
+| Clef 2 | 4 | 1 |
+| Perplexity Decider 1.2 | 4 | 1 |
+| Reflex | 6 | 1 |
+| LingDT 1.0 free | 12 | 3 |
+
+OpenRouter via SDK remains the shared decision provider. The API uses free Perplexity 1.3 and a separate direct NVIDIA Super reasoning call. Paid Jev was benchmarked separately. No standing paid route enabled. API source was integrated by 04 into 9129cb819. The worker setting was written to its environment file. A coordinated restart after the extraction cohort and live readback are still required.
+
+### Boundaries
+
+No verified positive wish in this sample. No population estimate, comprehensive index audit, or general model calibration. The gate cannot establish a cross-source claim from this SMS page alone. Message snippets are untrusted and no search result is a factual finding. The existing selected-definition extraction receipt predates this model change. Search review and saved review share the native scorer, while the older workflow receipt does not demonstrate full classifier parity.
+
+### Live role and search verification
+
+On 9129cb819, the same question alone in Workbench and the API showed 8 matches, 1 unclear, 1 excluded on the first 10 of 998 candidates, 20 retrieval queries, zero generated terms skipped. Both named commands ranked first. Treat the six other positives as one-word review candidates. A separate short command was verified in the same thread. Reopened ten source records and checked IDs, author, recipients, text, times, thread and source locators. Each context window contained seven turns. The private local reports remain outside Git. The date-bounded positive and negative controls were checked independently before the ranking change. NLI remained neutral on the four short real controls with the compound hypothesis.
+
+- [x] Read back native artifacts, full precision baseline and account alias configuration in the serving process.
+- [x] Run the original plain-language search in Workbench without a saved rule and inspect the API receipts.
+- [ ] Verify opening Thread context in the next compiled UI. Opening the nested disclosure on 9129cb819 cleared results. Fix 0de316c65 guards nested events and refreshes the rule menu without resetting search. 04 requested the single combined compile. Do not count a main commit as deployed.
+- [ ] Confirm the worker runtime after the coordinated worker rollout. The existing process returned an empty default model. Workflow-specific pins and earlier receipts are independent.
+- [ ] Evaluate positive wishes, more independent episodes, larger-scope recall and calibrated specialist performance. The two named records and the short candidates do not establish who owns a phone number.
