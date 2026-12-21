@@ -3,6 +3,8 @@ services:
     image: local/propria-contextforge-web-ui:0.4.0-providers-5
     pull_policy: never
     restart: unless-stopped
+    ports:
+      - "${CF_WEB_UI_PRIVATE_BIND:?Set the Tailscale address and port for the private upstream}:3000"
     extra_hosts:
       - "${CF_WEB_UI_REDIS_HOST_OVERRIDE:?Set the private Dragonfly host mapping}"
     networks:

@@ -2,7 +2,6 @@
 
 import re
 import sys
-from ipaddress import ip_address
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -14,7 +13,7 @@ def hostname(origin):
     return host
 
 
-def render(template, gateway, portal, upstream=None, edge_peer=None):
+def render(template, gateway, portal, upstream=None):
     host = hostname(gateway)
     rendered = (template.replace("${CF_PRIVATE_HOST}", host)
                 .replace("${CF_PRIVATE_HOST_PATTERN}", host.replace(".", r"\."))
@@ -31,19 +30,16 @@ def render(template, gateway, portal, upstream=None, edge_peer=None):
         ):
             raise ValueError("Expected a private HTTP upstream origin")
         rendered = rendered.replace("${CF_WEB_UI_UPSTREAM}", upstream)
-    if "${CF_WEB_UI_EDGE_PEER}" in rendered:
-        rendered = rendered.replace("${CF_WEB_UI_EDGE_PEER}", str(ip_address(edge_peer)))
     return rendered
 
 
 if __name__ == "__main__":
     template, env_path = map(Path, sys.argv[1:])
-    keys = ("APP_DOMAIN=", "WEB_UI_PUBLIC_ORIGIN=", "CF_WEB_UI_UPSTREAM=", "CF_WEB_UI_EDGE_PEER=")
+    keys = ("APP_DOMAIN=", "WEB_UI_PUBLIC_ORIGIN=", "CF_WEB_UI_UPSTREAM=")
     settings = dict(line.split("=", 1) for line in env_path.read_text().splitlines() if line.startswith(keys))
     sys.stdout.write(render(
         template.read_text(),
         settings["APP_DOMAIN"],
         settings["WEB_UI_PUBLIC_ORIGIN"],
         settings.get("CF_WEB_UI_UPSTREAM"),
-        settings.get("CF_WEB_UI_EDGE_PEER"),
     ))
