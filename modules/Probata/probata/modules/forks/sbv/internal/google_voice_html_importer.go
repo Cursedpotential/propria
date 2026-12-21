@@ -66,10 +66,6 @@ func projectGoogleVoiceHTML(root *html.Node, raw []byte, pos string) (*SourceRec
 		} else {
 			kind = KindCall
 		}
-	} else if strings.Contains(allText, "voicemail") {
-		kind = KindVoicemail
-	} else if strings.Contains(allText, "call") && body == "" {
-		kind = KindCall
 	}
 	if body == "" {
 		body = strings.TrimSpace(nodeText(record))

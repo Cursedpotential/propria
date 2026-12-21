@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"net/http"
 
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
 )
@@ -85,7 +84,7 @@ LET $eligible = |$key: string| {
 // already in the normalized SMS timeline, including confirmed alternate lines.
 func (s *Service) normalizeKeptThreads(ctx context.Context, runID string) error {
 	// The heartbeating Copy activity owns the deadline for this bulk operation.
-	_, err := s.queryWithClient(ctx, http.DefaultClient, fmt.Sprintf(`
+	_, err := s.query(ctx, fmt.Sprintf(`
 		LET $run = type::record('run', %s);
 		LET $kept = SELECT VALUE thread_key FROM sms_thread_decision WHERE decision = 'keep';
 		`+trackedSMS+`

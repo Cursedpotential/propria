@@ -112,7 +112,7 @@ func (s *vaultStore) Close() error {
 	return nil
 }
 
-func VaultActivities(config Config) Activities {
+func vaultActivities(config Config, session *analysisSession) Activities {
 	return Activities{ResolveStore: func(ctx context.Context, store SourceStore) (*Service, error) {
 		if store.Scheme != "seafile" || store.Pin == nil || store.Pin.Library != store.Bucket {
 			return nil, errors.New("missing vault identity")
@@ -122,7 +122,11 @@ func VaultActivities(config Config) Activities {
 		}
 		cfg := config
 		cfg.Scheme, cfg.Bucket = store.Scheme, store.Bucket
-		return New(cfg, &vaultStore{pin: *store.Pin})
+		service, err := New(cfg, &vaultStore{pin: *store.Pin})
+		if err == nil {
+			service.session = session
+		}
+		return service, err
 	}}
 }
 
@@ -275,13 +279,15 @@ func cellVaultPlacementFlow(ctx workflow.Context, r cellVaultPlacement) error {
 	return workflow.ExecuteActivity(ctx, "cell_vault_placement", r).Get(ctx, nil)
 }
 
-func RegisterVault(r Registrar, cfg Config) {
+func RegisterVault(r Registrar, cfg Config) func() {
 	r.RegisterWorkflowWithOptions(cellVaultPlacementFlow, workflow.RegisterOptions{Name: "cell_vault_placement_workflow"})
 	r.RegisterActivityWithOptions(placeCellVault, activity.RegisterOptions{Name: "cell_vault_placement"})
-	a := VaultActivities(cfg)
+	session := &analysisSession{target: cfg.Surreal}
+	a := vaultActivities(cfg, session)
 	Register(r, a)
 	r.RegisterWorkflowWithOptions(retainedFlow, workflow.RegisterOptions{Name: Names.RetainedWorkflow})
 	r.RegisterActivityWithOptions(a.normalizeRetained, activity.RegisterOptions{Name: Names.RetainedActivity})
 	r.RegisterWorkflowWithOptions(vaultInfoFlow, workflow.RegisterOptions{Name: "sms_vault_info_workflow"})
 	r.RegisterActivityWithOptions(vaultInfo, activity.RegisterOptions{Name: "sms_vault_info"})
+	return func() { session.close(nil) }
 }

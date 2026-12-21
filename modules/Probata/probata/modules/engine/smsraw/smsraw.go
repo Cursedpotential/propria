@@ -23,8 +23,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/surrealdb/surrealdb.go/v2"
 	"io"
-	"net/http"
 	"net/url"
 	"os"
 	"path"
@@ -67,7 +67,7 @@ type Config struct {
 type Service struct {
 	cfg        Config
 	s3         S3
-	http       *http.Client
+	session    *analysisSession
 	cacheLocks sync.Map // exact local cache path to its lease
 }
 
@@ -83,7 +83,7 @@ func New(cfg Config, store S3) (*Service, error) {
 		return nil, fmt.Errorf("smsraw: surreal url %q is not a URL", cfg.Surreal.URL)
 	}
 	cfg.Surreal.URL = u.Scheme + "://" + u.Host
-	return &Service{cfg: cfg, s3: store, http: &http.Client{Timeout: 5 * time.Minute}}, nil
+	return &Service{cfg: cfg, s3: store, session: &analysisSession{target: cfg.Surreal}}, nil
 }
 
 // keyOf turns a source_id (the B2 key, base64url) back into the key; anything that is not an SMS backup is not found.
@@ -96,43 +96,83 @@ func keyOf(id string) (string, error) {
 }
 
 // query runs SurrealQL on the analysis database and returns the result of every statement.
-func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error) {
-	return s.queryWithClient(ctx, s.http, q)
+// A worker shares one authenticated SDK session across its per-Package stores.
+// Only connection setup is serialized. Never replay a possibly committed query.
+type analysisSession struct {
+	mu     sync.Mutex
+	target rawcopy.Target
+	db     *surrealdb.DB
 }
 
-func (s *Service) queryWithClient(ctx context.Context, client *http.Client, q string) ([]json.RawMessage, error) {
-	req, err := http.NewRequestWithContext(ctx, "POST", strings.TrimRight(s.cfg.Surreal.URL, "/")+"/sql", strings.NewReader(q))
+func (a *analysisSession) open(ctx context.Context) (*surrealdb.DB, error) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.db != nil {
+		return a.db, nil
+	}
+	t := a.target
+	u, err := url.Parse(t.URL)
 	if err != nil {
 		return nil, err
 	}
-	req.SetBasicAuth(s.cfg.Surreal.User, s.cfg.Surreal.Pass)
-	req.Header.Set("Accept", "application/json")
-	req.Header.Set("Surreal-NS", s.cfg.Surreal.Namespace)
-	req.Header.Set("Surreal-DB", s.cfg.Surreal.Database)
-	resp, err := client.Do(req)
+	switch u.Scheme {
+	case "https":
+		u.Scheme = "wss"
+	case "http":
+		u.Scheme = "ws"
+	}
+	if u.Path == "" || u.Path == "/" {
+		u.Path = "/rpc"
+	}
+	db, err := surrealdb.FromEndpointURLString(ctx, u.String())
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
+	if _, err = db.SignIn(ctx, &surrealdb.Auth{Username: t.User, Password: t.Pass}); err == nil {
+		err = db.Use(ctx, t.Namespace, t.Database)
+	}
+	if err != nil {
+		_ = db.Close(ctx)
+		return nil, err
+	}
+	a.db = db
+	return db, nil
+}
+
+func (a *analysisSession) close(db *surrealdb.DB) {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.db != nil && (db == nil || a.db == db) {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer cancel()
+		_ = a.db.Close(ctx)
+		a.db = nil
+	}
+}
+
+func (s *Service) query(ctx context.Context, q string) ([]json.RawMessage, error) {
+	db, err := s.session.open(ctx)
 	if err != nil {
 		return nil, err
 	}
-	var out []struct {
-		Status string          `json:"status"`
-		Result json.RawMessage `json:"result"`
-	}
-	if err := json.Unmarshal(body, &out); err != nil {
-		return nil, fmt.Errorf("surreal %d: %.200s", resp.StatusCode, body)
-	}
-	res := make([]json.RawMessage, 0, len(out))
-	for _, o := range out {
-		if o.Status != "OK" {
-			return nil, fmt.Errorf("surreal: %.300s", o.Result)
+	result, err := surrealdb.Query[any](ctx, db, q, nil)
+	if err != nil {
+		if result == nil && ctx.Err() == nil {
+			s.session.close(db)
 		}
-		res = append(res, o.Result)
+		return nil, err
 	}
-	return res, nil
+	rows := make([]json.RawMessage, len(*result))
+	for i, row := range *result {
+		if row.Error != nil {
+			return nil, row.Error
+		}
+		rows[i], err = json.Marshal(row.Result)
+		if err != nil {
+			return nil, err
+		}
+	}
+	return rows, nil
 }
 
 func lit(v any) string { b, _ := json.Marshal(v); return string(b) }

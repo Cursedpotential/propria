@@ -57,7 +57,8 @@ func main() {
 		log.Fatal("PROPRIA_VAULT_ACTIVITY_SLOTS must be a positive integer")
 	}
 	w := worker.New(c, queue, worker.Options{MaxConcurrentActivityExecutionSize: slots, MaxConcurrentWorkflowTaskExecutionSize: 2})
-	smsraw.RegisterVault(w, cfg)
+	closeSession := smsraw.RegisterVault(w, cfg)
+	defer closeSession()
 	if err := registerVaultMessenger(w); err != nil {
 		log.Fatal(err)
 	}
