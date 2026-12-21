@@ -8,6 +8,7 @@
 | Intermediate work products and typed graph | [Analysis graph design](specifications/analysis-graph.md), [work products](specifications/intermediate-work-products.md) |
 | Type destinations and publication | [Analysis storage mapping](contracts/analysis-storage-mapping.md) |
 | Work-product implementation sequence | [Delivery plan](specifications/analysis-delivery-plan.md) |
+| Source observations, sentiment, aliases, event matching and iterative disclosure | [Working specification](specifications/observation-resolution/README.md) · [Research assignment](specifications/observation-resolution/RESEARCH.md) · [Phases](specifications/observation-resolution/PHASES.md) |
 | Exact executable schemas and migration boundaries | [Schema contract index](contracts/analysis-schema.md) |
 | Native human messaging | [Selected messaging contract](contracts/selected-messaging.md) |
 | Brain review and typed AI publication | [Brain-reviewed publication contract](contracts/brain-reviewed-publication.md) |
