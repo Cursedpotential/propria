@@ -34,7 +34,12 @@ services:
     ports:
       - "${LITELLM_ORIGIN_ADDRESS:?required}:${LITELLM_ORIGIN_PORT:?required}:4000"
     volumes:
-      - "${LITELLM_CONFIG_FILE:?required}:/run/propria/litellm.yaml:ro"
+      - type: bind
+        source: "${LITELLM_CONFIG_FILE:?required}"
+        target: /run/propria/litellm.yaml
+        read_only: true
+        bind:
+          create_host_path: false
     extra_hosts:
       - "propria-auth-pg:${LITELLM_DB_RELAY_ADDRESS:?required}"
     healthcheck:
