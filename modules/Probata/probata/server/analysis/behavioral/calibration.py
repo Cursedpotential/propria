@@ -21,13 +21,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
-APPROVED_DATASETS = frozenset({
-    "CGA",
-    "lad-multiturn-adversarial",
-    "diplomacy_detection",
-    "real_life_trial_deception",
-    "MELD",
-})
+from .benchmark_datasets import CORPORA
+
+APPROVED_DATASETS = frozenset(CORPORA)
 
 DATASET_ENV = "BEHAVIORAL_CALIBRATION_DATASETS"  # JSON list overriding the approved set
 

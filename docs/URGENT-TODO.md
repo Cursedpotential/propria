@@ -174,3 +174,5 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [ ] Studio 01 follow-up after Workbench and SMS. Verify embedding coverage of existing messages and embed missing messages. Verify new messages receive embeddings upon entry to SurrealDB. Preserve source identity and reuse matching embeddings.
 - [ ] For the embedding work, consult the SurrealDB skills and inspect live graph nodes, relations, vector indexes and lookup paths together before choosing changes.
 - [ ] Include Elasticsearch and Marmot in the same evaluation. Verify deployed roles and supported integration before proposing or implementing any change.
+
+- [ ] TASK-317 follow-up after the core platform is running. Add a review mode that evaluates a narrative timeline or Timesketch story against its original sources. Reuse specialist and inference signals where appropriate. Show source-linked support, contradictions, missing context, and repeated conduct across events for owner review.
