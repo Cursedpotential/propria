@@ -363,7 +363,7 @@ def query_into(
     return db.query(query, dict(variables or {})).into(model, rows=True)
 
 
-async def query_sdk_async(query: str, *, config: AnalysisDBConfig, timeout: float = 60.0) -> list[Any]:
+async def query_sdk_async(query: str, *, variables: Mapping[str, Any] | None = None, config: AnalysisDBConfig, timeout: float = 60.0) -> list[Any]:
     """Execute SurrealQL over WebSocket RPC using the caller's Analysis account."""
     from surrealdb import AsyncSurreal, SurrealError
 
@@ -371,7 +371,7 @@ async def query_sdk_async(query: str, *, config: AnalysisDBConfig, timeout: floa
         async with asyncio.timeout(timeout), AsyncSurreal(config.rpc_url) as db:
             await db.signin(config.signin_params())
             await db.use(config.namespace, config.database)
-            return await db.query(query).execute()
+            return await db.query(query, dict(variables or {})).execute()
     except TimeoutError as exc:
         raise AnalysisDBQueryError("SurrealDB analysis query timed out") from exc
     except SurrealError as exc:

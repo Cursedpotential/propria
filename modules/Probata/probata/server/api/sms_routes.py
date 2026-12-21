@@ -78,6 +78,7 @@ NORMALIZED_MESSAGE_COLUMNS = (
     + NORMALIZED_NATIVE_ATTACHMENT_COLUMNS
 )
 NORMALIZED_TIMELINE_COLUMNS = (
+    "thread, recipients.normalized_value AS recipients, recipients AS recipient_ids, sender AS sender_id, "
     "id, date, body, direction, sender.name ?? sender.normalized_value ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, raw.attachment_references AS attachment_references, "
     "type::record('run', raw.run).cell_id AS cell_id, "
@@ -146,13 +147,13 @@ def _analysis_config() -> AnalysisDBConfig:
         raise HTTPException(503, str(exc)) from None
 
 
-async def _sql(*statements: str) -> list[Any]:
+async def _sql(*statements: str, **variables: Any) -> list[Any]:
     """Read through the SDK while preserving SurrealDB's JSON representation for SMS clients."""
     cfg = _analysis_config()
     # The server's JSON encoder preserves record IDs and full timestamp precision as sent by /sql.
     query = "\n".join(f"RETURN encoding::json::encode(({statement.removesuffix(';')}));" for statement in statements)
     try:
-        results = await query_sdk_async(query, config=cfg)
+        results = await query_sdk_async(query, config=cfg, variables=variables)
     except AnalysisDBQueryError as exc:
         raise HTTPException(502, str(exc)) from None
     return [json.loads(result) for result in results]
@@ -408,6 +409,40 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
     return filters
 
 
+def _timeline_items(rows: list[dict]) -> list[dict]:
+    items = []
+    for row in rows:
+        message = _message_item(NORMALIZED_MESSAGE_TABLE, "", row, normalized=True)["message"]
+        message.update(thread=row.get("thread"), recipients=row.get("recipients") or [],
+                       recipient_ids=row.get("recipient_ids") or [], sender_id=row.get("sender_id"),
+                       platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
+                       device_name=row.get("device_name"), counterpart=row.get("counterpart"))
+        message["source"] = {
+            field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
+            if row.get(f"source_{field}") is not None
+        }
+        items.append(message)
+    return items
+
+
+async def message_context(anchor: str, radius: int) -> list[dict]:
+    """Resolve both sides using the reader's exact (date, id) order."""
+    if not anchor.startswith("message:") or not 1 <= radius <= 10:
+        raise HTTPException(422, "Expected a message anchor and a valid radius")
+    query = f"""
+LET $hit = SELECT * FROM ONLY type::record($anchor);
+LET $before = SELECT id, date FROM message WHERE thread = $hit.thread AND (date < $hit.date OR (date = $hit.date AND id < $hit.id)) ORDER BY date DESC, id DESC LIMIT $radius;
+LET $after = SELECT id, date FROM message WHERE thread = $hit.thread AND (date > $hit.date OR (date = $hit.date AND id > $hit.id)) ORDER BY date, id LIMIT $radius;
+RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::concat($before.id, [$hit.id], $after.id) ORDER BY date, id));
+"""
+    result = await query_sdk_async(query, config=_analysis_config(), variables={"anchor": anchor, "radius": radius})
+    rows = json.loads(result[-1])
+    hit = next((r for r in rows if r["id"] == anchor), None)
+    if not hit or not hit.get("thread") or any(r.get("thread") != hit["thread"] for r in rows):
+        raise HTTPException(404, "Exact message context unavailable")
+    return _timeline_items(rows)
+
+
 async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None) -> dict[str, Any]:
     selection = _timeline_continuation(cursor) if cursor else ""
     # Sort the small record projection before resolving its linked source and device fields.
@@ -426,16 +461,7 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
         boundary = rows[limit - 1]
         payload = json.dumps([boundary["date"], boundary["id"]], ensure_ascii=False).encode()
         next_cursor = base64.urlsafe_b64encode(payload).decode().rstrip("=")
-    items = []
-    for row in rows[:limit]:
-        message = _message_item(NORMALIZED_MESSAGE_TABLE, "", row, normalized=True)["message"]
-        message.update(platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
-                       device_name=row.get("device_name"), counterpart=row.get("counterpart"))
-        message["source"] = {
-            field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
-            if row.get(f"source_{field}") is not None
-        }
-        items.append(message)
+    items = _timeline_items(rows[:limit])
     if items:
         marks = await _message_notes([m["id"] for m in items])
         for message in items:

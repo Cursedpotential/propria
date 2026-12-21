@@ -8,4 +8,5 @@ DEFINE FIELD OVERWRITE references ON ontology_class TYPE array<string> DEFAULT [
 DEFINE FIELD OVERWRITE references.* ON ontology_class TYPE string;
 DEFINE FIELD OVERWRITE temporal_axes ON ontology_class TYPE array<string> DEFAULT [] COMMENT 'Tri-temporal axes: occurred/occurred_stated, said_at, discovered_at.';
 DEFINE FIELD OVERWRITE temporal_axes.* ON ontology_class TYPE string;
+DEFINE FIELD OVERWRITE search_rule ON ontology_class TYPE none | object FLEXIBLE;
 DEFINE INDEX OVERWRITE ontology_class_id ON ontology_class FIELDS class_id UNIQUE;
