@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from server.analysis.chat_claim_snapshot import SnapshotUnavailable, cache_enabled, read_snapshot
 from server.analysis.message_revisions import CHECK_MESSAGE_PINS
 from server.analysis.surreal_client import load_analysis_db_config, open_analysis_sdk
 from server.temporal.package_analysis_projection import _checked_query, datetime_value, record_id, ref
@@ -55,7 +56,7 @@ def _window(params):
     if params["recipe"] not in (RECIPE, SEMANTIC) or params["run_id"] != run_key(
             citation, params["recipe"], params.get("settings")):
         raise ValueError("Wrong extraction recipe or pin")
-    return reopen_source(citation)
+    return _open_extraction_source(params)
 
 
 def _fingerprint(opened):
@@ -66,9 +67,19 @@ def read_chat_units(params):
     from server.analysis.chat_passes import first_read
 
     opened = _window(params)
-    if params.get("pass_id"):
+    if params.get("pass_id") or params.get("run_configured_passes"):
         from server.analysis.chat_configured_passes import run_step
-        return run_step(params, opened, _fingerprint(opened))
+
+        pin = _fingerprint(opened)
+        if params.get("pass_id"):
+            return run_step(params, opened, pin)
+        steps = params["settings"]["passes"]
+        if [step["id"] for step in steps] != params.get("pass_ids"):
+            raise ValueError("Configured pass selection changed")
+        result = None
+        for step in steps:
+            result = run_step({**params, "pass_id": step["id"], "read_chat_units": result}, opened, pin)
+        return result
     units = first_read(opened["pieces"])
     result = {"pin": _fingerprint(opened), "units": units}
     if params["recipe"] == SEMANTIC:
@@ -361,6 +372,33 @@ def reopen_source(citation: dict) -> dict:
     return opened
 
 
+def _snapshot_request(citation: dict, run_id: str, *, binding: str | None = None) -> None:
+    package_id = citation["package_id"]
+    if not re.fullmatch(r"pkg_[a-z0-9]+", package_id):
+        raise ValueError("Invalid chat Package identity")
+    with httpx.Client(timeout=150, trust_env=False) as client:
+        response = client.post(
+            os.environ["PLATFORM_API_URL"].rstrip("/") + f"/v1/ai-chats/{package_id}/passages/extraction-snapshot",
+            json={"citation": citation, "scope": citation["scope"], "run_id": run_id, "binding": binding},
+        )
+    if not response.is_success:
+        raise SnapshotUnavailable(f"The approved chat snapshot could not be checked (HTTP {response.status_code})")
+
+
+def _open_extraction_source(params: dict) -> dict:
+    citation = params["citation"]
+    conversation_run = (params.get("settings") or {}).get("conversation_run")
+    if not conversation_run or not cache_enabled():
+        return reopen_source(citation)
+    opened = read_snapshot(conversation_run, citation)
+    if opened is None:
+        _snapshot_request(citation, conversation_run)
+        opened = read_snapshot(conversation_run, citation)
+    if opened is None:
+        raise SnapshotUnavailable("The approved chat snapshot did not restore the selected window")
+    return opened
+
+
 def extract_approved_chat_claims(params: dict) -> dict:
     """Normal Temporal activity entry point. History receives the pin and counts, never the text."""
     citation, run_id = params["citation"], params["run_id"]
@@ -368,7 +406,7 @@ def extract_approved_chat_claims(params: dict) -> dict:
     if recipe not in {LEGACY, RECIPE, SEMANTIC} or run_id != run_key(citation, recipe, params.get("settings")):
         raise ValueError("Extraction run does not match its approved source pin")
     stamp = datetime.now(UTC)
-    opened = reopen_source(citation)
+    opened = _open_extraction_source(params)
     candidates = source_candidates(opened, citation, run_id, params if recipe != LEGACY else None)
     passes = [params.get(name, {}).get("semantic", {}) for name in ("read_chat_units", "find_chat_omissions")]
     calls = sum(p.get("calls", 0) for p in passes)
@@ -399,6 +437,8 @@ def extract_approved_chat_claims(params: dict) -> dict:
         query = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", _LINK_PENDING_PAIRS if links else "")
         if supplements:
             query = query.replace("FOR $item IN $candidates", _ATTACH_REVIEWS + "FOR $item IN $candidates")
+        if "binding" in opened:
+            _snapshot_request(citation, params["settings"]["conversation_run"], binding=opened["binding"])
         _checked_query(db, query, {"run": record_id("processing_run", run_id),
                                             "receipt": receipt, "candidates": candidates, "message_pins": [],
                                             "supplements": supplements, "links": links})
