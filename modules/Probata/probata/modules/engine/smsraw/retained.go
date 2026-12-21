@@ -111,6 +111,10 @@ IF array::len(array::difference($keys, array::intersect($keys, $kept))) > 0
     OR array::len(array::difference($keys, array::intersect($keys, $run.selected_threads))) > 0 {
     THROW 'Unapproved conversation';
 };
+` + trackedSMS + `
+IF array::len($keys.filter(|$key| !$eligible($key))) > 0 {
+    THROW 'The retained messages are outside the tracked conversation';
+};
 LET $messages = $targets.map(|$row| fn::raw_to_message($row.id, $who.lines, $who.owner, $who.device));
 LET $files = array::flatten($targets.map(|$r| $r.parts.filter(|$p| $p.path != NONE AND $p.path != NULL).map(|$p| {
     IF $p.record_hash NOTINSIDE $r.record_hashes { THROW 'Missing record hash' };
