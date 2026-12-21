@@ -6,6 +6,7 @@ import { ChatModelSettingsDialog } from "./chat-model-settings-dialog";
 import { useRef, useState } from "react";
 import { AppLink } from "@/lib/router-compat";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
+import { chatModelSettingsApi, chatModelSettingsKey } from "@/lib/chat-model-settings";
 import { typeLabel } from "@/lib/labels";
 import {
   chatClaimApi,
@@ -25,7 +26,17 @@ function sourceSpan(ref: SemanticSourceRef) {
 export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const client = useQueryClient();
   const [semantic, setSemantic] = useState(false);
-  const start = useMutation({ mutationFn: (useSemantic: boolean) => chatClaimApi.start(citation, useSemantic) });
+  const [fresh, setFresh] = useState(false);
+  const settings = useQuery({
+    queryKey: chatModelSettingsKey,
+    queryFn: ({ signal }) => chatModelSettingsApi.read(signal),
+    enabled: semantic,
+  });
+  const activeMode = settings.data?.modes?.find(({ id }) => id === settings.data?.active_mode);
+  const start = useMutation({
+    mutationFn: (options: { semantic: boolean; fresh: boolean }) =>
+      chatClaimApi.start(citation, options.semantic, options.fresh),
+  });
   const runId = start.data?.extraction_run_id;
   const run = useQuery({
     queryKey: ["chat-claim-run", runId],
@@ -41,26 +52,44 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
     queryFn: ({ signal }) => chatClaimApi.queue(signal),
     enabled: status === "completed" && !receipt?.first_candidate_id,
   });
-  const ready = receipt?.first_candidate_id ?? candidates.data?.items.find((item) => item.extraction_run_id === runId)?.id;
+  const ready =
+    receipt?.first_candidate_id ?? candidates.data?.items.find((item) => item.extraction_run_id === runId)?.id;
   const error = start.error?.message || run.error?.message || run.data?.error || candidates.error?.message;
   return (
     <div className="flex flex-wrap items-center gap-3">
       <label className="flex items-center gap-2">
         Extraction mode
-        <select className="rounded-pw-control border border-pw-border-subtle bg-pw-surface px-2 py-1"
-          disabled={busy} value={semantic ? "semantic" : "local"}
-          onChange={(event) => setSemantic(event.target.value === "semantic")}>
+        <select
+          className="rounded-pw-control border border-pw-border-subtle bg-pw-surface px-2 py-1"
+          disabled={busy}
+          value={semantic ? "semantic" : "local"}
+          onChange={(event) => setSemantic(event.target.value === "semantic")}
+        >
           <option value="local">Local rules</option>
           <option value="semantic">Local rules and model review</option>
         </select>
       </label>
+      {semantic && (
+        <>
+          {activeMode && <span>Active analysis mode {activeMode.name}</span>}
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              disabled={busy}
+              checked={fresh}
+              onChange={(event) => setFresh(event.target.checked)}
+            />
+            Run fresh for comparison
+          </label>
+        </>
+      )}
       <button
         type="button"
         className="pw-button"
         disabled={busy}
         onClick={() => {
           if (runId) void client.invalidateQueries({ queryKey: ["chat-claim-run", runId] });
-          start.mutate(semantic);
+          start.mutate({ semantic, fresh: semantic && fresh });
         }}
       >
         {busy ? "Extracting candidates…" : "Extract candidates"}
@@ -73,10 +102,41 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
           {receipt.additions != null && ` · ${receipt.additions} additions`}
         </span>
       )}
+      {!!receipt?.passes?.length && (
+        <details className="basis-full">
+          <summary>
+            Model passes{receipt.mode_id && ` � ${receipt.mode_id}`}
+            {receipt.settings_revision != null && ` � Settings revision ${receipt.settings_revision}`}
+          </summary>
+          <ul className="space-y-2">
+            {receipt.passes.map((pass) => (
+              <li key={pass.id}>
+                <p>
+                  {typeLabel(pass.kind)} � {typeLabel(pass.task)} � {pass.provider} � {pass.model}
+                </p>
+                <p>
+                  {pass.calls} calls � {pass.outputs} outputs
+                </p>
+                {!!pass.issues?.length && (
+                  <ul>
+                    {pass.issues.map((issue, index) => (
+                      <li key={index}>{issue}</li>
+                    ))}
+                  </ul>
+                )}
+              </li>
+            ))}
+          </ul>
+        </details>
+      )}
       {!!receipt?.omissions?.length && (
         <details className="basis-full">
           <summary>Omission review ({receipt.omissions.length})</summary>
-          <ul className="space-y-1">{receipt.omissions.map((description, index) => <li key={index}>{description}</li>)}</ul>
+          <ul className="space-y-1">
+            {receipt.omissions.map((description, index) => (
+              <li key={index}>{description}</li>
+            ))}
+          </ul>
         </details>
       )}
       {ready && status === "completed" && (
@@ -131,7 +191,10 @@ export function ChatClaimReview({ id }: { id: string }) {
     decide.mutate(request.current);
   }
   return (
-    <section aria-label={isStretch ? "SMS stretch review" : "Chat claim review"} className="pw-record-card m-4 space-y-3">
+    <section
+      aria-label={isStretch ? "SMS stretch review" : "Chat claim review"}
+      className="pw-record-card m-4 space-y-3"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>Review {typeLabel(row.candidate_type)}</h2>
         {!isStretch && <ChatModelSettingsDialog citation={row.citation} />}
@@ -145,20 +208,29 @@ export function ChatClaimReview({ id }: { id: string }) {
             <dt>Decision model</dt>
             <dd>{row.decision_model}</dd>
             <dt>Model reading</dt>
-            <dd>{row.analysis.polarity} · {row.analysis.tone} · {row.analysis.conversation_type} · {row.analysis.outcome}</dd>
+            <dd>
+              {row.analysis.polarity} · {row.analysis.tone} · {row.analysis.conversation_type} · {row.analysis.outcome}
+            </dd>
             <dt>Input cutoff</dt>
-            <dd><time dateTime={row.input_cutoff}>{new Date(row.input_cutoff).toLocaleString()}</time></dd>
+            <dd>
+              <time dateTime={row.input_cutoff}>{new Date(row.input_cutoff).toLocaleString()}</time>
+            </dd>
           </dl>
           <ol className="space-y-2">
             {row.turns.map((turn) => (
               <li key={turn.source_id} aria-current={turn.source_id === row.selected_id ? "true" : undefined}>
-                <strong>{turn.speaker || turn.direction || "Speaker unknown"}</strong>{" · "}
+                <strong>{turn.speaker || turn.direction || "Speaker unknown"}</strong>
+                {" · "}
                 <time dateTime={turn.date}>{new Date(turn.date).toLocaleString()}</time>
                 <p className="whitespace-pre-wrap break-words">{turn.body}</p>
                 <details className="break-all">
                   <summary>Source reference</summary>
-                  <p>{turn.raw_id} · {turn.source_version} · [{turn.cp_start}, {turn.cp_end})</p>
-                  <p>{turn.source_id} · {turn.revision}</p>
+                  <p>
+                    {turn.raw_id} · {turn.source_version} · [{turn.cp_start}, {turn.cp_end})
+                  </p>
+                  <p>
+                    {turn.source_id} · {turn.revision}
+                  </p>
                 </details>
               </li>
             ))}
@@ -166,86 +238,176 @@ export function ChatClaimReview({ id }: { id: string }) {
         </>
       ) : (
         <>
-      <p>{row.source_role} · {row.reading?.replaceAll("_", " ") ?? "assertion"} · Pass {row.pass_number ?? 1}</p>
-      {row.source_role === "assistant" && <p>Assistant context only. This wording is not attributed to the user.</p>}
-      {row.reading === "reported" && <p>Reported speech. Check who said what before keeping.</p>}
-      {row.reading === "implicit_question" && <p>Possible question inferred from uncertainty.</p>}
-      {row.account_id && <AppLink href={chatClaimReviewHref(row.account_id)}>Open supporting account</AppLink>}
-      {row.mentions?.map((mention) => (
-        <p key={mention.start + ":" + mention.end}>
-          {mention.label} · {mention.text} · [{mention.start}, {mention.end})
-        </p>
-      ))}
-      <blockquote className="whitespace-pre-wrap break-words">{row.exact_text}</blockquote>
-      <AppLink className="pw-button" href={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))}>
-        Open exact chat passage
-      </AppLink>
-      {row.neighbors.length > 0 && (
-        <details>
-          <summary>Surrounding conversation</summary>
-          {row.neighbors.map((turn) => (
-            <p key={turn.turn_id}>
-              {turn.role} · {turn.text}
+          <p>
+            {row.source_role} · {row.reading?.replaceAll("_", " ") ?? "assertion"} · Pass {row.pass_number ?? 1}
+          </p>
+          {row.source_role === "assistant" && (
+            <p>Assistant context only. This wording is not attributed to the user.</p>
+          )}
+          {row.reading === "reported" && <p>Reported speech. Check who said what before keeping.</p>}
+          {row.reading === "implicit_question" && <p>Possible question inferred from uncertainty.</p>}
+          {row.account_id && <AppLink href={chatClaimReviewHref(row.account_id)}>Open supporting account</AppLink>}
+          {row.mentions?.map((mention) => (
+            <p key={mention.start + ":" + mention.end}>
+              {mention.label} · {mention.text} · [{mention.start}, {mention.end})
             </p>
           ))}
-        </details>
-      )}
-      {!!row.semantic?.length && (
-        <details className="space-y-3">
-          <summary>Model readings</summary>
-          {row.semantic.map(({ times, pass_number, qualifiers, unit, ...reading }, index) => (
-            <section key={index} className="space-y-2 rounded-pw-control border border-pw-border-subtle p-3">
-              {pass_number != null && <h3>Pass {pass_number}</h3>}
-              {unit && <p>{typeLabel(unit[3])} · {sourceSpan([unit[0], unit[1], unit[2]])}</p>}
+          <blockquote className="whitespace-pre-wrap break-words">{row.exact_text}</blockquote>
+          <AppLink
+            className="pw-button"
+            href={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))}
+          >
+            Open exact chat passage
+          </AppLink>
+          {row.neighbors.length > 0 && (
+            <details>
+              <summary>Surrounding conversation</summary>
+              {row.neighbors.map((turn) => (
+                <p key={turn.turn_id}>
+                  {turn.role} · {turn.text}
+                </p>
+              ))}
+            </details>
+          )}
+          {!!row.sentiment?.length && (
+            <details>
+              <summary>Model sentiment readings</summary>
+              <ul className="space-y-2">
+                {row.sentiment.map((reading, index) => (
+                  <li key={index}>
+                    <p>
+                      {typeLabel(reading.label)} � {typeLabel(reading.intensity)}
+                      {reading.target && ` � ${reading.target}`}
+                    </p>
+                    <p>
+                      <q>{reading.cue}</q> � Turn {reading.turn_id} � [{reading.start}, {reading.end})
+                    </p>
+                    <p>
+                      {reading.model} � {reading.pass_id}
+                    </p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+          {!!row.semantic?.length && (
+            <details className="space-y-3">
+              <summary>Model readings</summary>
+              {row.semantic.map(
+                (
+                  {
+                    times,
+                    pass_number,
+                    pass_id,
+                    model,
+                    qualifiers,
+                    unit,
+                    checks,
+                    classification_check,
+                    attribution_check,
+                    ...reading
+                  },
+                  index
+                ) => (
+                  <section key={index} className="space-y-2 rounded-pw-control border border-pw-border-subtle p-3">
+                    {(pass_id || pass_number != null || model) && (
+                      <h3>
+                        {pass_id ?? (pass_number != null ? `Pass ${pass_number}` : "Model pass")}
+                        {model && ` � ${model}`}
+                      </h3>
+                    )}
+                    {!checks?.length && classification_check && (
+                      <p>Classification check � {typeLabel(classification_check)}</p>
+                    )}
+                    {!checks?.length && attribution_check && <p>Attribution check � {typeLabel(attribution_check)}</p>}
+                    {!!checks?.length && (
+                      <ul>
+                        {checks.map((check, index) => (
+                          <li key={index}>
+                            {typeLabel(check.kind)} � {typeLabel(check.status)} � {check.model} � {check.pass_id}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {unit && (
+                      <p>
+                        {typeLabel(unit[3])} · {sourceSpan([unit[0], unit[1], unit[2]])}
+                      </p>
+                    )}
+                    <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
+                      {Object.entries(reading)
+                        .filter(([, value]) => value != null)
+                        .map(([key, value]) => (
+                          <div key={key} className="contents">
+                            <dt className="text-pw-text-muted">{typeLabel(key)}</dt>
+                            <dd className="break-words">
+                              {Array.isArray(value) ? sourceSpan(value) : typeLabel(value)}
+                            </dd>
+                          </div>
+                        ))}
+                    </dl>
+                    {!!qualifiers?.length && <p>Qualifiers · {qualifiers.map(sourceSpan).join(" · ")}</p>}
+                    {!!times?.length && (
+                      <ul className="space-y-2">
+                        {times.map((time, timeIndex) => (
+                          <li key={timeIndex}>
+                            {time.text && <q>{time.text}</q>}
+                            <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
+                              <dt>Clock</dt>
+                              <dd>{typeLabel(time.clock)}</dd>
+                              <dt>Relationship</dt>
+                              <dd>{typeLabel(time.relationship)}</dd>
+                              <dt>Precision</dt>
+                              <dd>{typeLabel(time.precision)}</dd>
+                              {time.uncertainty && (
+                                <>
+                                  <dt>Uncertainty</dt>
+                                  <dd>{typeLabel(time.uncertainty)}</dd>
+                                </>
+                              )}
+                              <dt>Source span</dt>
+                              <dd>{sourceSpan(time.source)}</dd>
+                              {time.relative_to && (
+                                <>
+                                  <dt>Relative to</dt>
+                                  <dd>{sourceSpan(time.relative_to)}</dd>
+                                </>
+                              )}
+                            </dl>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </section>
+                )
+              )}
+            </details>
+          )}
+          {row.model_settings && (
+            <details>
+              <summary>Run models · Settings revision {row.model_settings.revision}</summary>
               <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
-                {Object.entries(reading).filter(([, value]) => value != null).map(([key, value]) => (
-                  <div key={key} className="contents">
-                    <dt className="text-pw-text-muted">{typeLabel(key)}</dt>
-                    <dd className="break-words">{Array.isArray(value) ? sourceSpan(value) : typeLabel(value)}</dd>
+                {Object.entries(row.model_settings.tasks).map(([task, choice]) => (
+                  <div key={task} className="contents">
+                    <dt>{typeLabel(task)}</dt>
+                    <dd className="break-words">
+                      {choice.provider} · {choice.model}
+                    </dd>
                   </div>
                 ))}
               </dl>
-              {!!qualifiers?.length && <p>Qualifiers · {qualifiers.map(sourceSpan).join(" · ")}</p>}
-              {!!times?.length && (
-                <ul className="space-y-2">
-                  {times.map((time, timeIndex) => (
-                    <li key={timeIndex}>
-                      {time.text && <q>{time.text}</q>}
-                      <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
-                        <dt>Clock</dt><dd>{typeLabel(time.clock)}</dd>
-                        <dt>Relationship</dt><dd>{typeLabel(time.relationship)}</dd>
-                        <dt>Precision</dt><dd>{typeLabel(time.precision)}</dd>
-                        {time.uncertainty && <><dt>Uncertainty</dt><dd>{typeLabel(time.uncertainty)}</dd></>}
-                        <dt>Source span</dt><dd>{sourceSpan(time.source)}</dd>
-                        {time.relative_to && <><dt>Relative to</dt><dd>{sourceSpan(time.relative_to)}</dd></>}
-                      </dl>
-                    </li>
-                  ))}
-                </ul>
+            </details>
+          )}
+          <ChatConversationCoverage key={id} id={id} />
+          {editable && (
+            <AccountComparisonDraft
+              id={id}
+              accountHref={chatReaderHref(
+                row.package_id,
+                new URLSearchParams({ citation: JSON.stringify(row.citation) })
               )}
-            </section>
-          ))}
-        </details>
-      )}
-      {row.model_settings && (
-        <details>
-          <summary>Run models · Settings revision {row.model_settings.revision}</summary>
-          <dl className="grid gap-1 sm:grid-cols-[max-content_1fr] sm:gap-x-3">
-            {Object.entries(row.model_settings.tasks).map(([task, choice]) => (
-              <div key={task} className="contents">
-                <dt>{typeLabel(task)}</dt><dd className="break-words">{choice.provider} · {choice.model}</dd>
-              </div>
-            ))}
-          </dl>
-        </details>
-      )}
-      <ChatConversationCoverage key={id} id={id} />
-      {editable && (
-        <AccountComparisonDraft
-          id={id}
-          accountHref={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))}
-        />
-      )}
+            />
+          )}
         </>
       )}
       {editable && (
@@ -290,7 +452,9 @@ export function ChatClaimReview({ id }: { id: string }) {
       )}
       {decide.error && <p role="alert">{decide.error.message}</p>}
       {published && isStretch && (
-        <p role="status">Observation published{row.published_revision ? ` · Revision ${row.published_revision}` : ""}</p>
+        <p role="status">
+          Observation published{row.published_revision ? ` · Revision ${row.published_revision}` : ""}
+        </p>
       )}
       {published && !isStretch && (
         <div className="flex flex-wrap items-center gap-3">

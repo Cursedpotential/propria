@@ -32,13 +32,16 @@ REVIEWABLE = (
 )
 PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statement, exact_text, "
               "payload.citation AS citation, published_target, source_role, payload.reading AS reading, "
-              "payload.pass_number AS pass_number, payload.mentions AS mentions, payload.account_id AS account_id")
+              "payload.pass_number AS pass_number, payload.mentions AS mentions, payload.account_id AS account_id, "
+              "payload.semantic[0].form AS form, payload.semantic[0].occurrence_year AS occurrence_year")
 
 
 class ExtractionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     citation: PassageCitation
     semantic: bool = False
+    fresh: bool = False
+    mode_id: str | None = None
 
 
 class ExtractionRun(BaseModel):
@@ -50,6 +53,9 @@ class ExtractionRun(BaseModel):
     omissions: list[str] = Field(default_factory=list)
     first_candidate_id: CandidateKey | None = None
     reused: int = 0
+    passes: list[dict] = Field(default_factory=list)
+    mode_id: str | None = None
+    settings_revision: int | None = None
     error: str | None = None
 
 
@@ -75,6 +81,8 @@ class ChatCandidate(ReviewCandidate):
     candidate_type: Literal["assertion", "event_candidate", "question", "recollection", "interpretation", "lead"]
     source_role: str
     reading: str | None = None
+    form: str | None = None
+    occurrence_year: int | None = None
     pass_number: int | None = None
     mentions: list[ChatMention] | None = None
     account_id: CandidateKey | None = None
@@ -94,6 +102,7 @@ class CandidateDetail(ChatCandidate):
     neighbors: list[OpenedTurn]
     semantic: list[dict] = Field(default_factory=list)
     model_settings: dict | None = None
+    sentiment: list[dict] = Field(default_factory=list)
 
 
 class CoveredReading(BaseModel):
@@ -132,10 +141,15 @@ def _conversation_readings(citation: PassageCitation, conversation: str):
 
 def _reading_detail(candidate_id: str) -> dict:
     with analysis_connection() as db:
-        row = db.query("SELECT payload.semantic AS semantic, payload.model_settings AS model_settings, "
+        row = db.query("SELECT payload.sentiment AS sentiment, payload.semantic AS semantic, payload.model_settings AS model_settings, "
                        "payload.semantic_runs AS reviews FROM ONLY $id",
                        {"id": _checked_id(candidate_id)}).first() or {}
-    return row["reviews"][-1] if row.get("reviews") else row
+    for review in row.get("reviews") or []:
+        if review.get("semantic"):
+            row.update(review)
+        elif review.get("sentiment"):
+            row["sentiment"] = review["sentiment"]
+    return row
 
 
 class MessageStretchTurn(BaseModel):
@@ -347,19 +361,34 @@ def chat_claim_router(studio) -> APIRouter:
         if body.semantic:
             from server.api.chat_model_settings import load_settings
             saved = await load_settings()
-            if set(saved.tasks) != {"extraction", "omission", "classification", "attribution"}:
-                raise HTTPException(409, "Choose and save all four model tasks in Workbench settings first")
-            settings = saved.model_dump(mode="json")
+            selected = saved.active_mode if body.mode_id is None else body.mode_id
+            mode = next((item for item in saved.modes if item.id == selected), None)
+            if mode is None:
+                raise HTTPException(409, "Select a saved extraction mode")
+            steps = [step.model_dump(mode="json") for step in mode.passes if step.enabled]
+            names = {step["task"] for step in steps}
+            if names - saved.tasks.keys():
+                raise HTTPException(409, "Choose and save the models for all enabled passes")
+            for step in steps:
+                # Temporal's Go worker serializes whole numbers without a decimal.
+                for name, value in step["parameters"].items():
+                    if isinstance(value, float) and value.is_integer():
+                        step["parameters"][name] = int(value)
+            settings = {"revision": saved.revision, "active_mode": selected, "passes": steps,
+                        "tasks": {k: saved.tasks[k].model_dump(mode="json") for k in sorted(names)},
+                        "fresh": body.fresh}
+        elif body.fresh or body.mode_id is not None:
+            raise HTTPException(422, "Select semantic extraction to use a mode or fresh comparison")
         run_id = run_key(citation, recipe, settings)
         client = await temporal_bridge.connect()
         try:
             await client.start_workflow(
                 WORKFLOW, {"citation": citation, "run_id": run_id, "recipe": recipe,
-                           **({"settings": settings} if settings else {})}, id=run_id,
+                           **({"settings": settings, "pass_ids": [s["id"] for s in settings["passes"]]} if settings else {})}, id=run_id,
                 task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
                 id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
-                execution_timeout=timedelta(minutes=15),
+                execution_timeout=timedelta(minutes=15 + (4 * len(settings["passes"]) if settings else 0)),
             )
         except WorkflowAlreadyStartedError:
             return await run_status(run_id, _actor)
@@ -402,6 +431,7 @@ def chat_claim_router(studio) -> APIRouter:
             raise HTTPException(409, "The saved candidate no longer matches its exact source")
         meta = await asyncio.to_thread(_reading_detail, candidate_id)
         return CandidateDetail(**row.model_dump(), pieces=original["pieces"], neighbors=original["neighbors"],
+                               sentiment=meta.get("sentiment") or [],
                                semantic=meta.get("semantic") or [], model_settings=meta.get("model_settings"))
 
     @router.get("/review/candidates/{candidate_id}/conversation-coverage",
