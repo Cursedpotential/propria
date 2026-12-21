@@ -371,6 +371,8 @@ def chat_claim_router(studio) -> APIRouter:
                 raise HTTPException(409, "Choose and save the models for all enabled passes")
             for step in steps:
                 # Temporal's Go worker serializes whole numbers without a decimal.
+                if step["timeout_seconds"].is_integer():
+                    step["timeout_seconds"] = int(step["timeout_seconds"])
                 for name, value in step["parameters"].items():
                     if isinstance(value, float) and value.is_integer():
                         step["parameters"][name] = int(value)
