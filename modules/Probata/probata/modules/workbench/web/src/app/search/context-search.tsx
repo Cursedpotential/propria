@@ -249,18 +249,18 @@ export function ContextSearch({ initial }: { initial: string }) {
       {result && (
         <>
           <p>
-            {result.query_plan.provider} � {result.query_plan.bulk_model} �
+            {result.query_plan.provider} · {result.query_plan.bulk_model} ·
             Review candidates
           </p>
           {result.query_plan.definitions?.map((d) => (
             <p key={d.name}>
-              {d.name} � {d.status} � {d.kind}
+              {d.name} · {d.status} · {d.kind}
             </p>
           ))}
           <p>
             Partial coverage · Starting at {result.coverage.offset + 1} of{" "}
             {result.coverage.candidate_pool} candidates. Checked{" "}
-            {result.coverage.terms_checked.join(", ")}. Skipped{" "}
+            {result.coverage.terms_checked.length} index queries. Skipped{" "}
             {result.coverage.terms_skipped} terms.
             {result.coverage.offset > 0 && (
               <Button
@@ -286,6 +286,10 @@ export function ContextSearch({ initial }: { initial: string }) {
               )
               .join(" · ")}
           </p>
+          <details>
+            <summary className="cursor-pointer">Review index queries</summary>
+            <p>{result.coverage.terms_checked.join(", ")}</p>
+          </details>
           {(["matched_items", "unclear_items", "excluded_items"] as const).map(
             (group) => (
               <section key={group} className="mt-3">
@@ -302,7 +306,7 @@ export function ContextSearch({ initial }: { initial: string }) {
                     <p>
                       {hit.reason}
                       {typeof hit.confidence === "number" &&
-                        ` � Model confidence ${Math.round(hit.confidence * 100)}%`}
+                        ` · Model confidence ${Math.round(hit.confidence * 100)}%`}
                     </p>
                     <a
                       className="underline"
