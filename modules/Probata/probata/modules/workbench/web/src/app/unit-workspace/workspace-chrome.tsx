@@ -26,6 +26,8 @@ import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import { queryClient } from "@/lib/query-client";
 import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
+import { WorkspaceSearchButton } from "@/app/search/workspace-search";
+import type { SearchScope } from "@/lib/search-model";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import { navigationSections, navLabels, railGroups } from "./workspace-sections";
 import { WaitingOnYou } from "./waiting-on-you";
@@ -40,7 +42,8 @@ export function workspaceLink(place: RailPlace, container?: string): string {
   const params = new URLSearchParams();
   if (container) params.set("container", container);
   if (place === "workflow") return `/activity${params.size ? `?${params}` : ""}`;
-  if (place === "search" || place === "proposals" || place === "sms") return `/${place}${params.size ? `?${params}` : ""}`;
+  if (place === "search" || place === "proposals" || place === "sms")
+    return `/${place}${params.size ? `?${params}` : ""}`;
   if (place !== "overview") params.set("view", workspaceView(place));
   return `/workspace${params.size ? `?${params}` : ""}`;
 }
@@ -72,12 +75,14 @@ export function WorkspaceTopbar({
   home,
   crumbs,
   actions,
+  searchScope = "file_system",
 }: {
   navOpen: boolean;
   onToggleNav: () => void;
   home: { href: string; onClick?: () => void };
   crumbs: ReactNode;
   actions?: ReactNode;
+  searchScope?: SearchScope | null;
 }) {
   const brand = (
     <>
@@ -118,6 +123,7 @@ export function WorkspaceTopbar({
         {crumbs}
       </nav>
       <div className="pw-top-actions">
+        {searchScope && <WorkspaceSearchButton className="pw-icon-button" scope={searchScope} />}
         {actions}
         <span className="pw-avatar-chip" aria-label="Signed in as Matt Salem" title="Matt Salem">
           MS
@@ -162,6 +168,13 @@ export function WorkspaceRail({
         <a key={place} href={messageTablesHref(container)} {...shared}>
           {body}
         </a>
+      );
+    }
+    if (place === "search" && !active) {
+      return (
+        <WorkspaceSearchButton key={place} scope={current === "package" ? "external" : "file_system"}>
+          {body}
+        </WorkspaceSearchButton>
       );
     }
     return onSelect && place !== "search" && place !== "proposals" && place !== "sms" && place !== "workflow" ? (
@@ -291,15 +304,7 @@ export function WorkspaceFrame({
   );
 }
 
-function Frame({
-  current,
-  crumbs,
-  children,
-}: {
-  current: RailPlace;
-  crumbs: ReactNode;
-  children: ReactNode;
-}) {
+function Frame({ current, crumbs, children }: { current: RailPlace; crumbs: ReactNode; children: ReactNode }) {
   const params = useBrowserSearchParams();
   const pathname = useCurrentPath();
   const navigate = useAppNavigate();
@@ -344,6 +349,7 @@ function Frame({
         navOpen={navOpen}
         onToggleNav={() => setNavOpen(!navOpen)}
         home={{ href: workspaceLink("overview", container) }}
+        searchScope={current === "search" ? null : "file_system"}
         crumbs={
           <>
             <AppLink href={workspaceLink("overview", container)}>Workspace</AppLink>

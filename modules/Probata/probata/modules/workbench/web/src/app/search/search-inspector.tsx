@@ -31,9 +31,11 @@ function OpenActions({ path, row }: { path: string; row: SearchRow }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   if (row.open_url && /^\/(?!\/)[^\\]*$/.test(row.open_url)) {
-    return <a className="text-sm underline" href={row.open_url} target="_blank" rel="noopener noreferrer">
-      {row.kind === "record" ? "Open record" : "Open exact file"}
-    </a>;
+    return (
+      <a className="text-sm underline" href={row.open_url} target="_blank" rel="noopener noreferrer">
+        {row.kind === "record" ? "Open record" : "Open exact file"}
+      </a>
+    );
   }
   if (!target) return <p className="text-xs text-pw-text-muted">Source location required</p>;
   const go = async (download: boolean) => {
@@ -71,7 +73,17 @@ function OpenActions({ path, row }: { path: string; row: SearchRow }) {
   );
 }
 
-export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; lane: LaneKind; onClose: () => void }) {
+export function SearchInspector({
+  entry,
+  lane,
+  onClose,
+  onNavigate,
+}: {
+  entry: LaneEntry;
+  lane: LaneKind;
+  onClose: () => void;
+  onNavigate?: () => void;
+}) {
   const { row, chunks } = entry;
   const hashed = !!(row.sha1 || row.md5);
   const copies = useQuery({
@@ -110,6 +122,7 @@ export function SearchInspector({ entry, lane, onClose }: { entry: LaneEntry; la
       <AppLink
         className="inline-block text-sm text-pw-accent underline underline-offset-4"
         href={CONTAINER_STUDIO_HREF}
+        onClick={onNavigate}
       >
         Open in Cell Studio
       </AppLink>

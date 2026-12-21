@@ -3,11 +3,19 @@
  * Inputs: `q` (the typed words), `sel` (the selected row's path) and `lane` (names or vectors) in the query string.
  * Output: two lanes side by side (stacked when narrow) and the Inspector. Effects: reads only; it changes nothing and builds no cell.
  */
-import { useCallback, useState, type FormEvent } from "react";
+import { useCallback, useId, useState, type FormEvent } from "react";
 import { Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
-import { QUALITY_VIEWS, SEARCH_SCOPES, qualityView, searchScope, type LaneKind } from "@/lib/search-model";
+import {
+  QUALITY_VIEWS,
+  SEARCH_SCOPES,
+  qualityView,
+  searchScope,
+  updateSearchParams,
+  type LaneKind,
+  type SearchChanges,
+} from "@/lib/search-model";
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
@@ -47,6 +55,26 @@ function SearchBox({ initial, onSubmit }: { initial: string; onSubmit: (words: s
 export default function SearchPage() {
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
+  const go = (changes: SearchChanges, replace: boolean) => {
+    const next = updateSearchParams(params, changes);
+    const href = `/search${next.size ? `?${next}` : ""}`;
+    void (replace ? navigate.replace(href) : navigate.push(href));
+  };
+  return <SearchContent params={params} go={go} />;
+}
+
+export function SearchContent({
+  params,
+  go,
+  embedded = false,
+  onNavigate,
+}: {
+  params: URLSearchParams;
+  go: (changes: SearchChanges, replace: boolean) => void;
+  embedded?: boolean;
+  onNavigate?: () => void;
+}) {
+  const qualityGroup = useId();
   const q = (params.get("q") ?? "").trim();
   const selPath = params.get("sel");
   const selLane: LaneKind | null =
@@ -60,15 +88,6 @@ export default function SearchPage() {
     []
   );
 
-  const go = (changes: Record<string, string | null>, replace: boolean) => {
-    const next = new URLSearchParams(params);
-    for (const [key, value] of Object.entries(changes)) {
-      if (value === null) next.delete(key);
-      else next.set(key, value);
-    }
-    const href = `/search${next.size ? `?${next}` : ""}`;
-    void (replace ? navigate.replace(href) : navigate.push(href));
-  };
   const submit = (words: string) => go({ q: words || null, sel: null, lane: null }, false);
   const select = (entry: LaneEntry, lane: LaneKind) => go({ sel: entry.row.path, lane }, true);
 
@@ -76,16 +95,21 @@ export default function SearchPage() {
   const settled = selLane ? loaded[selLane] !== null : false;
 
   return (
-    <div className="mx-auto max-w-[96rem] space-y-4 p-4">
-      <div>
-        <h1 className="text-xl font-semibold">Search</h1>
-      </div>
+    <div className={embedded ? "min-w-0 space-y-4" : "mx-auto max-w-[96rem] space-y-4 p-4"}>
+      {!embedded && <h1 className="text-xl font-semibold">Search</h1>}
       <SearchBox key={q} initial={q} onSubmit={submit} />
       <label className="flex items-center gap-2 text-sm">
         Search in
-        <select className="rounded border bg-pw-surface p-1" value={scope}
-          onChange={(event) => go({ scope: event.target.value, sel: null, lane: null }, false)}>
-          {Object.entries(SEARCH_SCOPES).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+        <select
+          className="rounded border bg-pw-surface p-1"
+          value={scope}
+          onChange={(event) => go({ scope: event.target.value, sel: null, lane: null }, false)}
+        >
+          {Object.entries(SEARCH_SCOPES).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
         </select>
       </label>
       <div role="radiogroup" aria-label="Copy quality" className="flex flex-wrap gap-2 text-sm">
@@ -93,7 +117,7 @@ export default function SearchPage() {
           <label key={view.value} className="flex items-center gap-1.5">
             <input
               type="radio"
-              name="copy-quality"
+              name={qualityGroup}
               value={view.value}
               checked={quality === view.value}
               onChange={() => go({ quality: view.value === "good" ? null : view.value, sel: null, lane: null }, false)}
@@ -128,7 +152,12 @@ export default function SearchPage() {
         {selPath &&
           selLane &&
           (found ? (
-            <SearchInspector entry={found} lane={selLane} onClose={() => go({ sel: null, lane: null }, true)} />
+            <SearchInspector
+              entry={found}
+              lane={selLane}
+              onClose={() => go({ sel: null, lane: null }, true)}
+              onNavigate={onNavigate}
+            />
           ) : (
             settled && (
               <aside

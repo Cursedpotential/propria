@@ -10,6 +10,7 @@
 // Byline: Claude Code · Opus 5.5 · 2026-11-10 (light/dark toggle removed; the workspace is dark only)
 
 import { AlertTriangle, Loader2, ShieldCheck } from "lucide-react";
+import { WorkspaceSearchButton } from "@/app/search/workspace-search";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { useFixedCase } from "@/lib/fixed-case-context";
 import { navigationTitle } from "@/platform-ui/navigation";
@@ -55,6 +56,7 @@ export function Header() {
         )}
       </div>
       <div className="flex items-center gap-4 px-5">
+        {pathname !== "/search" && <WorkspaceSearchButton className="pw-icon-button" />}
         <div className="hidden min-w-0 text-right lg:block">
           <strong className="block truncate text-xs">{pageTitle}</strong>
           <span className="flex items-center justify-end gap-1 text-[10px] text-pw-positive">

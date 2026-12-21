@@ -36,15 +36,26 @@ export const SEARCH_SCOPES = {
   analysis: "Ingested records",
 } as const;
 export type SearchScope = keyof typeof SEARCH_SCOPES;
+export type SearchChanges = Record<string, string | null>;
+
+export function updateSearchParams(params: URLSearchParams, changes: SearchChanges): URLSearchParams {
+  const next = new URLSearchParams(params);
+  for (const [key, value] of Object.entries(changes)) {
+    if (value === null) next.delete(key);
+    else next.set(key, value);
+  }
+  return next;
+}
 
 export function searchScope(value: string | null): SearchScope {
-  return value && Object.hasOwn(SEARCH_SCOPES, value) ? value as SearchScope : "file_system";
+  return value && Object.hasOwn(SEARCH_SCOPES, value) ? (value as SearchScope) : "file_system";
 }
 
 export interface SearchResponse {
   backend: string;
   items: SearchRow[];
   has_more?: boolean;
+  complete?: boolean;
   scope_status?: Partial<Record<SearchScope, { available: boolean }>>;
 }
 /** ``omitted_bad``: scrambled, zero-filled and empty copies the lookup left out. ``intact_twin``: a scrambled content's
