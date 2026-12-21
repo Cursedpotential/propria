@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { PersonGroups } from "./person-groups";
 import { useState } from "react";
 import { apiFetch } from "@/lib/api-client";
 
@@ -8,6 +9,7 @@ type Choice = "link" | "separate" | "defer";
 type Action = { start: number; end: number; choice: Choice; person_id?: string; expected: string; request_id: string };
 type Matches = {
   editable: boolean;
+  scanned: boolean;
   expected: string;
   items: Mention[];
   history: (Action & { selected?: Person; at: string })[];
@@ -73,5 +75,7 @@ export function ChatPersonReview({ id, source }: { id: string; source: string })
         </details>}
       </fieldset>;
     })}
+    {data?.scanned && <p>Background scan recorded. Options above use the current registry.</p>}
+    {open && <PersonGroups />}
   </details>;
 }

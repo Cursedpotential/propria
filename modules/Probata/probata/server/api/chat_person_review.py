@@ -26,7 +26,7 @@ class MentionReview(BaseModel):
 
 
 def _view(db, row):
-    previous = db.query("SELECT payload.person_reviews AS history, status, payload.review_request != NONE AS busy "
+    previous = db.query("SELECT payload.person_reviews AS history, payload.person_association.version AS scan, status, payload.review_request != NONE AS busy "
                         "FROM ONLY $id", {"id": _checked_id(row.id)}).first()
     if not previous:
         raise HTTPException(404, "Missing candidate")
@@ -34,7 +34,7 @@ def _view(db, row):
     span = row.citation.spans[0]
     entries = resolve_mentions(row.exact_text, span.start, [m.model_dump() for m in row.mentions or []], registry(db))
     stamp = key([row.id, row.citation.model_dump(mode="json"), row.exact_text, entries, history])
-    return dict(expected=stamp, items=entries, history=history,
+    return dict(expected=stamp, items=entries, history=history, scanned=bool(previous.get("scan")),
                 editable=previous["status"] in ("pending", "deferred") and not previous["busy"])
 
 
@@ -97,3 +97,8 @@ def register_person_review(router, open_candidate):
             raise HTTPException(403, "Owner review required")
         row = _chat(await open_candidate(candidate_id, actor))
         return await asyncio.to_thread(_review, row, body, actor.subject)
+
+    from server.api.chat_associations import register_associations
+    from server.api.chat_person_groups import register_groups
+    register_groups(router)
+    register_associations(router)
