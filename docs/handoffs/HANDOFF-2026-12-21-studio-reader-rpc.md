@@ -42,3 +42,9 @@ The SMS import now has eight pinned media references. Verify all eight through t
 Pair cba0458bb with 42c70d965. Verify five active windows total across files, ordered receipts, cache expiry and cleanup, source checks before save and replay. Require a private Dragonfly instance without persistence before enabling the cache. A shared snapshotting database is unsuitable. Keep the active extraction stable until the release owner confirms completion.
 
 Follow HANDOFF-2026-12-21-continuation-01-studio.md for CAP-001 through CAP-010 and CAP-102. Reconcile account inventories, overlapping exports, authorship, media, coverage exceptions and exact source returns. Carry those references and uncertainties through the six intermediate artifacts and WP01 through WP08. No evidence promotion.
+
+## Runtime configuration
+
+Deploy deploy/linode/chat-extraction-cache.yaml as a private Coolify resource on the shared probata network. Supply DFLY_requirepass from CHAT_CACHE_SERVER_ENV_FILE. Confirm authentication, disabled saves, RAM-only data mounts and disabled swap for that container. Keep the existing persistent Dragonfly separate. The cache has a 128 MB data limit and a 256 MB container limit.
+
+After both runtime images have the Redis client and the new worker is active, set CHAT_EXTRACTION_CACHE_URL in the existing raw runtime environments for the API and worker with the same private credentials. Check any explicit PROFFER_MAX_CONCURRENT_ACTIVITIES override. Five active windows share the existing memory budget. Compare cached text, offsets and citations with native output, check cleanup and report end-to-end timing before declaring success.

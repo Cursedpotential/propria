@@ -1,0 +1,29 @@
+# Private whole-chat inputs only. Keep separate from snapshot-backed services.
+services:
+  chat-extraction-cache:
+    image: local/propria-dawarich-dragonfly:1.30.0-9e1cef226563
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+      - path: "${CHAT_CACHE_SERVER_ENV_FILE:?Set private Dragonfly server environment file}"
+        format: raw
+    command:
+      - dragonfly
+      - --logtostderr
+      - --dbfilename=
+      - --snapshot_cron=
+      - --proactor_threads=1
+      - --maxmemory=128mb
+      - --cache_mode=true
+    read_only: true
+    tmpfs:
+      - /data:rw,noexec,nosuid,nodev,size=1m
+      - /tmp:rw,noexec,nosuid,nodev,size=4m
+    mem_limit: 256m
+    memswap_limit: 256m
+    networks:
+      probata:
+        aliases: [chat-extraction-cache]
+networks:
+  probata:
+    external: true

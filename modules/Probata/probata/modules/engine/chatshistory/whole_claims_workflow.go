@@ -125,23 +125,23 @@ func runWholeWindows(ctx workflow.Context, windows []map[string]any, progress *W
 	for slot := 0; slot < min(maxChatWindows, len(windows)); slot++ {
 		slot := slot
 		workflow.Go(ctx, func(ctx workflow.Context) {
-			slotCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
-				WorkflowID:            fmt.Sprintf("chat-window-slot-%d", slot),
-				WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
-			})
 			for next < len(windows) && ctx.Err() == nil {
 				i := next
 				next++
 				window := windows[i]
 				runID := window["run_id"].(string)
 				child := wholeClaimsChild{RunID: runID, WorkflowID: runID}
-				for {
+				for attempt := 0; ; attempt++ {
+					slotCtx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
+						WorkflowID:            fmt.Sprintf("chat-window-slot-%d", (slot+attempt)%maxChatWindows),
+						WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE,
+					})
 					err := workflow.ExecuteChildWorkflow(slotCtx, WindowSlotWorkflowName, window).Get(ctx, &child)
 					if ctx.Err() != nil {
 						return
 					}
 					if temporal.IsWorkflowExecutionAlreadyStartedError(err) {
-						if workflow.Sleep(ctx, 5*time.Second) != nil {
+						if (attempt+1)%maxChatWindows == 0 && workflow.Sleep(ctx, 5*time.Second) != nil {
 							return
 						}
 						continue
