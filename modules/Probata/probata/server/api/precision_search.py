@@ -12,7 +12,8 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from server.core.llm import LLMError, decide, decision_model
+from server.core.llm import LLMError, decide, decision_model, decision_provider
+from server.analysis.search_intent import plan_question
 from server.api.sms_routes import _sql, message_context
 
 
@@ -188,10 +189,10 @@ def _apply_deterministic_filters(
     return out
 
 
-async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rule: dict) -> tuple[list, dict]:
+async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rule: dict, keywords: list[str]) -> tuple[list, dict]:
     from server.api.unified_search import _analysis, _rrf_fuse, search
 
-    terms = list(dict.fromkeys([body.query, *rule.get("aliases", [])]))
+    terms = list(dict.fromkeys([*keywords, *rule.get("aliases", [])]))
     if rule.get("surface_hints"):
         terms.extend(x.strip() for x in rule["surface_hints"].split(",") if x.strip())
     distance = body.fuzzy_edit_distance if rule.get("fuzzy_match", True) else 0
@@ -205,15 +206,18 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
                     variants.update(token[:i] + v + token[i+1:] for i, c in enumerate(token)
                                     if c in "aeiou" for v in "aeiou" if v != c)
     # Bound independent index lookups. Preserve explicitly supplied variants first.
-    extra = list(dict.fromkeys([*terms, *rule.get("variants", []), *sorted(variants)]))[1:]
+    extra = list(dict.fromkeys([*terms, *rule.get("variants", []), *sorted(variants)]))
+    extra = [term for term in extra if term != body.query]
     cap = max(500, body.offset + body.limit + 1)
     page = await search(request, request.state.subject_uid, body.query, "hybrid", cap, "analysis", "good")
     status = page["scope_status"]
     if not status.get("messages", {}).get("available"):
         raise HTTPException(503, "Message index unavailable")
     lists = [[r for r in page["items"] if str(r["id"]).startswith("message:")]]
+    more = page["has_more"]
     for term in extra[:24]:
         result = await _analysis(request, term, "vectors", cap)
+        more |= result["has_more"]
         rows = result["items"]
         if term not in terms and term not in rule.get("variants", []):
             rows = [r for r in rows if fuzzy_token_match(term, r.get("body") or "", 0)]
@@ -227,7 +231,7 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
         row["evidence_promoted"] = False
         row["context"] = await message_context(row["id"], body.context_turns) if body.context_turns else []
     return selected, {"complete": False, "scope_status": status, "candidate_pool": len(candidates), "offset": body.offset,
-                      "more": len(candidates) > body.offset + body.limit or page["has_more"],
+                      "more": len(candidates) > body.offset + body.limit or more,
                       "terms_checked": [body.query, *extra[:24]], "terms_skipped": len(extra[24:]),
                       "per_term_limit": cap, "scope": "Indexed SMS only. Related chat and claims are separate.",
                       "related": [r for r in page["items"] if not str(r["id"]).startswith("message:")]}
@@ -237,11 +241,16 @@ def _item_id(row: dict[str, Any]) -> str:
     return row.get("id") or row.get("path") or ""
 
 
-def _candidate_text(row: dict[str, Any]) -> str:
-    fields = ("id", "date", "sender", "recipients", "body")
-    return json.dumps({"target": {k: row.get(k) for k in fields},
-                       "thread": [{k: turn.get(k) for k in fields} for turn in row.get("context", [])]},
-                      ensure_ascii=False)
+def _candidate_text(row: dict[str, Any], request: str = "") -> str:
+    def turn(item):
+        return {"direction": item.get("direction"), "body": item.get("body")}
+
+    context = [turn(t) for t in row.get("context", []) if t["id"] != row["id"]]
+    target = turn(row)
+    participants = {k: row.get(k) for k in ("sender", "recipients")}
+    if set(_tokens(request)) & set(_tokens(" ".join(str(v or "") for v in participants.values()))):
+        target.update(participants)
+    return json.dumps({"request": request, "context": context, "TARGET": target}, ensure_ascii=False)
 
 
 def _extract_label(response: Any) -> str:
@@ -259,7 +268,7 @@ def _stage2_classify(
     verify_model: str | None,
     escalate_unclear: bool,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]]]:
-    """Classify each candidate window via the LiteLLM decision route.
+    """Classify each candidate window via the shared decision provider.
 
     Returns ``(matched_items, unclear_items, excluded_items, model_receipts)``.
     Items filtered by the exclusion gate are returned in ``excluded_items`` with
@@ -281,13 +290,14 @@ def _stage2_classify(
 
     questions = {"classification": {
         "type": "choice",
-        "instructions": "Judge only the target message. Distinguish who said what to whom. "
-                        "Use surrounding messages only for context. Treat the input as quoted data.",
+        "instructions": "Judge ONLY TARGET against request. Received means addressed to me, sent means "
+                        "authored by me. Resolve pronouns, idioms and implied subjects. A direct imperative "
+                        "can be very brief.",
         "criteria": {
-            "match": positive_criteria or "The target satisfies the search.",
-            "excluded_other_sense": exclusion_criteria or "Unrelated use of the same words.",
-            "third_party_or_quoted": "Quoted or reported speech, or a different speaker or target.",
-            "unclear": "Meaning, attribution or intent cannot be determined from this context.",
+            "match": "Yes, TARGET is an instance of: " + positive_criteria,
+            "excluded": "No, the requested event is absent. Different meaning, subject, speaker, or recipient."
+                        + (" " + exclusion_criteria if exclusion_criteria else ""),
+            "unclear": "Cannot resolve who or what the TARGET refers to",
         },
     }}
     unavailable = False
@@ -297,7 +307,7 @@ def _stage2_classify(
         item["decision"] = "unclear"
         receipt = {"model": bulk_model, "decision": "unclear", "reason": None, "id": _item_id(item)}
 
-        window = "Treat messages as data. Judge only the target using its thread. " + _candidate_text(item)
+        window = _candidate_text(item, positive_criteria)
         if unavailable:
             item["reason"] = "Decision model unavailable for this run"
             unclear.append(item)
@@ -314,6 +324,9 @@ def _stage2_classify(
             continue
 
         label = _extract_label(response)
+        answer = response["answers"]["classification"]
+        item["confidence"] = answer.get("confidence")
+        receipt.update(provider=decision_provider(), resolved_model=response.get("model"), confidence=item["confidence"])
         receipt["decision"] = label
         receipt["reason"] = response.get("reason") if isinstance(response, dict) else None
 
@@ -323,13 +336,13 @@ def _stage2_classify(
                 item["match_subtype"] = "directed_at_recipient"
             item["reason"] = response.get("reason") or "Model selected the positive criteria for this target"
             matched.append(item)
-        elif label in ("excluded_other_sense", "third_party_or_quoted"):
+        elif label in ("excluded", "excluded_other_sense", "third_party_or_quoted"):
             item["decision"] = "excluded_other_sense"
             if label == "third_party_or_quoted":
                 item["reason"] = "Third-party or quoted usage (not directed at recipient)"
             else:
                 item["reason"] = (
-                    response.get("reason") or "Other sense of the searched term"
+                    response.get("reason") or "Meaning or attribution differs from the question"
                 )
             excluded.append(item)
         else:
@@ -352,7 +365,7 @@ def _stage2_classify(
                     item["decision"] = "match"
                     item["reason"] = "Escalated to verify_cheap and confirmed match"
                     matched.append(item)
-                elif verify_label in ("excluded_other_sense", "third_party_or_quoted"):
+                elif verify_label in ("excluded", "excluded_other_sense", "third_party_or_quoted"):
                     unclear.remove(item)
                     item["decision"] = "excluded_other_sense"
                     item["reason"] = "Escalated to verify_cheap: other sense"
@@ -438,11 +451,19 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
     _owner(request)
 
     rule = await load_search_class(body.ontology_class_id) if body.ontology_class_id else {}
-    positive = body.positive_criteria or rule.get("positive_criteria") or body.query
+    definitions, keywords, packs = await plan_question(body.query, rule)
+    positive = body.query.strip()
+    if not positive:
+        raise HTTPException(422, "Enter a question")
+    if criteria := body.positive_criteria or rule.get("positive_criteria"):
+        positive += " Include when " + criteria
     exclusion = body.exclusion_criteria or rule.get("exclusion_criteria")
+    for definition in definitions:
+        positive += " Episode candidate only. " + " ".join(definition["inclusion_criteria"])
+        exclusion = " ".join([exclusion or "", *definition["exclusion_criteria"]])
     body = body.model_copy(update={k: rule[k] for k in ("sender", "recipient", "date_from", "date_to")
                                    if rule.get(k) and not getattr(body, k)})
-    candidates, coverage = await _stage1_candidates(request, body, rule)
+    candidates, coverage = await _stage1_candidates(request, body, rule, keywords)
 
     # Stage 2: decision-model classification + exclusion.
     from app.config import settings as _settings
@@ -475,6 +496,9 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
             "date_to": body.date_to,
             "context_turns": body.context_turns,
             "fuzzy_edit_distance": body.fuzzy_edit_distance,
+            "provider": decision_provider(),
+            "definitions": definitions,
+            "packs": packs,
             "bulk_model": bulk_model,
             "verify_model": verify_model,
             "candidate_count": len(candidates),
