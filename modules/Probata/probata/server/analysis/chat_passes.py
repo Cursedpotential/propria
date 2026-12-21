@@ -9,12 +9,20 @@ MEMORY = re.compile(r"\b(?:remember|recall|as far as I know|I haven't seen|I had
 OBSERVE = re.compile(r"\b(?:I saw|I heard|I observed|I noticed|I watched)\b", re.I)
 THOUGHT = re.compile(r"\b(?:I think|I feel|I believe|I suspect|I worry|I wonder|I don't know|will affect|might|perhaps)\b", re.I)
 ASK = re.compile(r"^(?:can|could|would|should|is|are|was|were|does|did|do|how|why|who|where|when|what)\b", re.I)
-LEAD = re.compile(r"\b(?:notice|e-?mails?|texts?|messages?|screenshots?|transcripts?|recordings?|orders?|reports?|plans?|photos?|receipts?|logs?)\b", re.I)
+LEAD = re.compile(r"\b(?:notice|e-?mails?|texts?|messages?|screenshots?|transcripts?|recordings?|orders?|reports?|plans|photos?|receipts?|logs?)\b", re.I)
+OBSERVED_THEN_REPORTED = re.compile(
+    r"^(?:and )?(?:I saw|I heard|she sat|he sat|they sat|I watched)\b.+?(?=\s+(?:as|while)\s+.+?\b(?:implied|said|told|reported)\b)", re.I
+)
 ACTION = re.compile(r"\b(?:hearing|arrived|called|filed|gave|happened|held|left|met|paid|received|sent|spoke|took|went|was born|was late|laid out|set up|was issued|attended|wrote)\b", re.I)
+ATTRIBUTED = re.compile(
+    r"\b(?:a |the )?(?:comment|statement|remark|request|accusation|threat|promise) "
+    r"(?:made|sent|written|issued) by\b[^.!?\r\n]+?(?=\s+it['’]s\b|[.!?\r\n]|$)", re.I
+)
 UNREAL = re.compile(r"\b(?:if|would|could|should|might|never|not|didn't|wasn't|hadn't|going to)\b", re.I)
 BOUNDARY = re.compile(
     r"(?:[.!?](?=\s|$)|[\r\n;]+)|\s+(?=(?:and |but )?(?:I (?:had|was|have|did|don't|think|remember|recall|believe|saw|heard)|"
-    r"we (?:went|had|saw)|it will|there's|it's (?:never|been)|nothing about|no \w+ has|as a matter of fact)\b)", re.I
+    r"we (?:went|had|saw)|it will|there's (?:only|no|a)|it's (?:never|been)|nothing about|no \w+ has|"
+    r"so when |if this |she just |as a matter of fact|we've been |and yet |but when )\b)", re.I
 )
 ENTITIES = {"PERSON", "GPE", "LOC", "FAC", "ORG", "DATE", "TIME"}
 
@@ -29,7 +37,7 @@ def ranges(text):
                 continue
             if re.search(r"\b(?:because|though|when|that|if|until|while|whether|as|before|after)$", prefix, re.I):
                 continue
-            if prefix.count('"') % 2 or len(prefix.strip()) < 8:
+            if prefix.count('"') % 2 or len(prefix.strip()) < 8 or ASK.match(prefix):
                 continue
         yield start, end
         start = end
@@ -55,6 +63,8 @@ def first_read(pieces):
                 kind = "question"
             elif REPORT.search(quote):
                 kind = "reported"
+            elif re.match(r"^(?:if|until|unless|when|but when)\b", quote, re.I):
+                kind = "thought"
             elif MEMORY.search(quote):
                 kind = "recollection"
             elif OBSERVE.search(quote):
@@ -75,6 +85,15 @@ def omissions(pieces, first, nlp):
             continue
         text = piece["text"]
         doc = nlp(text)
+        # A question can contain a separately attributed account. Keep its exact
+        # attribution, including the qualifier, and never replace the question.
+        for match in ATTRIBUTED.finditer(text):
+            if len(match[0]) <= 1200 and any(
+                j == i and left <= match.start() < match.end() <= right and k == "question"
+                for j, left, right, k in first
+            ):
+                extra.append([i, match.start(), match.end(), "reported"])
+                extra.append([i, match.start(), match.end(), "event_candidate"])
         for entity in doc.ents:
             if entity.label_ in ENTITIES:
                 mentions.append([i, entity.start_char, entity.end_char, entity.label_])
@@ -82,7 +101,10 @@ def omissions(pieces, first, nlp):
             if index != i or kind in {"assistant_context", "question"}:
                 continue
             quote = text[a:b]
-            if LEAD.search(quote) and not re.search(r"\b(?:in order to|order issue)\b", quote, re.I):
+            observed = OBSERVED_THEN_REPORTED.search(quote)
+            if kind == "reported" and observed:
+                extra.append([i, a, a + observed.end(), "observation"])
+            if LEAD.search(quote) and not re.search(r"\b(?:in order to|order issue|moment['’]s notice)\b", quote, re.I):
                 extra.append([i, a, b, "lead"])
             if re.match(r"^I (?:don't|do not) know (?:what|how|when|where|why|whether)\b", quote, re.I):
                 extra.append([i, a, b, "implicit_question"])
