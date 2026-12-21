@@ -15,6 +15,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from server.temporal_bridge import BridgeError, describe, list_executions, queue
 
 STATUS_QUERY = {
+    "completed": 'ExecutionStatus="Completed"',
     "running": 'ExecutionStatus="Running"',
     "failed": 'ExecutionStatus="Failed" OR ExecutionStatus="TimedOut" OR ExecutionStatus="Terminated"',
     "open_or_failed": 'ExecutionStatus="Running" OR ExecutionStatus="Failed" OR ExecutionStatus="TimedOut" '
@@ -26,7 +27,7 @@ def register_activity_routes(app: FastAPI) -> None:
     """Mount the read-only activity routes."""
 
     @app.get("/v1/activity", tags=["activity"], summary="Open and failed work on the engine")
-    async def list_activity(status: Literal["running", "failed", "open_or_failed"] = Query(default="open_or_failed"),
+    async def list_activity(status: Literal["running", "failed", "completed", "open_or_failed"] = Query(default="open_or_failed"),
                             workflow_type: str | None = Query(default=None, max_length=200),
                             limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:
         """Workflows on the worker's queue, newest first: ``{items:[{workflow_id, run_id, workflow_type, status, task_queue,
@@ -60,4 +61,6 @@ def register_activity_routes(app: FastAPI) -> None:
             receipt = await asyncio.to_thread(operation_receipt, workspace(request), workflow_id, completed=True)
             if receipt is not None:
                 result["result"] = receipt
+        from server.api.message_progress import add_receipt
+        await add_receipt(result)
         return result

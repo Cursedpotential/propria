@@ -88,7 +88,7 @@ def _rpc(exc: Exception, what: str) -> BridgeError:
 
 
 async def start(name: str, argument: Any, workflow_id: str, *, env: dict[str, str] | None = None,
-                join_existing: bool = True, retry_failed_only: bool = True, args: tuple[Any, ...] = ()) -> Any:
+                join_existing: bool = True, retry_failed_only: bool = True, args: tuple[Any, ...] = (), memo: dict | None = None) -> Any:
     """Start workflow ``name`` on the worker's queue under ``workflow_id``; return its handle.
 
     ``join_existing`` joins a run already open under that ID instead of failing; ``retry_failed_only`` allows reusing an
@@ -100,7 +100,7 @@ async def start(name: str, argument: Any, workflow_id: str, *, env: dict[str, st
     client = await connect(env)
     try:
         return await client.start_workflow(
-            name, args=[argument, *args], id=workflow_id, task_queue=queue(env),
+            name, args=[argument, *args], id=workflow_id, task_queue=queue(env), memo=memo,
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING if join_existing else WorkflowIDConflictPolicy.FAIL,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY if retry_failed_only
             else WorkflowIDReusePolicy.ALLOW_DUPLICATE,
@@ -118,9 +118,13 @@ async def execute(name: str, argument: Any, workflow_id: str, *, timeout: float,
     A workflow that fails raises BridgeError(failed) with its cause; one still running after ``timeout`` raises
     BridgeError(unavailable). Effects: one workflow start, then a result wait.
     """
+    handle = await start(name, argument, workflow_id, env=env, retry_failed_only=False, args=args)
+    return await wait_for_result(handle, name, workflow_id, timeout, env)
+
+
+async def wait_for_result(handle, name, workflow_id, timeout, env=None):
     from temporalio.client import WorkflowFailureError
 
-    handle = await start(name, argument, workflow_id, env=env, retry_failed_only=False, args=args)
     try:
         return await asyncio.wait_for(handle.result(), timeout=timeout)
     except asyncio.TimeoutError:
@@ -236,7 +240,7 @@ async def cancel(workflow_id: str, *, env: dict[str, str] | None = None) -> None
         raise _rpc(exc, f"cancel {workflow_id}") from None
 
 
-async def list_executions(visibility_query: str, *, limit: int, env: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], bool]:
+async def list_executions(visibility_query: str, *, limit: int, include_task: bool = False, env: dict[str, str] | None = None) -> tuple[list[dict[str, Any]], bool]:
     """Executions matching a Temporal visibility query, newest first; the flag says more matched than ``limit``."""
     client = await connect(env)
     items: list[dict[str, Any]] = []
@@ -244,7 +248,11 @@ async def list_executions(visibility_query: str, *, limit: int, env: dict[str, s
         async for info in client.list_workflows(visibility_query, limit=limit + 1):
             if len(items) >= limit:
                 return items, True
-            items.append(_execution(info))
+            item = _execution(info)
+            if include_task:
+                memo = await info.memo()
+                item["task"] = {key: memo[key] for key in ("package", "format", "expected") if key in memo}
+            items.append(item)
     except Exception as exc:
         raise _rpc(exc, "list workflows") from None
     return items, False
