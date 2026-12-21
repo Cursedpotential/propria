@@ -62,6 +62,7 @@ type SourceStore struct {
 
 // StartRequest is the validated workflow input for POST /v1/sms/runs.
 type StartRequest struct {
+	CleanupActor   string       `json:"cleanup_actor,omitempty"`
 	SourceID       string       `json:"source_id"`
 	ThreadKeys     []string     `json:"thread_keys"`
 	UseKeptThreads bool         `json:"use_kept_threads,omitempty"`

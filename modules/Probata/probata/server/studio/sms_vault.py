@@ -279,6 +279,9 @@ async def main():
         require(vault.library == move["library"], "Wrong Cell library")
         if studio:
             return await studio_members(vault, move, req)
+        if action == "retire_duplicate":
+            from server.studio.sms_recovery import finish
+            return await finish(vault, move, req)
         if action == "retained":
             return await retained_media(vault, move)
         if action == "verify":

@@ -9,7 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
 COPY modules/Probata/probata/requirements.txt /tmp/requirements.txt
 RUN grep -E '^(httpx|starlette|lxml|cryptography)==' /tmp/requirements.txt > /tmp/file-worker.txt && pip install --no-cache-dir -r /tmp/file-worker.txt
-COPY modules/Probata/probata/server/studio/seafile_client.py modules/Probata/probata/server/studio/sms_vault.py modules/Probata/probata/server/studio/vault_links.py modules/Probata/probata/server/studio/vault_tree.py server/studio/
+COPY modules/Probata/probata/server/studio/seafile_client.py modules/Probata/probata/server/studio/sms_vault.py modules/Probata/probata/server/studio/sms_recovery.py modules/Probata/probata/server/studio/vault_links.py modules/Probata/probata/server/studio/vault_tree.py server/studio/
 COPY modules/Probata/probata/server/tools/repair/sms_backup.py server/tools/repair/
 COPY modules/Probata/probata/server/api/sms_preview.py server/api/
 COPY --from=builder /out/sms-vault-worker /usr/local/bin/
