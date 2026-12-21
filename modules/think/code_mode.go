@@ -434,7 +434,7 @@ func catalogCommands() []commandItem {
 			Description: "Sequential run sharing one run state; orchestration and the ReAct loop stay on.",
 			Category:    "reasoning",
 			ArgsSchema:  `{"kind":"start","structure":"sequential","thinking_modes":["systems"],"techniques":["five_whys"],"sequential_orchestration":true,"react_enabled":true}`,
-			Target:      commandTarget{Kind: "operation", Name: "think_step", Args: `{"kind":"start","structure":"sequential","sequential_orchestration":true,"react_enabled:true}`},
+			Target:      commandTarget{Kind: "operation", Name: "think_step", Args: `{"kind":"start","structure":"sequential","sequential_orchestration":true,"react_enabled":true}`},
 		},
 		{
 			Name:        "/graph",
