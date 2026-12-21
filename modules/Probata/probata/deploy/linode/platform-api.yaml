@@ -18,12 +18,6 @@ services:
         format: raw
     volumes:
       - type: bind
-        source: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
-        target: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
-        read_only: true
-        bind:
-          create_host_path: false
-      - type: bind
         source: &vault_worker_token /data/probata/secrets/vault-worker/token
         target: *vault_worker_token
         read_only: true
@@ -156,6 +150,7 @@ services:
     mem_limit: 1536m
     restart: unless-stopped
     secrets:
+      - openrouter-chat
       - legal-records-token
     environment:
       OPENROUTER_CHAT_API_KEY_FILE: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
@@ -202,5 +197,7 @@ networks:
     external: true
     name: probata
 secrets:
+  openrouter-chat:
+    file: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
   legal-records-token:
     environment: PROPRIA_LEGAL_RECORDS_SERVICE_TOKEN
