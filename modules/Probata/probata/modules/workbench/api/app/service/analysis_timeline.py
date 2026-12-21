@@ -4,8 +4,8 @@ One read contract, ``workbench-analysis-timeline/v1``, over four views of ``anal
 
 * ``events``: typed events in a date window, each with its accounts, speakers, conflicts, participants, relative
   order links, applied same-event links and reconciliations (05 corrected query (a), run over a page).
-* ``claims``: attributed claims in a date window on the event-time axis (``occurred``) or the statement-time axis
-  (``said_at``), each with its speakers, mentions and the events it describes.
+* ``claims``: attributed claims in a date window on the event, statement or discovery axis,
+  each with its speakers, mentions and the events it describes.
 * ``undated``: events, claims or place entries whose time could not be placed (``occurred_start`` / ``start`` NONE).
   Uncertain dates stay uncertain: they are never given a date here.
 * ``places``: one person's believed and literal place entries with their lane mismatches (05 query (c)). The GPS lane
@@ -29,7 +29,7 @@ from datetime import datetime
 from typing import Any
 
 from app.repo.analysis_store import AnalysisStore, open_store, plain
-from app.service.analysis_timeline_query import build_request, encode_cursor, statement
+from app.service.analysis_timeline_query import CLAIM_AXIS_FIELDS, build_request, encode_cursor, statement
 from app.types import analysis_timeline_names as n
 from app.types.analysis_timeline import (
     CONTRACT,
@@ -160,6 +160,7 @@ def shape_event(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
 
 
 def shape_claim(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, Any]:
+    time_field, end_field = CLAIM_AXIS_FIELDS[request.axis]
     return {
         "kind": "claim",
         "label": "attributed_claim",
@@ -170,8 +171,8 @@ def shape_claim(row: Mapping[str, Any], request: TimelineRequest) -> dict[str, A
                  "said_at": row.get(n.SAID_AT), "discovered_at": row.get(n.DISCOVERED_AT),
                  "uncertainties": row.get(n.UNCERTAINTIES) or [], "unresolved_time": row.get(n.UNRESOLVED_TIME) or [],
                  "axis": request.axis,
-                 "window_match": window_match(row.get(n.SAID_AT), None, request) if request.axis == "said"
-                 else window_match(row.get(n.OCCURRED_START), row.get(n.OCCURRED_END), request)},
+                 "window_match": window_match(row.get(time_field), row.get(end_field) if end_field else None, request)
+                 if request.view != "undated" else None},
         "review": {"review_state": row.get(n.REVIEW_STATE), "kept": row.get(n.KEPT), "relevance": row.get(n.RELEVANCE),
                    "stage": row.get(n.STAGE), "factual_status": row.get("factual_status")},
         "scope": {"container_id": row.get(n.CONTAINER_ID), "package_id": row.get(n.PACKAGE_ID)},
