@@ -228,7 +228,7 @@ def _source_map(turn: _Turn, text: str, lo: int, hi: int, chunk_start: int, cid:
     return result
 
 
-def _recovered_placement(workspace, package_id: str, *, moved: bool = False) -> dict | None:
+def _recovered_placement(workspace, package_id: str, *, moved: bool | None = None) -> dict | None:
     """Resolve a pre-Vault citation only through its committed relocation and exact recovery."""
     from propria_containerkit.membership import fingerprint
     from propria_containerkit.pins import primary_uri
@@ -242,7 +242,9 @@ def _recovered_placement(workspace, package_id: str, *, moved: bool = False) -> 
         return None
     cell = package["owner_container_id"]
     vault = CellVault(workspace, cell)
-    if (package_id in vault.moves) != moved:
+    if moved is None:
+        moved = package_id in vault.moves
+    elif (package_id in vault.moves) != moved:
         return None
     move = vault.require_completed(package_id) if moved else None
     rows = workspace._query(
@@ -289,6 +291,12 @@ def _recovered_placement(workspace, package_id: str, *, moved: bool = False) -> 
             "source_ref": primary_uri(loc["bucket"], loc["key"], scheme=loc["storage_scheme"]),
             "b2_version": loc["version"], "byte_length": loc["size"], "recovery_sha256": loc["sha256"],
         })
+        if move:
+            # For an exact citation, bind both ends of the verified relocation in one snapshot.
+            previous = members[-1]
+            members[-1] = dict(previous, predecessor=previous, completed_move=move, location_receipt=item,
+                               source_ref=CellVault.uri(dict(item, library=move["library"])),
+                               b2_version=item["commit"], byte_length=item["size"])
     if store.membership._head(cell)["membership_revision"] != vault.revision:
         raise HTTPException(409, "Cell membership changed during citation lookup. Reopen the claim.")
     return {"container_id": cell, "members": members}
@@ -423,14 +431,21 @@ class ChatPassageSource:
                     raise HTTPException(409, "The native source registration differs from its Studio placement")
                 if (urlsplit(original["source_ref"]).scheme == "seafile"
                         and registered.source_ref != original["source_ref"]):
-                    previous = await asyncio.to_thread(
-                        _recovered_placement, self.studio.workspace, package_id, moved=True,
-                    )
-                    matches = [m for m in (previous or {}).get("members", [])
-                               if m["path"] == original["path"] and m["membership_source"] == original["membership_source"]]
-                    if len(matches) != 1 or not _same_source(registered, matches[0]):
+                    previous = original.get("predecessor")
+                    if previous is None:
+                        recovered = await asyncio.to_thread(
+                            _recovered_placement, self.studio.workspace, package_id, moved=True,
+                        )
+                        matches = [m for m in (recovered or {}).get("members", [])
+                                   if m["path"] == original["path"]
+                                   and m["membership_source"] == original["membership_source"]
+                                   and m["location_receipt"] == original["location_receipt"]]
+                        if len(matches) != 1:
+                            continue
+                        previous = matches[0]["predecessor"]
+                    if not _same_source(registered, previous):
                         continue
-                    original = dict(original, recovery_sha256=matches[0]["recovery_sha256"])
+                    original = dict(original, recovery_sha256=previous["recovery_sha256"])
                 elif not _same_source(registered, original):
                     continue
                 pin = {"package_id": package_id, "occurrence_id": receipt_pin.occurrence_id,
@@ -451,8 +466,12 @@ class ChatPassageSource:
         from server.studio.vault_delivery import member_redirect
 
         member = approved.member
-        vault = await asyncio.to_thread(CellVault, self.studio.workspace, approved.registered.metadata["container_id"])
-        move = vault.require_completed(approved.pin["package_id"])
+        # member_redirect asks the worker to revalidate this move against the live
+        # Cell and library head before signing the exact commit.
+        move = member.get("completed_move")
+        if move is None:
+            vault = await asyncio.to_thread(CellVault, self.studio.workspace, approved.registered.metadata["container_id"])
+            move = vault.require_completed(approved.pin["package_id"])
         item = member["location_receipt"]
         if (item not in move["members"] or not item["association_ids"]
                 or item["commit"] != member["b2_version"]
