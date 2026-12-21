@@ -25,7 +25,96 @@ class PhoneConfirmation(BaseModel):
     all_dates: bool = False
 
 
+class TimelineReview(BaseModel):
+    counterpart: str = Field(pattern=r"^person:.+$")
+    threads: dict[str, int] = Field(min_length=1)
+    apply: bool = False
+
+
+class AliasReview(PhoneConfirmation):
+    aliases: list[str] = Field(min_length=1)
+
+
 def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[list[Any]]]) -> None:
+    @app.post("/v1/sms/timeline/withdraw", tags=["sms"])
+    async def withdraw(body: TimelineReview, request: Request) -> dict:
+        """Withdraw reviewed projections only. RAW, saved rules and original receipts stay intact."""
+        actor = owner(request)
+        selected = [{"key": key, "expected": count} for key, count in body.threads.items()]
+        if any(not k.startswith("thread:") or n <= 0 for k, n in body.threads.items()):
+            raise HTTPException(422, "Select exact conversations with current counts")
+        result, = await sql(
+            "{ "
+            f"LET $person = type::record({json.dumps(body.counterpart)}); "
+            f"LET $review = {json.dumps(selected)}; "
+            f"LET $apply = {json.dumps(body.apply)}; "
+            """
+            LET $ids = $review.map(|$row| type::record($row.key));
+            LET $threads = SELECT id, counterparts, platform, is_group, conversation_key FROM $ids;
+            LET $rows = SELECT id, thread, raw FROM message WHERE thread IN $ids;
+            LET $marks = SELECT VALUE id FROM context_source_annotation
+                WHERE source_key IN $rows.id.map(|$id| type::string($id));
+            LET $tracked = SELECT VALUE id FROM thread WHERE counterparts = [$person] AND is_group = false;
+            IF array::len($tracked) = 0 OR array::len($marks) > 0 OR array::len($threads) != array::len($ids)
+                OR array::len($threads.filter(|$t| $t.is_group != false OR $t.platform NOTINSIDE ['sms','imessage']
+                    OR $person IN $t.counterparts OR $person IN fn::resolve_identifier(fn::sbr_identifier($t.conversation_key), NONE).persons)) > 0
+                OR array::len($review.filter(|$r| array::len($rows.filter(|$m| $m.thread = type::record($r.key))) != $r.expected)) > 0
+                OR array::len($rows.filter(|$m| !record::exists($m.raw) OR $m.raw.thread_key != $m.thread.conversation_key)) > 0
+            { {conflict:true} } ELSE {
+                IF $apply {
+                    LET $remove = $rows.id;
+                    DELETE $remove RETURN NONE;
+                    DELETE $ids RETURN NONE;
+                };
+                {applied:$apply, threads:$ids, rows:$rows}
+            } }"""
+        )
+        if result.get("conflict"):
+            raise HTTPException(409, "Review current participants, annotations, counts and RAW links")
+        return result | {"actor": actor.subject}
+
+    @app.put("/v1/sms/runs/{run_id}/alias-confirmations", tags=["sms"])
+    async def confirm_aliases(run_id: str, body: AliasReview, request: Request) -> dict:
+        actor = owner(request)
+        from server.analysis.chat_person_matches import normalized
+
+        aliases = {normalized(label): label.strip() for label in body.aliases}
+        if "" in aliases:
+            raise HTTPException(422, "Empty alias")
+        pairs = [{"key": key, "label": label} for key, label in aliases.items()]
+        result, = await sql(
+            "{ "
+            f"LET $run = type::record('run', {json.dumps(run_id)}); "
+            f"LET $phone = {json.dumps(body.phone)}; "
+            f"LET $person = type::record({json.dumps(body.person)}); "
+            f"LET $actor = {json.dumps(actor.subject)}; "
+            f"LET $aliases = {json.dumps(pairs)}; "
+            """
+            IF $run.status != 'completed' OR $phone NOTINSIDE $run.selected_threads
+                OR fn::resolve_identifier(fn::sbr_identifier($phone), NONE).persons != [$person]
+            { {conflict:true} } ELSE {
+                FOR $alias IN $aliases {
+                    LET $id = type::record('identifier', ['name', $alias.key]);
+                    IF !record::exists($id) {
+                        CREATE $id SET kind='name', normalized_value=$alias.key, label=$alias.label,
+                            raw_values=[$alias.label], labels_seen=[$alias.label], created_by='matt';
+                    };
+                    LET $prior = SELECT VALUE id FROM identifies WHERE in=$id AND out=$person
+                        AND state='confirmed' AND source_status='confirmed';
+                    IF array::len($prior) = 0 {
+                        RELATE $id->identifies->$person SET state='confirmed', source=$run,
+                            source_kind='owner_confirmation', source_status='confirmed', basis='Owner confirmed alias',
+                            raw_value=$alias.label, asserted_by=$actor, asserted_at=time::now(), recorded_at=time::now();
+                    };
+                };
+                {person:$person, aliases:$aliases}
+            } }"""
+        )
+        if result.get("conflict"):
+            raise HTTPException(409, "Confirm the phone and person on this run first")
+        return result
+
+
     @app.put("/v1/sms/runs/{run_id}/phone-confirmations", tags=["sms"])
     async def confirm_phone(run_id: str, body: PhoneConfirmation, request: Request) -> dict:
         """Record the owner's explicit attribution of a line seen in this backup."""
