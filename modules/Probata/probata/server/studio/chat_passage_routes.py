@@ -288,7 +288,7 @@ def passage_router(studio) -> APIRouter:
         if package_id != citation.package_id or body.scope != citation.scope:
             raise HTTPException(409, "The citation belongs to a different Package or knowledge view")
         pin = citation.model_dump(include=set(ChatPlanPin.model_fields))
-        approved = await sources.approved(package_id, expected_pin=pin)
+        approved = await sources.approved(package_id, expected_pin=pin, reopening=True)
         if citation.chunk_id not in approved.chunks or citation.chunk_id in approved.exclusions:
             raise HTTPException(404, "The chunk is outside this approved selection")
         selectors = [span.model_dump() for span in citation.spans]
