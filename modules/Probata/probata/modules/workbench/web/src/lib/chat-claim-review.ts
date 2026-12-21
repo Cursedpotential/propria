@@ -27,23 +27,22 @@ const assessmentPath = (id: string) => `/v1/review/candidates/${encodeURICompone
 export const chatClaimApi = {
   assessment: (id: string, signal: AbortSignal) => apiFetch<Assessment>(assessmentPath(id), { signal }),
   assess: (id: string) => post<Assessment>(assessmentPath(id), {}),
-  context: (source: SourceMessage, signal: AbortSignal) => {
-    const at = Date.parse(source.date);
+  context: (candidateId: string, source: SourceMessage, signal: AbortSignal) => {
     const query = new URLSearchParams({
-      from: new Date(at - 5 * 60000).toISOString(),
-      to: new Date(at + 5 * 60000).toISOString(),
-      limit: "200",
+      source_id: source.source_id,
+      revision: source.revision,
     });
     return apiFetch<{
+      selected_id: string;
       items: Array<{
         id: string;
         date: string;
         body: string | null;
         sender?: string | null;
         direction?: string | null;
+        source_version?: string | null;
       }>;
-      next_offset?: number | null;
-    }>(`/v1/sms/tables/message/window?${query}`, { signal });
+    }>(`${assessmentPath(candidateId)}/message-context?${query}`, { signal });
   },
   start: (citation: ClaimCitation) => post<Schema["ExtractionRun"]>("/v1/extraction/runs", { citation }),
   run: (id: string, signal: AbortSignal) =>

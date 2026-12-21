@@ -146,6 +146,20 @@ class ClaimAssessment(BaseModel):
     model_calls: Literal[0] = 0
 
 
+class AssessmentContextTurn(BaseModel):
+    id: str
+    date: datetime
+    body: str | None = None
+    sender: str | None = None
+    direction: str | None = None
+    source_version: str | None = None
+
+
+class AssessmentMessageContext(BaseModel):
+    selected_id: str
+    items: list[AssessmentContextTurn]
+
+
 async def _start_review(candidate_id: str, wake: str | None = None):
     workflow_id = "claim-review-" + candidate_id
     client = await temporal_bridge.connect()
@@ -294,6 +308,33 @@ def chat_claim_router(studio) -> APIRouter:
         if saved:
             return ClaimAssessment(workflow_id=workflow_id, **saved)
         return ClaimAssessment(workflow_id=workflow_id, state="failed", stage="Assessment interrupted")
+
+    @router.get(
+        "/review/candidates/{candidate_id}/assessment/message-context", operation_id="readClaimAssessmentMessageContext",
+    )
+    async def assessment_message_context(
+        candidate_id: str, _actor: Owner,
+        source_id: Annotated[str, Query(min_length=9, max_length=1024, pattern=r"^message:")],
+        revision: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    ) -> AssessmentMessageContext:
+        from server.api.sms_routes import message_context
+
+        saved = await asyncio.to_thread(_saved, candidate_id)
+        message = next((row for row in (saved or {}).get("messages", []) if row["source_id"] == source_id), None)
+        if not message:
+            raise HTTPException(404, "Message is not linked to this assessment")
+        if message["revision"] != revision:
+            raise HTTPException(409, "Message revision changed. Reopen the assessment.")
+        rows = await message_context(source_id, 2)
+        anchor = next(row for row in rows if row["id"] == source_id)
+        selected = ContextMessage.model_validate(message)
+        turns = [AssessmentContextTurn(**row, source_version=row["source"].get("version")) for row in rows]
+        current = next(turn for turn in turns if turn.id == source_id)
+        if (anchor["thread"] != selected.thread_id or anchor["source"].get("record") != selected.raw_id
+                or current.date != selected.date
+                or current.body != selected.body or current.direction != selected.direction):
+            raise HTTPException(409, "Message changed while opening its thread. Reopen the assessment.")
+        return AssessmentMessageContext(selected_id=source_id, items=turns)
 
     @router.post("/review/candidates/{candidate_id}/assessment", operation_id="startClaimAssessment", status_code=202)
     async def assess(candidate_id: str, actor: Owner) -> ClaimAssessment:
