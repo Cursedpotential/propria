@@ -58,7 +58,7 @@ def stage_message_stretch(
     if stretch_start is None and anchor_id not in ids:
         raise ValueError("The cited message is outside this run")
     selected = read_selection(Selection(message_ids=ids))
-    if pin_discourse_run(selected, receipt.model, receipt.decision_model, receipt.applied_rule)["run_id"] != receipt.run_id:
+    if pin_discourse_run(selected, receipt.model, receipt.decision_model, receipt.applied_rule, receipt.providers)["run_id"] != receipt.run_id:
         raise ValueError("The completed run no longer matches its source")
     position = ids.index(anchor_id) + 1 if stretch_start is None else stretch_start
     stretches = [stretch for chunk in receipt.chunks for stretch in chunk.stretches

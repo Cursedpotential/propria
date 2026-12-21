@@ -518,11 +518,29 @@ function ModelTuning({
   );
 }
 
-function ProviderOptions() {
+const runtimeTasks = [
+  ["shared-decision", "Shared decision default", "decision"],
+  ["search-plan", "Interpret the question", "chat"],
+  ["search-synthesis", "Review messages in context", "chat"],
+  ["search-decision", "Search classification", "decision"],
+  ["search-span", "Verify quoted passages", "decision"],
+  ["search-verify", "Second opinion", "decision"],
+  ["sms-segmentation", "SMS segmentation", "chat"],
+  ["sms-decision", "SMS classification", "decision"],
+] as const;
+
+function runtimeKind(task: string) {
+  return runtimeTasks.find(([key]) => key === task)?.[2];
+}
+
+function ProviderOptions({ task = "" }: { task?: string }) {
+  const kind = runtimeKind(task);
   return (
     <>
-      <option value="">Select provider</option>
-      {Object.entries(chatModelProviders).map(([key, label]) => (
+      <option value="">{kind ? "Use default" : "Select provider"}</option>
+      {Object.entries(chatModelProviders).filter(([key]) =>
+          !kind || (kind === "decision" ? key === "openrouter_decisions" || key === "litellm" : key !== "openrouter_decisions")
+        ).map(([key, label]) => (
         <option key={key} value={key}>
           {label}
         </option>
@@ -549,7 +567,7 @@ function ModelChoice({
   const provider = choice?.provider;
   const catalog = useQuery({
     queryKey: [...chatModelSettingsKey, "catalog", provider],
-    queryFn: ({ signal }) => (provider ? chatModelSettingsApi.catalog(provider, signal) : { models: [] }),
+    queryFn: ({ signal }) => chatModelSettingsApi.catalog(provider!, signal),
     enabled: !!provider,
   });
   const model = choice?.model ?? "";
@@ -558,7 +576,10 @@ function ModelChoice({
     mutationFn: async ({ choice, scope }: { choice: ChatModelChoice; scope: "connection" | "selection" }) =>
       chatModelSettingsApi.test(choice, scope === "selection" ? citation : undefined),
   });
-  const canTest = provider !== "openrouter_decisions";
+  const canTest = !!provider;
+  const price = catalog.data?.prices?.[model];
+  const free = new Set(catalog.data?.free_models ?? []);
+  const [freeOnly, setFreeOnly] = useState(false);
   const locked = disabled || test.isPending;
   const currentResult = test.variables?.choice.provider === provider && test.variables?.choice.model === model;
 
@@ -581,9 +602,11 @@ function ModelChoice({
               change(next ? { provider: next, model: "" } : undefined);
             }}
           >
-            <ProviderOptions />
+            <ProviderOptions task={task} />
           </select>
-          {catalog.data?.potentially_paid && <span className="text-pw-text-muted">Model usage may incur charges.</span>}
+          {catalog.data?.potentially_paid && !free.has(model) && (
+            <span className="text-pw-text-muted">Model usage may incur charges.</span>
+          )}
         </label>
         <label className="grid min-w-0 gap-1">
           Model
@@ -597,14 +620,32 @@ function ModelChoice({
           >
             <option value="">{catalog.isLoading ? "Loading catalog…" : "Select model"}</option>
             {model && !models.includes(model) && <option value={model}>{model} (saved)</option>}
-            {models.map((name) => (
+            {models.filter((name) => !freeOnly || !provider?.startsWith("openrouter_") || free.has(name) || name === model).map((name) => (
               <option key={name} value={name}>
-                {name}
+                {name}{free.has(name) ? " · Free" : ""}
               </option>
             ))}
           </select>
         </label>
       </div>
+      {provider && (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          <button type="button" className="pw-button" disabled={catalog.isFetching}
+            onClick={() => void catalog.refetch()}>Refresh models</button>
+          {provider.startsWith("openrouter_") && (
+            <label className="flex items-center gap-1">
+              <input type="checkbox" checked={freeOnly} onChange={(e) => setFreeOnly(e.target.checked)} />
+              Show free options
+            </label>
+          )}
+          {model && (free.has(model) ? <span>Free</span> : price?.prompt && price?.completion ? (
+            <span>USD per million tokens · {(Number(price.prompt) * 1e6).toFixed(4)} input · {(Number(price.completion) * 1e6).toFixed(4)} output</span>
+          ) : <span>Price unavailable</span>)}
+        </div>
+      )}
+      {catalog.isSuccess && model && !models.includes(model) && (
+        <p role="alert">Saved model is no longer listed. Choose a replacement.</p>
+      )}
       {catalog.error && <p role="alert">{catalog.error.message}</p>}
       {catalog.isSuccess && models.length === 0 && <p role="status">No models are available from this provider.</p>}
       {canTest && (
@@ -617,9 +658,9 @@ function ModelChoice({
               if (choice) test.mutate({ choice, scope: "connection" });
             }}
           >
-            Test connection
+            Check catalog
           </button>
-          {citation && (
+          {citation && provider !== "openrouter_decisions" && (
             <button
               type="button"
               className="pw-button"
@@ -650,7 +691,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
   const [newKind, setNewKind] = useState<ChatPassKind>("extraction");
   const [editorRevision, setEditorRevision] = useState(0);
   const mode = draft.modes?.find(({ id }) => id === selectedMode) ?? draft.modes?.[0];
-  const taskIds = [...new Set([...tasks.map(([id]) => id), ...Object.keys(draft.tasks)])];
+  const taskIds = [...new Set([...tasks.map(([id]) => id), ...Object.keys(draft.tasks).filter((id) => !runtimeKind(id))])];
   const [bulk, setBulk] = useState<ChatModelProvider | "">("");
   const refresh = useMutation({
     mutationFn: () => chatModelSettingsApi.read(),
@@ -669,7 +710,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
   const busy = save.isPending || refresh.isPending;
   const validation = draft.modes ? validateSettings(draft) : "";
   const incomplete = Object.values(draft.tasks).some((choice) => !choice.model);
-  const validNewTask = /^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$/.test(newTask) && !taskIds.includes(newTask);
+  const validNewTask = /^[a-z0-9](?:[a-z0-9_-]{0,62}[a-z0-9])?$/.test(newTask) && !taskIds.includes(newTask) && !runtimeKind(newTask);
 
   function change(task: string, choice: ChatModelChoice | undefined) {
     save.reset();
@@ -723,6 +764,28 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
         if (!busy && !incomplete && !validation) save.mutate();
       }}
     >
+      <details className="space-y-3 rounded-pw-control border border-pw-border-subtle p-3">
+        <summary className="cursor-pointer font-medium">Search and SMS models</summary>
+        <p>Search and SMS share a decision default. Override individual tasks below. Changes apply to new requests after saving.</p>
+        <p className="text-xs text-pw-text-muted">Use default removes an override. Quotation checks follow search classification. A second opinion runs only if configured.</p>
+        {runtimeTasks.map(([task, label]) => {
+          const current = draft.routes?.[task];
+          return (
+            <div key={task}>
+              <ModelChoice task={task} label={label} choice={draft.tasks[task]} disabled={busy} onChange={change} />
+              <p className="mt-1 break-words text-xs text-pw-text-muted">
+                Active · {current ? chatModelProviders[current.provider] + " / " + current.model : "Off"}
+              </p>
+            </div>
+          );
+        })}
+        <button type="submit" className="pw-button" disabled={busy || incomplete || !!validation}>
+          Save model settings
+        </button>
+        {save.isSuccess && refresh.isSuccess && <p role="status">Model choices saved for new requests.</p>}
+        {save.error && <p role="alert">{save.error.message}</p>}
+        {validation && <p role="status">{validation}</p>}
+      </details>
       {mode && (
         <fieldset disabled={busy} className="min-w-0 space-y-3 rounded-pw-control border border-pw-border-subtle p-3">
           <legend className="px-1 font-medium">Analysis modes and passes</legend>
@@ -827,7 +890,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
       )}
       <div className="flex flex-wrap items-end gap-2">
         <label className="grid gap-1">
-          Provider for all tasks
+          Provider for extraction tasks
           <select
             className={selectClass}
             value={bulk}
@@ -845,7 +908,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
             if (bulk) applyProvider(bulk);
           }}
         >
-          Apply to all tasks
+          Apply to extraction tasks
         </button>
       </div>
       {taskIds.map((task) => (

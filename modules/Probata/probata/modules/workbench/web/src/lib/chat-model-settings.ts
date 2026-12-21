@@ -86,6 +86,7 @@ export type ChatModelSettings = {
   tasks: Record<string, ChatModelChoice>;
   modes: ChatPassMode[];
   active_mode: string;
+  routes?: Record<string, ChatModelChoice | null>;
   decision_provider?: string | null;
   decision_model?: string | null;
 };
@@ -103,7 +104,7 @@ export const chatModelSettingsApi = {
   save: ({ revision, tasks, modes, active_mode }: ChatModelSettings) =>
     write<unknown>(path, "PUT", { revision, tasks, modes, active_mode }),
   catalog: (provider: ChatModelProvider, signal: AbortSignal) =>
-    apiFetch<{ models: string[]; potentially_paid?: boolean }>(`${path}/catalog?${new URLSearchParams({ provider })}`, {
+    apiFetch<{ models: string[]; potentially_paid?: boolean; prices?: Record<string, Record<string, string>>; free_models?: string[] }>(`${path}/catalog?${new URLSearchParams({ provider })}`, {
       signal,
     }),
   prompts: (signal: AbortSignal) => apiFetch<ChatPromptCatalog>(`${path}/prompts`, { signal }),

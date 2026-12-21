@@ -5,7 +5,6 @@ from __future__ import annotations
 import hashlib
 import json
 from collections import Counter
-import os
 import re
 from datetime import UTC, datetime
 from typing import Any
@@ -14,7 +13,7 @@ from fastapi import HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
-from server.core.llm import decision_model, decision_provider
+from server.api.task_routes import resolve_tasks
 from server.analysis.search_intent import plan_question, words
 from server.api.sms_routes import _sql, message_context
 
@@ -23,16 +22,6 @@ from server.api.sms_routes import _sql, message_context
 # Configuration: every value resolves from runtime settings; nothing hardcoded.
 # ---------------------------------------------------------------------------
 
-def _decision_verify_model(settings: Any) -> str | None:
-    """Resolve the verify-cheap decision model alias from settings, fail-closed."""
-    for name in ("DECISION_VERIFY_CHEAP_MODEL", "VERIFY_CHEAP_MODEL"):
-        value = os.getenv(name) or getattr(settings, name, None)
-        if value:
-            return str(value)
-    return None
-
-
-# ---------------------------------------------------------------------------
 # Stage 0 utilities: Damerau-Levenshtein distance (<= 2) fuzzy lexical matching.
 # ---------------------------------------------------------------------------
 
@@ -192,7 +181,8 @@ def _apply_deterministic_filters(
 
 
 async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rule: dict, keywords: list[str], hints: list[str]) -> tuple[list, dict]:
-    from server.api.unified_search import _analysis, _rrf_fuse, search
+    from server.api.unified_search import message_result, _rrf_fuse, search
+    from server.api.sms_routes import NORMALIZED_TIMELINE_COLUMNS, _timeline_items
 
     terms = list(keywords)
     hints = [*rule.get("aliases", []), *hints]
@@ -208,26 +198,45 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
                     variants.update(token[:i] + token[i+1:] for i in range(len(token)))
                     variants.update(token[:i] + v + token[i+1:] for i, c in enumerate(token)
                                     if c in "aeiou" for v in "aeiou" if v != c)
-    # Bound independent index lookups. Preserve explicitly supplied variants first.
+    # Bound only generated spelling variants, preserving explicit and reference terms.
     extra = list(dict.fromkeys([*terms, *rule.get("variants", []), *hints, *sorted(variants)]))
     extra = [term for term in extra if term != body.query]
-    cap = max(500, body.offset + body.limit + 1)
+    cap = 500
     page = await search(request, request.state.subject_uid, body.query, "hybrid", cap, "analysis", "good")
     status = page["scope_status"]
     if not status.get("messages", {}).get("available"):
         raise HTTPException(503, "Message index unavailable")
-    lists = [[r for r in page["items"] if str(r["id"]).startswith("message:")]]
-    indirect = {}
-    more = page["has_more"]
-    for term in extra[:24]:
-        result = await _analysis(request, term, "vectors", cap)
-        more |= result["has_more"]
-        rows = result["items"]
-        if term not in terms and term not in hints and term not in rule.get("variants", []):
-            rows = [r for r in rows if fuzzy_token_match(term, r.get("body") or "", 0)]
+    # Keep the retrieval pool stable across result pages. Project only ranking
+    # and filter columns until the page is selected, then resolve its source pins.
+    columns = "id, date, direction, body"
+    if body.sender:
+        columns += ", sender AS sender_id, sender.name ?? sender.normalized_value ?? type::string(sender) AS sender"
+    if body.recipient:
+        columns += ", recipients AS recipient_ids, recipients.normalized_value AS recipients"
+    specified = set(terms) | set(hints) | set(rule.get("variants", []))
+    checked = [body.query, *(t for i, t in enumerate(extra) if i < 24 or t in specified)]
+    lists, indirect, counts = [], {}, []
+    for term in checked:
+        # Use the same full-text index as the SMS reader. Follow every page
+        # even when one surface has many more matches than the requested page.
+        offset = 0
+        rows = []
+        while True:
+            batch, = await _sql(
+                f"SELECT {columns} FROM message WHERE body @1@ $term ORDER BY date, id LIMIT 1000 START $offset",
+                term=term, offset=offset,
+            )
+            size = len(batch)
+            offset += size
+            if term != body.query and term not in specified:
+                batch = [r for r in batch if fuzzy_token_match(term, r.get("body") or "", 0)]
+            rows.extend(batch)
+            if size < 1000:
+                break
+        counts.append({"term": term, "index_hits": offset, "retained": len(rows)})
         for r in rows:
-            r["match"] = "variant" if term in variants else "alias"
-        if term in terms:
+            r["match"] = "body" if term == body.query else "variant" if term in variants else "alias"
+        if term == body.query or term in terms:
             lists.append(rows)
         else:
             for row in rows:
@@ -239,28 +248,46 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
     weights = Counter(words(body.query))
     from server.analysis.behavioral.search_review import owner_mention
 
-    incoming = bool(re.search(r"\b(?:me|my|mine)\b", body.query, re.I))
+    incoming = bool(re.search(r"\b(?:me|my|mine)\b", body.query, re.I) and
+                    re.search(r"\b(?:he|she|they)\b", body.query, re.I))
 
     def relevance(row):
-        # Rank direct address and concise utterances within the literal results.
-        # Hints never add voting weight. Keep every candidate available for paging.
+        # A counterpart addressing the owner is a retrieval cue, not a verdict.
+        # Rank utterances with surrounding words ahead of isolated tokens.
+        # Preserve both directions and every candidate for contextual review.
         text = row.get("body") or ""
         tokens = _tokens(text)
         literal = sum(weights[t] for t in set(tokens))
-        addressed = incoming and row.get("direction") == "received" and bool(owner_mention(text))
-        return (-int(bool(literal)), -int(addressed), -literal, len(tokens) if literal and incoming else 0)
+        received = incoming and row.get("direction") == "received"
+        addressed = received and bool(owner_mention(text))
+        initial = received and bool(tokens) and tokens[0] in weights
+        return (-int(bool(literal)), -int(addressed), -int(received), -literal,
+                -int(initial and len(tokens) > 1), -int(initial),
+                len(tokens) if literal and incoming else 0)
 
     direct.sort(key=relevance)
     candidates = _apply_deterministic_filters([*direct, *indirect.values()], body.sender, body.recipient,
                                                body.date_from, body.date_to)
     selected = candidates[body.offset:body.offset + body.limit]
+    if selected:
+        full, = await _sql(
+            f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM $ids.map(|$id| type::record($id))",
+            ids=[r["id"] for r in selected],
+        )
+        hydrated = {r["id"]: message_result(r) for r in _timeline_items(full)}
+        for row in selected:
+            record = hydrated.get(row["id"])
+            if not record or any(row.get(k) != record.get(k) for k in ("date", "direction", "body")):
+                raise HTTPException(409, "Message changed while searching. Run the search again.")
+            row.update({**record, "match": row["match"], "score": row.get("score")})
     for row in selected:
         row["evidence_promoted"] = False
         row["context"] = await message_context(row["id"], body.context_turns) if body.context_turns else []
     return selected, {"complete": False, "scope_status": status, "candidate_pool": len(candidates), "offset": body.offset,
-                      "more": len(candidates) > body.offset + body.limit or more,
-                      "terms_checked": [body.query, *extra[:24]], "terms_skipped": len(extra[24:]),
-                      "per_term_limit": cap, "scope": "Indexed SMS only. Related chat and claims are separate.",
+                      "more": len(candidates) > body.offset + body.limit,
+                      "terms_checked": checked, "terms_skipped": len(extra) + 1 - len(checked),
+                      "term_counts": counts, "page_size": len(selected),
+                      "per_term_limit": None, "scope": "Indexed SMS only. Related chat and claims are separate.",
                       "related": [r for r in page["items"] if not str(r["id"]).startswith("message:")]}
 
 
@@ -375,12 +402,14 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
     candidates, coverage = await _stage1_candidates(request, body, rule, keywords, hints)
 
     from server.analysis.behavioral.search_review import review_page
-    from app.config import settings as _settings
-
-    bulk_model = decision_model()
-    verify_model = _decision_verify_model(_settings)
+    route_names = ["search-plan", "search-synthesis", "search-decision", "search-span"]
+    if body.escalate_unclear:
+        route_names.append("search-verify")
+    revision, routes = await resolve_tasks(*route_names)
+    bulk = routes["search-decision"]
+    verify = routes.get("search-verify")
     matched, unclear, excluded, receipts = await run_in_threadpool(
-        review_page, candidates, positive, exclusion, bulk_model, verify_model, body.escalate_unclear,
+        review_page, candidates, positive, exclusion, routes,
         _candidate_text,
     )
 
@@ -407,12 +436,12 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
             "date_to": body.date_to,
             "context_turns": body.context_turns,
             "fuzzy_edit_distance": body.fuzzy_edit_distance,
-            "provider": decision_provider(),
+            "provider": bulk["provider"], "routes": routes, "settings_revision": revision,
             "definitions": definitions,
             "retrieval_hints": hints,
             "packs": packs,
-            "bulk_model": bulk_model,
-            "verify_model": verify_model,
+            "bulk_model": bulk["model"],
+            "verify_model": verify["model"] if verify else None,
             "candidate_count": len(candidates),
         },
         "model_receipts": receipts,

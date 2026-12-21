@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import os
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from typing import Annotated
 
@@ -11,6 +12,7 @@ import httpx
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
+from server.api.task_routes import effective_routes, validate_provider
 from server.agent_chat.models import model_catalog
 from server.agent_chat.store import ChatStore, ChatStoreError, open_store
 from server.core.chat_pass_config import (
@@ -23,7 +25,7 @@ from server.core.chat_pass_config import (
     load_pass_defaults,
     load_prompt_catalog,
 )
-from server.core.llm import LLMError, _chat_route, chat, decision_model, decision_provider, list_models
+from server.core.llm import LLMError, _chat_route, chat, list_models
 from server.decider import Decider, owner_check, require_decider
 from server.studio.chat_passage_routes import ChatPlanPin, PassageCitation, _go, _scope
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
@@ -66,6 +68,7 @@ class ChatModelSettingsUpdate(_TaskSettings):
 
 
 class PublicChatModelSettings(ChatModelSettings):
+    routes: dict[str, ModelSelection | None]
     decision_provider: str
     decision_model: str
 
@@ -73,6 +76,9 @@ class PublicChatModelSettings(ChatModelSettings):
 class ModelCatalog(BaseModel):
     models: list[str]
     potentially_paid: bool = False
+    free_models: list[str] = Field(default_factory=list)
+    aliases: list[str] = Field(default_factory=list)
+    prices: dict[str, dict[str, str]] = Field(default_factory=dict)
 
 
 class ModelTestInput(ModelSelection):
@@ -160,8 +166,6 @@ async def _save(settings: ChatModelSettingsUpdate) -> ChatModelSettings:
 
 
 async def _decisions_catalog() -> ModelCatalog:
-    if decision_provider() != "openrouter":
-        raise HTTPException(422, "OpenRouter Decisions is not configured")
     location = os.getenv("DECISION_API_KEY_FILE", "").strip()
     key = (Path(location).read_text(encoding="utf-8") if location else os.getenv("DECISION_API_KEY", "")).strip()
     if not key:
@@ -178,7 +182,29 @@ async def _decisions_catalog() -> ModelCatalog:
         for entry in entries
     ):
         raise LLMError("Invalid OpenRouter Decisions catalog")
-    return ModelCatalog(models=sorted({entry["id"] for entry in entries}), potentially_paid=True)
+    return _priced_catalog(entries)
+
+
+def _priced_catalog(entries):
+    prices, aliases, free = {}, set(), set()
+    for entry in entries:
+        name = entry["id"]
+        pricing = entry.get("pricing") or {}
+        prices[name] = {k: str(pricing[k]) for k in ("prompt", "completion", "request") if k in pricing}
+        slug = entry.get("canonical_slug")
+        names = {name}
+        if slug:
+            canonical = slug.removesuffix(":free") + (":free" if name.endswith(":free") else "")
+            aliases.add(canonical)
+            names.add(canonical)
+        costs = [pricing.get(k, "unknown") for k in ("prompt", "completion")] + [pricing.get("request", 0)]
+        try:
+            if name.endswith(":free") and all(Decimal(str(x)) == 0 for x in costs):
+                free.update(names)
+        except InvalidOperation:
+            continue
+    return ModelCatalog(models=sorted(prices), potentially_paid=True, prices=prices,
+                        aliases=sorted(aliases), free_models=sorted(free))
 
 
 async def _catalog(provider: Provider) -> ModelCatalog:
@@ -194,6 +220,9 @@ async def _catalog(provider: Provider) -> ModelCatalog:
                 response = await client.get(f"{base}{endpoint}", headers=headers)
                 response.raise_for_status()
                 payload = response.json()
+        if provider == "openrouter_chat":
+            valid = {m["id"] for m in model_catalog(payload, "")["models"]}
+            return _priced_catalog([entry for entry in payload["data"] if entry["id"] in valid])
         return ModelCatalog(
             models=[entry["id"] for entry in model_catalog(payload, "")["models"]],
             potentially_paid=provider == "openrouter_chat",
@@ -203,8 +232,10 @@ async def _catalog(provider: Provider) -> ModelCatalog:
 
 
 def _public(settings: ChatModelSettings) -> PublicChatModelSettings:
-    return PublicChatModelSettings(**settings.model_dump(), decision_provider=decision_provider(),
-                                   decision_model=decision_model())
+    routes = effective_routes(settings.tasks)
+    shared = routes["shared-decision"]
+    return PublicChatModelSettings(**settings.model_dump(), routes=routes, decision_provider=shared["provider"],
+                                   decision_model=shared["model"])
 
 
 def chat_model_settings_router(studio) -> APIRouter:
@@ -222,11 +253,20 @@ def chat_model_settings_router(studio) -> APIRouter:
     async def put_settings(
         body: ChatModelSettingsUpdate, _owner: Annotated[None, Depends(_require_settings_owner)],
     ) -> PublicChatModelSettings:
-        providers = sorted({selection.provider for selection in body.tasks.values()})
+        try:
+            current = await load_settings()
+        except ChatStoreError:
+            raise HTTPException(503, "Workbench model settings are unavailable") from None
+        changed = {k: v for k, v in body.tasks.items() if current.tasks.get(k) != v}
+        providers = sorted({selection.provider for selection in changed.values()})
         catalogs = dict(zip(providers, await asyncio.gather(*(_catalog(provider) for provider in providers)),
                             strict=True))
-        for task, selection in body.tasks.items():
-            if selection.model not in catalogs[selection.provider].models:
+        for task, selection in changed.items():
+            validate_provider(task, selection.provider)
+            available = catalogs[selection.provider]
+            if selection.provider.startswith("openrouter_") and selection.model.endswith(":free") and selection.model not in available.free_models:
+                raise HTTPException(422, f"Free pricing could not be verified for {task}")
+            if selection.model not in available.models:
                 raise HTTPException(422, f"Choose a model listed by the selected provider for {task}")
         try:
             return _public(await _save(body))
