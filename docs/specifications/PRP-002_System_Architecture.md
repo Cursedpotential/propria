@@ -50,6 +50,25 @@ Compose the shared Platform API from operations owned by their domains. Colocate
 
 Other modules and actual deployment boundaries are deliberately not invented here. Root `AGENTS.md` routes existing modules under `modules/` (Probata, Consignatio, vestigia, Legal-desktop, family-court, tool-runner; plus actual existing modules/forks). Inspect current tree and subsystem docs before publishing the complete component map.
 
+### Connection reuse and source reads
+
+Use the shortest supported path to the operation that owns the data. Keep identity, permissions, validation and source provenance consistent across transports.
+
+| Boundary | Preferred path |
+|---|---|
+| Within one process | Call the owning function directly. |
+| Between processes on one host | Use a private Unix-domain socket for RPC when both processes share the socket. |
+| Between private hosts | Reuse a persistent RPC connection over Tailscale. Reuse a suitable existing channel before adding a listener. |
+| SurrealDB | Reuse SDK sessions over WebSocket RPC within the same database and authorization scope. |
+| Browser to Platform | Use WebSockets for ongoing bidirectional traffic and progress where supported. Keep ordinary request and streaming interfaces where they fit. |
+| Original files | Stream the provider's native revision or byte range over a pooled connection. |
+
+Manage connection lifetimes in the long-lived caller. Bound pools and concurrent work, retire failed connections and close clients when the caller exits. Avoid repeated HTTP clients, callbacks for data the caller already verified, and extra proxies. Private RPC needs no additional application encryption or signature layer when the existing transport and caller checks meet the operation's requirements. Keep required provider credentials and revision links out of durable workflow history and logs.
+
+Read a selected conversation once per verified source version and analysis scope. Share the verified text across passes and windows. Use bounded, short-lived Dragonfly caching when workers need shared reuse. Keep the original authoritative, reject stale or mismatched entries and check the source version before publishing. Preserve native turn IDs, source spans and citation order through retries and concurrent completion.
+
+For whole-chat analysis, target **five active context windows total across all files**. Apply one shared limit across concurrent runs. Run independent work in parallel and keep dependent passes in order. Save progress per file so retries resume unfinished work without duplicating results. Measure cold and repeat time to usable text, queue wait, analysis time, memory and complete conversations per hour separately. A transport timing alone cannot establish reader latency.
+
 ## 3. Cell Studio functional decomposition
 
 **OWNER / RECOVERED.** Cell Studio is a control and lifecycle capability, not a separate storage service. The components below describe functional responsibilities, not a proposed proliferation of microservices.
