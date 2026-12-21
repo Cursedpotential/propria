@@ -171,6 +171,35 @@ export type ConversationCoverageTurn = {
   }>;
 };
 
+export type ConversationExtraction = {
+  extraction_run_id: string;
+  state: "running" | "completed" | "failed";
+  windows: number;
+  completed: number;
+  failed: number;
+  candidates: number;
+  model_calls: number;
+  error?: string | null;
+};
+
+export const conversationExtractionKey = (id: string | undefined) => ["chat-conversation-extraction", id] as const;
+
+const conversationExtractionPath = "/v1/extraction/conversations";
+
+export const conversationExtractionApi = {
+  start: (citation: ClaimCitation, modeId?: string) =>
+    post<ConversationExtraction>(conversationExtractionPath, { citation, ...(modeId && { mode_id: modeId }) }),
+  run: (id: string, signal: AbortSignal) =>
+    apiFetch<ConversationExtraction>(`${conversationExtractionPath}/${encodeURIComponent(id)}`, { signal }),
+  candidates: <Candidate>(id: string, offset: number, limit: number, signal: AbortSignal) => {
+    const query = new URLSearchParams({ offset: String(offset), limit: String(limit) });
+    return apiFetch<{ items: Candidate[]; next_offset?: number | null }>(
+      `${conversationExtractionPath}/${encodeURIComponent(id)}/candidates?${query}`,
+      { signal }
+    );
+  },
+};
+
 export const chatClaimApi = {
   comparisonDraft: (id: string, signal: AbortSignal) =>
     apiFetch<{ draft: AccountComparisonDraft | null }>(

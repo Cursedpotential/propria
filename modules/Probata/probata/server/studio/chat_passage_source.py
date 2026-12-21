@@ -436,6 +436,14 @@ class ChatPassageSource:
             raise HTTPException(409, "The citation is outside the selected Package")
 
         async def current_placement():
+            # Studio connects in the background at startup. Share that readiness
+            # task across readers without cancelling it when a browser disconnects.
+            if self.studio.workspace is not None and not self.studio.workspace.documents_ready:
+                task = self.studio._task
+                if task is not None and not task.done():
+                    await asyncio.wait({task}, timeout=20)
+                if not self.studio.workspace.documents_ready:
+                    raise HTTPException(503, "Studio is connecting to its workspace", headers={"Retry-After": "2"})
             if reopening and expected_pin and self.studio.workspace is not None:
                 recovered, delivery = await self._reopening_placement(package_id)
                 if recovered is not None:

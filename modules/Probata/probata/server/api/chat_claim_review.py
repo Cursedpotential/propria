@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 import re
+from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
@@ -14,7 +15,7 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, run_key
+from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, key, run_key
 from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
 from server.analysis.message_discourse import Stretch
 from server.analysis.message_stretch_review import KIND, verify_message_stretch
@@ -24,6 +25,10 @@ from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSo
 from server.temporal.package_analysis_projection import record_id
 
 Owner = Annotated[Decider, Depends(require_decider)]
+CONVERSATION_WORKFLOW = "ExtractWholeChatClaims"
+CONVERSATION_RUN_PREFIX = "chat-conversation-"
+
+
 CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Status = Literal["pending", "accepted", "edited", "deferred", "rejected"]
 REVIEWABLE = (
@@ -83,6 +88,32 @@ async def _baseline(run_id: str, citation: dict, *, replay: bool = False) -> dic
         raise HTTPException(409, "Could not read the original extraction receipt") from error
 
 
+async def _extraction_settings(mode_id: str | None, fresh: bool) -> dict:
+    from server.api.chat_model_settings import load_settings
+    saved = await load_settings()
+    selected = saved.active_mode if mode_id is None else mode_id
+    mode = next((item for item in saved.modes if item.id == selected), None)
+    if mode is None:
+        raise HTTPException(409, "Select a saved extraction mode")
+    from server.core.chat_pass_config import resolve_pass
+    try:
+        steps = [resolve_pass(step) for step in mode.passes if step.enabled]
+    except (ValueError, OSError) as exc:
+        raise HTTPException(409, "Check the selected extraction prompt and variables") from exc
+    names = {step["task"] for step in steps}
+    if names - saved.tasks.keys():
+        raise HTTPException(409, "Choose and save the models for all enabled passes")
+    for step in steps:
+        # Temporal's Go worker serializes whole numbers without a decimal.
+        if step["timeout_seconds"].is_integer():
+            step["timeout_seconds"] = int(step["timeout_seconds"])
+        for name, value in step["parameters"].items():
+            if isinstance(value, float) and value.is_integer():
+                step["parameters"][name] = int(value)
+    return {"revision": saved.revision, "active_mode": selected, "passes": steps,
+                "tasks": {k: saved.tasks[k].model_dump(mode="json") for k in sorted(names)},
+                "fresh": fresh}
+
 class ExtractionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     citation: PassageCitation
@@ -91,6 +122,23 @@ class ExtractionInput(BaseModel):
     baseline_run_id: str | None = None
     replay_settings_from: str | None = None
     mode_id: str | None = None
+
+
+class ConversationExtractionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    citation: PassageCitation
+    mode_id: str | None = None
+
+
+class ConversationExtractionRun(BaseModel):
+    extraction_run_id: str
+    state: str
+    windows: int = 0
+    completed: int = 0
+    failed: int = 0
+    candidates: int = 0
+    model_calls: int = 0
+    error: str | None = None
 
 
 class ExtractionRun(BaseModel):
@@ -145,6 +193,11 @@ class MessageStretchCandidate(ReviewCandidate):
 
 class CandidatePage(BaseModel):
     items: list[ChatCandidate | MessageStretchCandidate]
+
+
+class ConversationCandidatePage(BaseModel):
+    items: list[ChatCandidate | MessageStretchCandidate]
+    next_offset: int | None = None
 
 
 class CandidateDetail(ChatCandidate):
@@ -402,6 +455,55 @@ def chat_claim_router(studio) -> APIRouter:
             raise HTTPException(404, "This passage is outside the approved plan")
         return source
 
+    @router.post("/extraction/conversations", status_code=202, operation_id="startChatConversationExtraction")
+    async def start_conversation(body: ConversationExtractionInput, _actor: Owner) -> ConversationExtractionRun:
+        source = await approved_source(body.citation, reopening=True)
+        conversation_id = source.chunks[body.citation.chunk_id]["conversation_id"]
+        if any(span.conversation_id != conversation_id for span in body.citation.spans):
+            raise HTTPException(422, "Select a passage from one approved conversation")
+        pin = body.citation.model_dump(include=set(ChatPlanPin.model_fields))
+        settings = await _extraction_settings(body.mode_id, fresh=True)
+        chunks = [chunk for chunk_id, chunk in source.chunks.items()
+                  if chunk["conversation_id"] == conversation_id and chunk_id not in source.exclusions]
+        rows, _ = await sources._materialize(source, chunks)
+        selections = _conversation_windows(rows, pin)
+        if not selections:
+            raise HTTPException(409, "The approved conversation has no human passages to extract")
+        run_id = CONVERSATION_RUN_PREFIX + key([conversation_id, selections, settings])
+        settings = {**settings, "conversation_run": run_id}
+        child_timeout = 15 + 4 * len(settings["passes"])
+        windows = [{
+            "citation": citation,
+            "run_id": run_key(citation, SEMANTIC, settings),
+            "recipe": SEMANTIC,
+            "settings": settings,
+            "pass_ids": [step["id"] for step in settings["passes"]],
+        } for citation in selections]
+        client = await temporal_bridge.connect()
+        try:
+            await client.start_workflow(
+                CONVERSATION_WORKFLOW, {"windows": windows}, id=run_id,
+                task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
+                execution_timeout=timedelta(minutes=child_timeout * len(windows) + 5),
+            )
+        except WorkflowAlreadyStartedError:
+            return (await _conversation_progress(run_id))[0]
+        return ConversationExtractionRun(extraction_run_id=run_id, state="running", windows=len(windows))
+
+    @router.get("/extraction/conversations/{run_id}", operation_id="getChatConversationExtraction")
+    async def conversation_status(run_id: str, _actor: Owner) -> ConversationExtractionRun:
+        return (await _conversation_progress(run_id))[0]
+
+    @router.get("/extraction/conversations/{run_id}/candidates", operation_id="listChatConversationCandidates")
+    async def conversation_candidates(
+        run_id: str, _actor: Owner, offset: Annotated[int, Query(ge=0)] = 0,
+        limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    ) -> ConversationCandidatePage:
+        _, children = await _conversation_progress(run_id)
+        return await asyncio.to_thread(_conversation_candidates, children, offset, limit)
+
     @router.post("/extraction/runs", status_code=202, operation_id="startApprovedChatClaimExtraction")
     async def start_extraction(body: ExtractionInput, _actor: Owner) -> ExtractionRun:
         if body.baseline_run_id and not (body.semantic and body.fresh):
@@ -420,30 +522,7 @@ def chat_claim_router(studio) -> APIRouter:
                    for k, task in settings["tasks"].items()):
                 raise HTTPException(409, "The original model selection is no longer enabled")
         elif body.semantic:
-            from server.api.chat_model_settings import load_settings
-            saved = await load_settings()
-            selected = saved.active_mode if body.mode_id is None else body.mode_id
-            mode = next((item for item in saved.modes if item.id == selected), None)
-            if mode is None:
-                raise HTTPException(409, "Select a saved extraction mode")
-            from server.core.chat_pass_config import resolve_pass
-            try:
-                steps = [resolve_pass(step) for step in mode.passes if step.enabled]
-            except (ValueError, OSError) as exc:
-                raise HTTPException(409, "Check the selected extraction prompt and variables") from exc
-            names = {step["task"] for step in steps}
-            if names - saved.tasks.keys():
-                raise HTTPException(409, "Choose and save the models for all enabled passes")
-            for step in steps:
-                # Temporal's Go worker serializes whole numbers without a decimal.
-                if step["timeout_seconds"].is_integer():
-                    step["timeout_seconds"] = int(step["timeout_seconds"])
-                for name, value in step["parameters"].items():
-                    if isinstance(value, float) and value.is_integer():
-                        step["parameters"][name] = int(value)
-            settings = {"revision": saved.revision, "active_mode": selected, "passes": steps,
-                        "tasks": {k: saved.tasks[k].model_dump(mode="json") for k in sorted(names)},
-                        "fresh": body.fresh}
+            settings = await _extraction_settings(body.mode_id, body.fresh)
         elif body.fresh or body.mode_id is not None:
             raise HTTPException(422, "Select semantic extraction to use a mode or fresh comparison")
         if body.baseline_run_id:

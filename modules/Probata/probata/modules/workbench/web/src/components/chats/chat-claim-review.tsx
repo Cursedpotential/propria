@@ -13,6 +13,8 @@ import {
   chatClaimApi,
   chatClaimQueueKey,
   chatClaimReviewHref,
+  conversationExtractionApi,
+  conversationExtractionKey,
   type ClaimAction,
   type ClaimCitation,
   type SemanticSourceRef,
@@ -24,6 +26,68 @@ function sourceSpan(ref: SemanticSourceRef) {
     : `Piece ${ref[0]} · [${ref[1]}, ${ref[2]})`;
 }
 
+function ExtractWholeConversation({
+  citation,
+  modes,
+  activeModeId,
+}: {
+  citation: ClaimCitation;
+  modes: { id: string; name: string }[];
+  activeModeId?: string;
+}) {
+  const [modeId, setModeId] = useState("");
+  const selectedMode = modeId || activeModeId;
+  const start = useMutation({
+    mutationFn: () => conversationExtractionApi.start(citation, selectedMode),
+  });
+  const runId = start.data?.extraction_run_id;
+  const run = useQuery({
+    queryKey: conversationExtractionKey(runId),
+    queryFn: ({ signal }) => conversationExtractionApi.run(runId!, signal),
+    enabled: !!runId,
+    refetchInterval: ({ state }) =>
+      (state.data ?? start.data)?.state === "running" ? 3000 : false,
+  });
+  const receipt = run.data ?? start.data;
+  const busy = start.isPending || receipt?.state === "running";
+  const error = start.error?.message ?? run.error?.message ?? receipt?.error;
+
+  return (
+    <>
+      <label className="flex items-center gap-2">
+        Whole-chat analysis mode
+        <select
+          className="rounded-pw-control border border-pw-border-subtle bg-pw-surface px-2 py-1"
+          value={selectedMode ?? ""}
+          disabled={busy || !modes.length}
+          onChange={(event) => setModeId(event.target.value)}
+        >
+          {!modes.length && <option value="">Loading modes…</option>}
+          {modes.map((mode) => <option key={mode.id} value={mode.id}>{mode.name}</option>)}
+        </select>
+      </label>
+      <button className="pw-button" type="button" disabled={busy || !selectedMode} onClick={() => start.mutate()}>
+        {start.isPending ? "Starting…" : busy ? "Analyzing whole conversation…" : "Analyze whole conversation"}
+      </button>
+      {receipt && (
+        <span role="status">
+          {receipt.completed} of {receipt.windows} windows complete · {receipt.failed} failed ·{" "}
+          {receipt.candidates} candidates · {receipt.model_calls} model calls
+        </span>
+      )}
+      {error && <span role="alert">{error}</span>}
+      {runId && (
+        <AppLink
+          className="pw-button"
+          href={`/workspace?${new URLSearchParams({ view: "graph", chat_extraction: runId })}`}
+        >
+          Open conversation extraction graph
+        </AppLink>
+      )}
+    </>
+  );
+}
+
 export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const client = useQueryClient();
   const [semantic, setSemantic] = useState(false);
@@ -32,7 +96,6 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
   const settings = useQuery({
     queryKey: chatModelSettingsKey,
     queryFn: ({ signal }) => chatModelSettingsApi.read(signal),
-    enabled: semantic,
   });
   const activeMode = settings.data?.modes?.find(({ id }) => id === settings.data?.active_mode);
   const start = useMutation({
@@ -108,6 +171,11 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
       >
         {busy ? "Extracting candidates…" : "Extract candidates"}
       </button>
+      <ExtractWholeConversation
+        citation={citation}
+        modes={settings.data?.modes ?? []}
+        activeModeId={activeMode?.id}
+      />
       <ChatModelSettingsDialog citation={citation} />
       {error && <span role="alert">{error}</span>}
       {status === "completed" && receipt && (
