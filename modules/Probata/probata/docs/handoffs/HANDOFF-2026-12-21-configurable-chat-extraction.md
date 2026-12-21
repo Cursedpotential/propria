@@ -38,3 +38,27 @@ Revision 7 adds coverage-recovery without changing the active mode. It uses init
 VPS trials of LangExtract with two models, spaCy and eight specialist classifiers are private. Solar improved strict alignment on one passage. Abuse classifiers produced unsupported readings of first-person accounts. No automatic promotion. A Linode memory incident during concurrent type checks killed Elasticsearch, then service recovered. Use the Intel builder for heavy work.
 
 The first integrated comparison matched the exact original baseline run and produced 22 pending rows versus six. The details pass recorded two repairs and 16 new proposals. The extra reader added no new validated units. Three invalid references remain. A prospective action received an erroneous event agreement. A separate VPS evaluation of source-form@v2 on nine actual candidates with baseline context rejected the plan and purpose as events, but still accepted unclear reported speech. This comparison did not change stored judgments. Source-details@v3 is a proposed follow-up template. Keep both opt-in. At this checkpoint 15 of 34 baseline windows had verified receipts and 116 rows. Complete revision 6 before drawing cohort-wide conclusions.
+
+## Single-window follow-up and source-linked people review
+
+### DEAD
+Treating an entity tag or similar spelling as an identity decision. A correct quotation can still be assigned the wrong form. Packaging embeddings by itself says nothing about database persistence.
+
+### PIVOTED
+Keep imperfect, conflicting readings individually. Flag the disagreements and provide exact context and a direct link for human reconciliation. Retain the confirmed alias authority, with review for a single occurrence distinct from a registry merge.
+
+### RULINGS
+Keep the other 19 baseline windows deferred. Prioritize entity matching and human review. Schedule background matching when observations or aliases change, and selective reranking where calibrated. Google MCP is last. User-specific language is configuration. The UI is an API client.
+
+### Verified state
+The prompt release fed796ddc served source-details@v3 and source-form@v2. Revision 8 added intent-recovery with the previous default intact. The same hearing window and original baseline produced 27 pending rows, 20 typed versus 16 previously, seven calls, no reuse, two invalid recovery references and no marginal extra units from recovery. The filing plan and condition became separate assertions. Both evaluations disagreed with two event labels. Both still accepted unclear wording. Private comparison has source links, manual flags and draft review export only.
+
+The pinned package had 63 persisted nonzero finite 2048-coordinate chat_passage vectors in Analysis. All 34 selected chunk IDs were present. A live HNSW query retrieved the original sample at near-zero distance. No general coverage claim.
+
+Main b940f727d adds the person matching API and Workbench component, task list and worker changes. Verified on real data with the proposed Python sources loaded in-process. Two distinct mentions returned the same approved person, one was unresolved and one was explicitly excluded as exasperation. Both link and defer reached deliberate rollback. A reviewed mentions relation was visible inside a rolled-back claim transaction only. There is no published test relation. Event participation requires explicit role review. No registry edits.
+
+### UNCOMMITTED
+The shared checkout is behind main and contains overlapping changes. Preserve them. Build 25b93b109 compiled on Intel and was delivered and mirrored privately. API source 74f3922c9 retains 5e16f41bc. Worker a38232755 descends from 5f5fd5bc. Recheck all current release heads before use.
+
+### BLOCKED ON OWNER
+No case dispositions have been supplied for these readings. Preserve signed human review. No owner action required to finish release coordination. Hold runtime replacements until the whole-chat operator releases the slot. After rollout verify the deployed picker, context link, candidate association options and review history. Continue with reversible registry merge review and background matching. Do not infer that a proposed identity is a confirmed participant.
