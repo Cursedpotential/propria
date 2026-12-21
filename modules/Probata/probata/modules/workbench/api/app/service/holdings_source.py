@@ -1,7 +1,6 @@
 """Reopen an authorized, pinned Holdings source through the existing Filestash vault worker."""
 
 from dataclasses import dataclass
-import json
 import os
 import re
 import secrets
@@ -35,18 +34,17 @@ async def pinned_source(subject, occurrence_id, observation_id):
     if (not isinstance(row, dict) or row.get("occurrence_id") != occurrence_id
             or row.get("observation_id") != observation_id):
         raise HoldingsSearchError(502, "holdings_upstream_error")
-    try:
-        mappings = json.loads(os.environ["HOLDINGS_FILESTASH_PROFILES_JSON"])
-        scope = tuple(row[key] for key in ("provider", "account", "root"))
-        profiles = [m["profile"] for m in mappings if tuple(
-            m[key] for key in ("provider", "account", "root")) == scope]
-    except (KeyError, TypeError, ValueError) as error:
-        raise HoldingsSearchError(503, "unavailable") from error
-    if not profiles:
-        raise HoldingsSearchError(501, "unsupported_capability")
-    if len(profiles) != 1:
+    binding = row.get("read_binding")
+    if not isinstance(binding, dict):
         raise HoldingsSearchError(503, "unavailable")
-    key = row.get("locator")
+    if binding.get("reason") in ("missing_root_binding", "missing_filestash_mount", "missing_filestash_read_profile"):
+        raise HoldingsSearchError(501, "unsupported_capability")
+    if binding.get("reason") in ("missing_locator", "locator_outside_root", "invalid_locator"):
+        raise HoldingsSearchError(503, "incomplete_index")
+    profile = binding.get("profile")
+    if not isinstance(profile, str) or not profile:
+        raise HoldingsSearchError(503, "unavailable")
+    key = binding.get("key")
     file_id, revision, size = row.get("native_id"), row.get("native_version"), row.get("size")
     digests = {
         d["value"].lower() for d in (row.get("digests") or ())
@@ -61,7 +59,7 @@ async def pinned_source(subject, occurrence_id, observation_id):
     if (any(part in ("", ".", "..") for part in key.split("/"))
             or any(char in key for char in ("\x00", "\r", "\n", "\\"))):
         raise HoldingsSearchError(503, "incomplete_index")
-    return {"profile": profiles[0], "key": key, "version": f"{file_id}:{revision}",
+    return {"profile": profile, "key": key, "version": f"{file_id}:{revision}",
             "sha256": digests.pop(), "size": size}
 
 
