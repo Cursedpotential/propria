@@ -42,6 +42,7 @@ from server.analysis.surreal_client import (
     query_sdk_async,
 )
 from server.api.sms_native_attachments import companion_mime, companion_path, native_zip_attachment
+from server.api.sms_xml_attachments import read_run_xml_parts, xml_part_response
 from server.temporal_bridge import BridgeError, describe, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
@@ -1253,8 +1254,8 @@ def register_sms_routes(app: FastAPI) -> None:
                            f"ORDER BY idx LIMIT {limit};"))[0]
         return {"items": rows, "next_cursor": rows[-1]["idx"] if len(rows) == limit else None}
 
-    async def _attachments(run_id: str, *, include_receipt: bool = False) -> list[dict[str, Any]]:
-        """Every attachment of the run: the parts of its messages that carry a path; index counts them in message order from 1."""
+    async def _attachments(run_id: str) -> list[dict[str, Any]]:
+        """Load stored attachments and their receipts in their existing index order."""
         run = _run_id(run_id)
         table = await run_raw_table(run)
         # A picture sits in the package of the export that first brought its message (the row's `run`).
@@ -1269,22 +1270,61 @@ def register_sms_routes(app: FastAPI) -> None:
                               "file_name": part.get("cl"), "mime_type": part.get("ct"), "byte_count": part.get("bytes"),
                               "path": part["path"],
                               "link": f"{row.get('cell_id')}:/{row.get('package_dir') or ''}{part['path']}",
-                              **({k: part[k] for k in ("sha256", "bytes") if k in part}
-                                 if include_receipt else {})})
+                              **{k: part[k] for k in ("sha256", "bytes") if k in part}})
         return items
+
+    async def _xml_attachments(run_id: str, stored: list[dict[str, Any]], *, wanted: int | None = None):
+        run = _run_id(run_id)
+        receipts, = await _sql(
+            f"SELECT cell_id, package_dir, status, source_b2_address, source_b2_version_id, source_file_size, "
+            f"attachment_count FROM type::record('run', {json.dumps(run)});"
+        )
+        if not receipts:
+            return [], None
+        receipt, = receipts
+        count = receipt.get("attachment_count") or 0
+        if (receipt.get("status") != "completed" or len(stored) >= count
+                or not str(receipt.get("source_b2_address") or "").lower().endswith(".xml")
+                or (wanted is not None and wanted > count)):
+            return [], None
+        if not all(receipt.get(key) for key in (
+            "cell_id", "package_dir", "source_b2_version_id", "source_file_size",
+        )):
+            return [], None
+        table = await run_raw_table(run)
+        parents, = await _sql(
+            f"SELECT record::id(id) AS message, date, msg_box, address, addrs FROM {table} "
+            f"WHERE runs CONTAINS {json.dumps(run)} AND element = 'mms';"
+        )
+        parts, payload = await read_run_xml_parts(
+            _placement_service(app).workspace, receipt, parents, stored, wanted=wanted
+        )
+        if len(stored) + len(parts) != count:
+            raise HTTPException(409, "The SMS attachment inventory does not reconcile with the run")
+        for part in parts:
+            part["link"] = f"/v1/sms/runs/{run}/attachments/{part['index']}/content"
+        return parts, payload
 
     @app.get("/v1/sms/runs/{run_id}/attachments", tags=["sms"], summary="The run's attachments")
     async def run_attachments(run_id: str) -> Any:
-        """The run's attachments with where each file sits in the Cell (bucket:/key)."""
-        return {"items": await _attachments(run_id)}
+        """List stored files and any additional parts verified in the original."""
+        stored = await _attachments(run_id)
+        recovered, _ = await _xml_attachments(run_id, stored)
+        return {"items": [{k: v for k, v in item.items() if k not in ("sha256", "bytes")}
+                          for item in [*stored, *recovered]]}
 
     @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file")
-    async def attachment_content(run_id: str, index: int, request: Request) -> StreamingResponse:
+    async def attachment_content(run_id: str, index: int, request: Request) -> Response:
         """Stream the file from the storage backing its saved Cell and Package."""
-        rows = [item for item in await _attachments(run_id, include_receipt=True) if item["index"] == index and item["link"]]
-        if not rows:
+        if index < 1:
             raise HTTPException(404, f"no attachment {index} in {run_id}")
-        row = rows[0]
+        stored = await _attachments(run_id)
+        if index > len(stored):
+            recovered, payload = await _xml_attachments(run_id, stored, wanted=index)
+            if payload is None:
+                raise HTTPException(404, f"no attachment {index} in {run_id}")
+            return xml_part_response(recovered[index - len(stored) - 1], payload, request.headers.get("range"))
+        row = stored[index - 1]
         bucket, _, key = row["link"].partition(":")
         return await _stream_attachment(app, bucket, key.lstrip("/"), row.get("mime_type"),
                                         str(row.get("file_name") or index), f"no attachment {index} in {run_id}",

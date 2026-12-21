@@ -24,8 +24,8 @@ class CellVault:
         self.home = home_of(cell, stored_home_folder(self.head, cell))
         self.revision = self.head["membership_revision"]
         _, entries, _ = store.snapshot(cell, self.revision)
-        self.members = {m["association_id"]: m.get("package_id")
-                        for m in entries if m["decision"] == "include"}
+        self.included_associations = [m for m in entries if m["decision"] == "include"]
+        self.members = {m["association_id"]: m.get("package_id") for m in self.included_associations}
         self.copies = {}
         self.latest = {}
         self.moves = {}
