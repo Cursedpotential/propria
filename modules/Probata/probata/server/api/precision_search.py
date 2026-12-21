@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
+from collections import Counter
 import os
 import re
 from datetime import UTC, datetime
@@ -13,7 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
 from server.core.llm import LLMError, decide, decision_model, decision_provider
-from server.analysis.search_intent import plan_question
+from server.analysis.search_intent import plan_question, words, meaning_question, supported_choice
 from server.api.sms_routes import _sql, message_context
 
 
@@ -170,11 +172,11 @@ def _apply_deterministic_filters(
     for row in rows:
         source = row.get("source_ref") or {}
         row_sender = str(source.get("sender") or row.get("sender") or "")
-        row_recipient = str(row.get("recipients") or row.get("recipient_ids") or "")
+        addresses = [*(row.get("recipients") or []), *(row.get("recipient_ids") or [])]
         row_date = str(source.get("date") or row.get("date") or "")
-        if sender and sender.lower() not in row_sender.lower():
+        if sender and sender.casefold() not in {row_sender.casefold(), str(row.get("sender_id")).casefold()}:
             continue
-        if recipient and recipient.lower() not in row_recipient.lower():
+        if recipient and recipient.casefold() not in {str(value).casefold() for value in addresses if value}:
             continue
         if date_from or date_to:
             try:
@@ -189,12 +191,13 @@ def _apply_deterministic_filters(
     return out
 
 
-async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rule: dict, keywords: list[str]) -> tuple[list, dict]:
+async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rule: dict, keywords: list[str], hints: list[str]) -> tuple[list, dict]:
     from server.api.unified_search import _analysis, _rrf_fuse, search
 
-    terms = list(dict.fromkeys([*keywords, *rule.get("aliases", [])]))
+    terms = list(keywords)
+    hints = [*rule.get("aliases", []), *hints]
     if rule.get("surface_hints"):
-        terms.extend(x.strip() for x in rule["surface_hints"].split(",") if x.strip())
+        hints.extend(x.strip() for x in rule["surface_hints"].split(",") if x.strip())
     distance = body.fuzzy_edit_distance if rule.get("fuzzy_match", True) else 0
     variants = set(rule.get("variants", []))
     if distance:
@@ -206,7 +209,7 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
                     variants.update(token[:i] + v + token[i+1:] for i, c in enumerate(token)
                                     if c in "aeiou" for v in "aeiou" if v != c)
     # Bound independent index lookups. Preserve explicitly supplied variants first.
-    extra = list(dict.fromkeys([*terms, *rule.get("variants", []), *sorted(variants)]))
+    extra = list(dict.fromkeys([*terms, *rule.get("variants", []), *hints, *sorted(variants)]))
     extra = [term for term in extra if term != body.query]
     cap = max(500, body.offset + body.limit + 1)
     page = await search(request, request.state.subject_uid, body.query, "hybrid", cap, "analysis", "good")
@@ -214,17 +217,28 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
     if not status.get("messages", {}).get("available"):
         raise HTTPException(503, "Message index unavailable")
     lists = [[r for r in page["items"] if str(r["id"]).startswith("message:")]]
+    indirect = {}
     more = page["has_more"]
     for term in extra[:24]:
         result = await _analysis(request, term, "vectors", cap)
         more |= result["has_more"]
         rows = result["items"]
-        if term not in terms and term not in rule.get("variants", []):
+        if term not in terms and term not in hints and term not in rule.get("variants", []):
             rows = [r for r in rows if fuzzy_token_match(term, r.get("body") or "", 0)]
         for r in rows:
             r["match"] = "variant" if term in variants else "alias"
-        lists.append(rows)
-    candidates = _apply_deterministic_filters(_rrf_fuse(*lists), body.sender, body.recipient,
+        if term in terms:
+            lists.append(rows)
+        else:
+            for row in rows:
+                indirect.setdefault(row["id"], row)
+    # One candidate per source. A hint can add recall but never another ranking vote.
+    direct = _rrf_fuse(*lists)
+    for row in direct:
+        indirect.pop(row["id"], None)
+    weights = Counter(words(body.query))
+    direct.sort(key=lambda row: -sum(weights[t] for t in set(_tokens(row.get("body") or ""))))
+    candidates = _apply_deterministic_filters([*direct, *indirect.values()], body.sender, body.recipient,
                                                body.date_from, body.date_to)
     selected = candidates[body.offset:body.offset + body.limit]
     for row in selected:
@@ -288,18 +302,7 @@ def _stage2_classify(
             receipts.append({"model": None, "decision": "unclear", "reason": "model_unconfigured", "id": _item_id(item)})
         return matched, unclear, excluded, receipts
 
-    questions = {"classification": {
-        "type": "choice",
-        "instructions": "Judge ONLY TARGET against request. Received means addressed to me, sent means "
-                        "authored by me. Resolve pronouns, idioms and implied subjects. A direct imperative "
-                        "can be very brief.",
-        "criteria": {
-            "match": "Yes, TARGET is an instance of: " + positive_criteria,
-            "excluded": "No, the requested event is absent. Different meaning, subject, speaker, or recipient."
-                        + (" " + exclusion_criteria if exclusion_criteria else ""),
-            "unclear": "Cannot resolve who or what the TARGET refers to",
-        },
-    }}
+    questions = {"classification": meaning_question(positive_criteria, exclusion_criteria)}
     unavailable = False
     for row in candidates:
         item = dict(row)
@@ -324,12 +327,19 @@ def _stage2_classify(
             continue
 
         label = _extract_label(response)
-        answer = response["answers"]["classification"]
+        answer = response.get("answers", {}).get("classification") or {}
         item["confidence"] = answer.get("confidence")
         receipt.update(provider=decision_provider(), resolved_model=response.get("model"), confidence=item["confidence"])
         receipt["decision"] = label
         receipt["reason"] = response.get("reason") if isinstance(response, dict) else None
 
+        # Keep weak plurality decisions visible without presenting them as confirmations.
+        if label != supported_choice(answer):
+            item["reason"] = "No majority for one interpretation. Review the original exchange."
+            receipt.update(decision="unclear", model_choice=label, reason="no_majority")
+            unclear.append(item)
+            receipts.append(receipt)
+            continue
         if label in ("match", "directed_at_recipient"):
             item["decision"] = "match"
             if label == "directed_at_recipient":
@@ -360,7 +370,7 @@ def _stage2_classify(
                 verify_label = _extract_label(verify_response)
                 receipt["escalated_model"] = verify_model
                 receipt["escalated_decision"] = verify_label
-                if verify_label == "match":
+                if verify_label == "match" and supported_choice(verify_response["answers"]["classification"]) == "match":
                     unclear.remove(item)
                     item["decision"] = "match"
                     item["reason"] = "Escalated to verify_cheap and confirmed match"
@@ -403,6 +413,11 @@ async def load_search_class(class_id: str) -> dict:
     if not rows:
         raise HTTPException(404, "Search class not found")
     return rows[0]
+
+
+def rule_snapshot(rule: dict) -> dict:
+    payload = json.dumps(rule, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return {"rule_revision": hashlib.sha256(payload.encode()).hexdigest(), "definition": rule}
 
 
 async def _save_class(body: OntologyClassRequest, *, edit: bool) -> dict:
@@ -451,19 +466,18 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
     _owner(request)
 
     rule = await load_search_class(body.ontology_class_id) if body.ontology_class_id else {}
-    definitions, keywords, packs = await plan_question(body.query, rule)
+    definitions, keywords, packs, hints = await plan_question(body.query, rule)
     positive = body.query.strip()
     if not positive:
         raise HTTPException(422, "Enter a question")
-    if criteria := body.positive_criteria or rule.get("positive_criteria"):
+    if criteria := body.positive_criteria or rule.get("positive_criteria") or rule.get("description") or rule.get("name"):
         positive += " Include when " + criteria
     exclusion = body.exclusion_criteria or rule.get("exclusion_criteria")
-    for definition in definitions:
-        positive += " Episode candidate only. " + " ".join(definition["inclusion_criteria"])
-        exclusion = " ".join([exclusion or "", *definition["exclusion_criteria"]])
+    # Reference definitions are screening metadata. Only owner-selected criteria
+    # and the complete question can change the meaning of a search.
     body = body.model_copy(update={k: rule[k] for k in ("sender", "recipient", "date_from", "date_to")
                                    if rule.get(k) and not getattr(body, k)})
-    candidates, coverage = await _stage1_candidates(request, body, rule, keywords)
+    candidates, coverage = await _stage1_candidates(request, body, rule, keywords, hints)
 
     # Stage 2: decision-model classification + exclusion.
     from app.config import settings as _settings
@@ -490,6 +504,7 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
             "positive_criteria": positive,
             "exclusion_criteria": exclusion,
             "ontology_class_id": body.ontology_class_id,
+            "applied_rule": rule_snapshot(rule) if rule else None,
             "sender": body.sender,
             "recipient": body.recipient,
             "date_from": body.date_from,
@@ -498,6 +513,7 @@ async def precision_search(body: PrecisionSearchRequest, request: Request) -> di
             "fuzzy_edit_distance": body.fuzzy_edit_distance,
             "provider": decision_provider(),
             "definitions": definitions,
+            "retrieval_hints": hints,
             "packs": packs,
             "bulk_model": bulk_model,
             "verify_model": verify_model,

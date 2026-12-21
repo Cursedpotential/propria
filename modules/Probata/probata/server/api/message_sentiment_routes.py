@@ -81,7 +81,8 @@ async def stage_review(run_id: RunID, body: StretchReviewInput, actor: Owner) ->
 
 
 @router.post("", status_code=202, operation_id="startInitialMessageSentimentRun")
-async def start_run(body: Selection, actor: Owner) -> SentimentRun:
+async def start_run(body: Selection, actor: Owner, ontology_class_id: str | None = None,
+                    rule_revision: str | None = None) -> SentimentRun:
     if len(body.message_ids) < 2:
         raise HTTPException(422, "Select at least two messages for conversation analysis.")
     model = os.environ.get("NVIDIA_MODEL_ID", "").strip()
@@ -94,7 +95,28 @@ async def start_run(body: Selection, actor: Owner) -> SentimentRun:
     decision_model = configured_decision_model()
     if not decision_model:
         raise HTTPException(503, "The conversation decision model is not configured.")
-    pin = pin_discourse_run(rows, model, decision_model)
+    snapshot = None
+    if rule_revision and not ontology_class_id:
+        raise HTTPException(422, "A rule revision requires a saved meaning")
+    if ontology_class_id:
+        from server.api.precision_search import load_search_class, rule_snapshot, _apply_deterministic_filters
+        from server.api.sms_routes import _sql
+        rule = await load_search_class(ontology_class_id)
+        snapshot = rule_snapshot(rule)
+        if rule_revision and rule_revision != snapshot["rule_revision"]:
+            raise HTTPException(409, "Saved meaning changed. Review its current definition before extraction.")
+        selected, = await _sql(
+            "SELECT id, date, direction, sender AS sender_id, sender.name ?? sender.normalized_value AS sender, "
+            "recipients AS recipient_ids, recipients.normalized_value AS recipients "
+            "FROM $ids.map(|$id| type::record($id))",
+            ids=[r["message_id"] for r in rows],
+        )
+        eligible = _apply_deterministic_filters(selected, rule.get("sender"), rule.get("recipient"),
+                                                rule.get("date_from"), rule.get("date_to"))
+        snapshot["targets"] = {row["id"]: row.get("direction") for row in eligible}
+        if not snapshot["targets"]:
+            raise HTTPException(422, "Selection has no targets in the scope of this saved meaning")
+    pin = pin_discourse_run(rows, model, decision_model, snapshot)
     run_id = pin["run_id"]
     client = await temporal_bridge.connect()
     try:

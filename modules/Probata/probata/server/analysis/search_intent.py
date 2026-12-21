@@ -1,8 +1,12 @@
 """Resolve conversational questions against versioned Reference definitions and active global dictionaries."""
 import re
 from collections import Counter
+from functools import lru_cache
+from pathlib import Path
 
-from server.api.sms_routes import _sql
+import yaml
+
+
 
 # English question scaffolding. Keep the complete question for judging meaning.
 _FUNCTION_WORDS = frozenset("""
@@ -19,7 +23,29 @@ def words(text):
             if len(w) > 1 and w not in _FUNCTION_WORDS]
 
 
+@lru_cache(maxsize=1)
+def behavior_dictionary():
+    path = Path(__file__).resolve().parents[2] / "modules/ConflictAnalysisApp/src/rules/behaviors.yaml"
+    return yaml.safe_load(path.read_text(encoding="utf-8"))
+
+
+def dictionary_hints(question):
+    """Only use literal alternatives from the existing dictionary for retrieval."""
+    normalized = " " + " ".join(question.casefold().split()) + " "
+    for category, patterns in behavior_dictionary().items():
+        category_requested = category.replace("_", " ") in normalized
+        for entry in patterns:
+            pattern = entry if isinstance(entry, str) else entry["pattern"]
+            group = pattern.split("|") if isinstance(entry, dict) and entry.get("regex") else [pattern]
+            literals = [x for x in group if re.fullmatch(r"[\w ',-]+", x)]
+            if category_requested or any(re.search(r"(?<!\w)" + re.escape(x.casefold()) + r"(?!\w)",
+                                                    normalized) for x in literals):
+                yield from literals
+
+
 async def plan_question(question, rule):
+    from server.api.sms_routes import _sql
+
     definitions, entries = await _sql(
         "SELECT id,name,status,kind,ref_rev,inclusion_criteria,exclusion_criteria "
         "FROM behavior_definition WHERE status IN ['approved','draft'] ORDER BY name",
@@ -35,13 +61,17 @@ async def plan_question(question, rule):
         explicit = item["id"] in refs or item["name"] in refs
         if explicit or re.search(r"(?<!\w)" + re.escape(name) + r"s?(?!\w)", question.casefold()):
             selected.append(item)
-    terms = [token for token, _ in counts.most_common()]
+    direct = [token for token, _ in counts.most_common()]
+    terms = list(dictionary_hints(question))
+    for item in selected:
+        terms.append(item["name"].partition(":")[-1].strip())
     # Retain inflected words and look for their base forms independently.
-    for token in list(terms):
+    for token in direct:
         for suffix in ("ed", "ing", "ness", "s"):
             if token.endswith(suffix) and len(token) >= len(suffix) + 3:
                 stem = token[:-len(suffix)]
-                terms.append(stem)
+                if len(stem) > 3 or suffix not in {"ed", "ing"}:
+                    terms.append(stem)
                 if suffix in {"ed", "ing"}:
                     terms.append(stem + "e")
                 break
@@ -52,4 +82,29 @@ async def plan_question(question, rule):
                (" " in x and x.casefold() in question.casefold()) for x in forms):
             terms.extend(x for x in (entry.get("term"), entry.get("canonical")) if x)
             packs.add((entry["pack_id"], entry["pack_version"]))
-    return selected, list(dict.fromkeys(terms)) or [question], sorted(packs)
+    hints = list(dict.fromkeys(t for t in terms if t and t not in direct))
+    return selected, direct or [question], sorted(packs), hints
+
+
+def meaning_question(positive_criteria: str, exclusion_criteria: str | None) -> dict:
+    return {
+        "type": "choice",
+        "instructions": "Judge ONLY TARGET against request. Received means addressed to me, sent means "
+                        "authored by me. Resolve pronouns, idioms and implied subjects. A direct imperative "
+                        "can be very brief.",
+        "criteria": {
+            "match": "Yes, TARGET is an instance of: " + positive_criteria,
+            "excluded": "No, the requested event is absent. Different meaning, subject, speaker, or recipient."
+                        + (" " + exclusion_criteria if exclusion_criteria else ""),
+            "unclear": "Cannot resolve who or what the TARGET refers to",
+        },
+    }
+
+
+def supported_choice(answer: dict) -> str:
+    """Keep a split vote visible for review. Confidence and probability are distinct."""
+    choice = answer.get("choice") or "unclear"
+    votes = answer.get("probabilities") or {}
+    if votes and votes.get(choice, 0) <= 0.5:
+        return "unclear"
+    return choice
