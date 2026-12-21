@@ -37,6 +37,7 @@ class StretchReviewInput(BaseModel):
     comparison_candidate: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     source_id: MessageID
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    stretch_start: int | None = Field(default=None, ge=1, le=32)
 
 
 class StretchReviewReceipt(BaseModel):
@@ -72,6 +73,7 @@ async def stage_review(run_id: RunID, body: StretchReviewInput, actor: Owner) ->
     try:
         candidate_id = await run_in_threadpool(
             stage_message_stretch, run.receipt, body.comparison_candidate, body.source_id, body.revision,
+            stretch_start=body.stretch_start,
         )
     except ValueError as error:
         raise HTTPException(409, str(error)) from None
