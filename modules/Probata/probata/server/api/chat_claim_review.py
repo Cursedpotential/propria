@@ -188,12 +188,12 @@ def chat_claim_router(studio) -> APIRouter:
     router = APIRouter(prefix="/v1", tags=["chat-claim-review"])
     sources = ChatPassageSource(studio)
 
-    async def approved_source(citation: PassageCitation):
+    async def approved_source(citation: PassageCitation, *, reopening: bool = False):
         if citation.scope.model_dump(exclude_none=True) or len(citation.spans) > 32:
             raise HTTPException(422, "Choose up to 32 spans in the current approved chat")
         pin = citation.model_dump(include=set(ChatPlanPin.model_fields))
         try:
-            source = await sources.approved(citation.package_id, expected_pin=pin)
+            source = await sources.approved(citation.package_id, expected_pin=pin, reopening=reopening)
         except ApprovedPlanPending:
             raise HTTPException(409, "This chat has no matching approved passage plan") from None
         if citation.chunk_id not in source.chunks or citation.chunk_id in source.exclusions:
@@ -246,7 +246,7 @@ def chat_claim_router(studio) -> APIRouter:
     @router.get("/review/candidates/{candidate_id}", operation_id="readChatClaimCandidate")
     async def candidate(candidate_id: str, _actor: Owner) -> CandidateDetail:
         row = await asyncio.to_thread(_read_candidate, candidate_id)
-        source = await approved_source(row.citation)
+        source = await approved_source(row.citation, reopening=True)
         original = await sources.reopen(source, row.citation.chunk_id, exact_pieces=[
             span.model_dump() for span in row.citation.spans], include_neighbors=True)
         if [piece["text"] for piece in original["pieces"]] != [row.exact_text]:

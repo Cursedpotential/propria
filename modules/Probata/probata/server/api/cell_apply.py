@@ -525,7 +525,10 @@ async def _verify_drive_placement(placed: list[dict], pack_path: str) -> None:
         credentials = configured_credentials("gdrive")
         async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
             store = GoogleDriveStore(credentials, placed[0]["bucket"], client)
-            await store.verify_package_metadata(pack_path)
+            for name in ("package.yaml", "manifest.json"):
+                metadata = await store.head_optional(pack_path + name)
+                if not metadata or not metadata["size"]:
+                    raise HTTPException(409, f"Restore .PACK/{name} at the published Drive location and retry.")
             for member in placed:
                 head = await store.head_optional(member["destination"], member["destination_version"])
                 if (head is None or head["size"] != member["size"]

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import os
 import zipfile
@@ -227,6 +228,65 @@ def _source_map(turn: _Turn, text: str, lo: int, hi: int, chunk_start: int, cid:
     return result
 
 
+def _recovered_placement(workspace, package_id: str) -> dict | None:
+    """Resolve a pre-Vault citation only through its committed relocation and exact recovery."""
+    from propria_containerkit.membership import fingerprint
+    from propria_containerkit.pins import primary_uri
+    from propria_containerkit.placement import PlacementStore
+
+    from server.studio.cell_vault import CellVault
+    from server.studio.placement_locations import active_stores, recovered_locations, recovery_key
+
+    package = workspace.package_document(package_id, member_limit=1)
+    if not package or not package.get("adopted"):
+        return None
+    cell = package["owner_container_id"]
+    vault = CellVault(workspace, cell)
+    if package_id in vault.moves:
+        return None
+    rows = workspace._query(
+        "SELECT plan_id, relocated_at FROM cs_audit WHERE kind = 'placement_relocation' "
+        "AND container_id = $cell AND $package IN package_ids ORDER BY relocated_at DESC LIMIT 1;",
+        {"cell": cell, "package": package_id},
+    )
+    if not rows:
+        return None
+    store = PlacementStore(workspace)
+    plan = store.get(rows[0]["plan_id"])
+    if (plan["container_id"] != cell or plan["membership_revision"] != vault.revision
+            or not plan["publication"] or not store.relocation(rows[0]["plan_id"])):
+        raise HTTPException(409, "Reconcile the cited Package with its committed Cell revision before reopening.")
+    bundle = store.membership.bundle(cell, vault.revision)
+    recoveries = recovered_locations(store.membership, cell)
+    stores = active_stores()
+    members = []
+    for association in bundle["included_associations"]:
+        if association.get("package_id") != package_id:
+            continue
+        aid, source = association["association_id"], association["source"]
+        matches = [m for m in plan["publication"]["members"]
+                   if m["package_id"] == package_id and aid in m["association_ids"]
+                   and any(fingerprint(ref) == fingerprint(source) for ref in m["source_refs"])]
+        if len(matches) != 1:
+            raise HTTPException(409, "Reconcile the citation with a unique published Package member.")
+        receipt = matches[0]
+        loc = recoveries.get(recovery_key(aid, receipt["destination"], receipt["destination_version"]))
+        if (not loc or (loc["storage_scheme"], loc["bucket"]) not in stores
+                or loc["size"] != receipt["size"] or not loc.get("version") or not loc.get("sha256")
+                or receipt.get("destination_sha256", loc["sha256"]) != loc["sha256"]):
+            raise HTTPException(409, "Restore the cited original and verify its recovery receipt before reopening.")
+        occurrence = workspace._read("cs_occurrence", source["observation_id"])
+        members.append({
+            "path": (occurrence or {}).get("path") or association.get("container_relative_path"),
+            "membership_source": source, "location_receipt": receipt,
+            "source_ref": primary_uri(loc["bucket"], loc["key"], scheme=loc["storage_scheme"]),
+            "b2_version": loc["version"], "byte_length": loc["size"], "recovery_sha256": loc["sha256"],
+        })
+    if store.membership._head(cell)["membership_revision"] != vault.revision:
+        raise HTTPException(409, "Cell membership changed during citation lookup. Reopen the claim.")
+    return {"container_id": cell, "members": members}
+
+
 class ChatPassageSource:
     def __init__(self, studio):
         self.studio = studio
@@ -316,15 +376,20 @@ class ChatPassageSource:
         for candidate in sorted(candidates, key=decision_order, reverse=True):
             yield candidate
 
-    async def approved(self, package_id: str, *, expected_pin: dict | None = None) -> ApprovedChatSource:
+    async def approved(self, package_id: str, *, expected_pin: dict | None = None,
+                       reopening: bool = False) -> ApprovedChatSource:
         from contextlib import aclosing
         from casebible_index.context.runtime import connect_context_store
         from casebible_index.platform_connection import configured_platform_store
 
-        placement = await self.placements.read(package_id)
         store_name = configured_platform_store(dict(os.environ))
         if expected_pin and (expected_pin.get("package_id") != package_id or not expected_pin.get("plan_ref")):
             raise HTTPException(409, "The citation is outside the selected Package")
+        placement = None
+        if reopening and expected_pin and self.studio.workspace is not None:
+            placement = await asyncio.to_thread(_recovered_placement, self.studio.workspace, package_id)
+        if placement is None:
+            placement = await self.placements.read(package_id)
         async with aclosing(self._candidates(package_id, expected_pin)) as rows:
             async for member, decision in rows:
                 matching = [m for m in placement["members"] if m["path"] == member["path"]]
@@ -370,14 +435,26 @@ class ChatPassageSource:
         if uri.scheme not in accepted_storage_schemes() or not uri.netloc:
             raise HTTPException(409, "The placed original has no supported versioned storage location")
         filesystem = self.studio.app.state.container_filesystem
+        digest = hashlib.sha256() if a.member.get("recovery_sha256") else None
         with os.fdopen(os.memfd_create("approved-chat-original"), "w+b") as memory:
-            async with filesystem.placement.object_store(uri.scheme, uri.netloc) as objects:
-                if objects.bucket != uri.netloc:
-                    raise HTTPException(409, "The source bucket differs from its placement")
-                async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.member["b2_version"]):
-                    memory.write(part)
-                    if export_hash is not None:
-                        export_hash.update(part)
+            from casebible_index.object_store import ObjectStoreError
+
+            try:
+                async with filesystem.placement.object_store(uri.scheme, uri.netloc) as objects:
+                    if objects.bucket != uri.netloc:
+                        raise HTTPException(409, "The source bucket differs from its placement")
+                    async for part in objects.stream(unquote(uri.path.lstrip("/")), version_id=a.member["b2_version"]):
+                        memory.write(part)
+                        if digest is not None:
+                            digest.update(part)
+                        if export_hash is not None:
+                            export_hash.update(part)
+            except (ObjectStoreError, FileNotFoundError) as exc:
+                raise HTTPException(
+                    409, "Check access to the pinned original and restore that exact version if missing."
+                ) from exc
+            if digest is not None and digest.hexdigest() != a.member["recovery_sha256"]:
+                raise HTTPException(409, "Restore the exact cited version. Its bytes differ from the recovery receipt.")
             if memory.tell() != _pinned_length(a.registered, a.member):
                 raise HTTPException(409, "The pinned export byte count differs from its recorded source version")
             memory.seek(0)
