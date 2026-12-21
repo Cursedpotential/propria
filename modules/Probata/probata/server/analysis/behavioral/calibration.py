@@ -1,6 +1,6 @@
 """Calibration benchmark harness for the behavioral decision pipeline.
 
-Config-driven benchmark runner supporting the five approved real-world
+Config-driven benchmark runner supporting the five approved
 multi-turn calibration datasets plus owner-reviewed stretch fixtures:
 
     CGA, lad-multiturn-adversarial, diplomacy_detection,
@@ -74,19 +74,23 @@ class MissEntry(BaseModel):
 
 
 class TaskMetrics(BaseModel):
-    """Per-task precision, recall, FPR plus that task's miss list."""
+    """Per-label precision and recall, with a separate rate for control stretches."""
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
     task: str = Field(min_length=1)
     support: int = Field(ge=0)
+    abstentions: int = Field(ge=0)
     true_positives: int = Field(ge=0)
     false_positives: int = Field(ge=0)
     false_negatives: int = Field(ge=0)
+    control_stretches: int = Field(ge=0)
+    control_abstentions: int = Field(ge=0)
+    false_positive_controls: int = Field(ge=0)
     true_negatives: int = Field(ge=0)
     precision: float = Field(ge=0.0, le=1.0)
     recall: float = Field(ge=0.0, le=1.0)
-    fpr: float = Field(ge=0.0, le=1.0)  # false-positive rate on neutral / repair stretches
+    fpr: float | None = Field(ge=0.0, le=1.0)
     misses: list[MissEntry] = Field(default_factory=list)
 
     @property
@@ -110,23 +114,14 @@ class BenchmarkReport(BaseModel):
     @property
     def clean_tasks(self) -> list[str]:
         """Tasks with zero misses (the only acceptable aggregate story)."""
-        return [task for task, metrics in self.tasks.items() if metrics.miss_count == 0]
+        return [task for task, metrics in self.tasks.items()
+                if metrics.miss_count == 0 and metrics.abstentions == 0]
 
 
 def _safe_divide(numerator: float, denominator: float) -> float:
     if denominator <= 0:
         return 0.0
     return numerator / denominator
-
-
-def _classify_miss(expected: list[str], predicted: list[str]) -> MissType | None:
-    expected_set = set(expected)
-    predicted_set = set(predicted)
-    if expected_set - predicted_set:
-        return "false_negative"
-    if predicted_set - expected_set:
-        return "false_positive"
-    return None
 
 
 def run_benchmark(
@@ -137,9 +132,8 @@ def run_benchmark(
 ) -> BenchmarkReport:
     """Run the calibration benchmark.
 
-    ``predict_fn(fixture) -> list[str]` returns the labels predicted for one
-    stretch. It may be a fake / mocked predictor in unit tests and the real
-    pipeline adapter in a live benchmark CLI.
+    ``predict_fn(fixture) -> list[str] | None`` returns the labels predicted for
+    one stretch. A return of None records an abstention.
 
     Returns a :class:`BenchmarkReport` with per-task precision, recall, FPR on
     neutral / repair stretches, and an explicit per-miss list (never aggregated
@@ -157,21 +151,34 @@ def run_benchmark(
 
     for dataset in sorted(groups):
         stretches = groups[dataset]
-        tp = fp = fn = tn = 0
+        tp = fp = fn = abstentions = 0
+        control_count = control_abstentions = control_false_positives = 0
         misses: list[MissEntry] = []
 
         for fixture in stretches:
             expected = list(fixture.expected_labels)
-            predicted = list(predict_fn(fixture))
-            miss_type = _classify_miss(expected, predicted)
+            outcome = predict_fn(fixture)
+            abstained = outcome is None
+            predicted = list(outcome) if outcome is not None else []
+            abstentions += abstained
             expected_set = set(expected)
             predicted_set = set(predicted)
+            missing = expected_set - predicted_set
+            unexpected = predicted_set - expected_set
+            tp += len(expected_set & predicted_set)
+            fp += len(unexpected)
+            fn += len(missing)
+            if fixture.is_neutral or fixture.is_repair or not expected_set:
+                control_count += 1
+                control_abstentions += abstained
+                control_false_positives += bool(unexpected)
 
-            if miss_type is not None:
-                detail = (
-                    "expected " + ", ".join(sorted(expected_set))
-                    + ", predicted " + ", ".join(sorted(predicted_set))
-                ) if (expected or predicted) else "unexpected output on empty stretch"
+            differences: tuple[tuple[MissType, set[str]], ...] = (
+                ("false_negative", missing), ("false_positive", unexpected),
+            )
+            for miss_type, labels in differences:
+                if not labels:
+                    continue
                 entry = MissEntry(
                     dataset=dataset,
                     stretch_id=fixture.stretch_id,
@@ -179,40 +186,32 @@ def run_benchmark(
                     expected=expected,
                     predicted=predicted,
                     miss_type=miss_type,
-                    detail=detail,
+                    detail=("abstained; missing " if abstained else "") + ", ".join(sorted(labels)),
                 )
                 misses.append(entry)
                 overall_misses.append(entry)
 
-            is_negative = fixture.is_neutral or fixture.is_repair or not expected
-            if expected_set and (expected_set & predicted_set):
-                tp += 1
-            elif expected_set:
-                fn += 1
-            if predicted_set - expected_set:
-                fp += 1
-            if is_negative and not predicted_set:
-                tn += 1
-
-        neutral_count = sum(
-            1 for f in stretches if f.is_neutral or f.is_repair or not f.expected_labels
-        )
+        decided_controls = control_count - control_abstentions
         tasks[dataset] = TaskMetrics(
             task=dataset,
             support=len(stretches),
+            abstentions=abstentions,
             true_positives=tp,
             false_positives=fp,
             false_negatives=fn,
-            true_negatives=tn,
+            control_stretches=control_count,
+            control_abstentions=control_abstentions,
+            false_positive_controls=control_false_positives,
+            true_negatives=decided_controls - control_false_positives,
             precision=_safe_divide(tp, tp + fp),
             recall=_safe_divide(tp, tp + fn),
-            fpr=_safe_divide(fp, fp + tn) if neutral_count else _safe_divide(fp, fp + len(stretches)),
+            fpr=control_false_positives / decided_controls if decided_controls else None,
             misses=misses,
         )
 
     return BenchmarkReport(
         tasks=tasks,
-        total_stretches=len(fixtures),
+        total_stretches=sum(len(stretches) for stretches in groups.values()),
         overall_misses=overall_misses,
     )
 
