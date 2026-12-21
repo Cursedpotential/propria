@@ -11,6 +11,8 @@ services:
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
     container_name: propria-proffer-worker
     env_file:
+      - path: "${CHAT_INFERENCE_ENV_FILE:?Configure the shared chat provider environment file}"
+        format: raw
       - path: /data/probata/secrets/linode-core/proffer-worker.env
         format: raw
     environment:
