@@ -95,8 +95,11 @@ export function SearchLane(props: {
                     : `${total.toLocaleString()} shown`}
           </span>
         </div>
-        {unavailable.length > 0 && (
+        {!result.isPlaceholderData && unavailable.length > 0 && (
           <p className="mt-1 text-xs text-pw-text-muted">Unavailable: {unavailable.join(", ")}</p>
+        )}
+        {!result.isPlaceholderData && result.data?.complete === false && (
+          <p className="mt-1 text-xs text-pw-text-muted">Search coverage is incomplete.</p>
         )}
       </header>
       {result.isError && (
@@ -135,7 +138,7 @@ export function SearchLane(props: {
                   <span className="shrink-0 text-xs text-pw-text-muted">
                     {row.match === "vector" && row.score !== null
                       ? `distance ${formatDistance(row.score)}${chunks > 1 ? ` · x${chunks} chunks` : ""}`
-                      : row.source ?? formatSize(row.size)}
+                      : (row.source ?? formatSize(row.size))}
                   </span>
                 </div>
                 <div className="truncate text-xs text-pw-text-muted" dir="rtl" title={row.path}>

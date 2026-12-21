@@ -7,7 +7,7 @@
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
 import { useLayoutEffect, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, ChevronLeft, ChevronRight, FolderOpen, MessagesSquare, Search } from "lucide-react";
+import { ArrowUpRight, ChevronLeft, ChevronRight, FolderOpen, MessagesSquare } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { intakeWorkspaceHref } from "@/lib/intake-workspace-href";
 import { queryClient } from "@/lib/query-client";
@@ -56,7 +56,7 @@ import {
   type WorkspaceSection,
 } from "./workspace-state";
 import { allSections, sections } from "./workspace-sections";
-import { ChatDock, WorkspaceRail, WorkspaceTopbar, useChatDockOpen, workspaceLink } from "./workspace-chrome";
+import { ChatDock, WorkspaceRail, WorkspaceTopbar, useChatDockOpen } from "./workspace-chrome";
 import "./workspace.css";
 
 /** The expanded Sources card: the one Sources screen (plan §5, regions A to E). Only the visible module streams live events.
@@ -255,6 +255,7 @@ function WorkspaceSession({
         navOpen={navigationOpen}
         onToggleNav={() => setNavigationOpen(!navigationOpen)}
         home={{ href: "/workspace", onClick: backToCards }}
+        searchScope={expanded === "package" ? "external" : "file_system"}
         crumbs={
           <>
             <button type="button" onClick={backToCards}>
@@ -276,15 +277,6 @@ function WorkspaceSession({
         }
         actions={
           <>
-            {/* O5 (Sources plan, default A): Search opens the search page; Review and Export are hidden until they work. Claude Code · Opus 5.5 · 2026-11-21 */}
-            <AppLink
-              className="pw-icon-button"
-              href={workspaceLink("search", containerId)}
-              title="Search"
-              aria-label="Search"
-            >
-              <Search size={18} />
-            </AppLink>
             <button
               type="button"
               className={selected ? "pw-button" : "pw-button pw-primary"}
