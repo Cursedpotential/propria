@@ -10,7 +10,8 @@ from datetime import datetime, timedelta
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+from server.analysis.chat_person_matches import exclamations, normalized
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
@@ -110,7 +111,7 @@ async def _extraction_settings(mode_id: str | None, fresh: bool) -> dict:
         for name, value in step["parameters"].items():
             if isinstance(value, float) and value.is_integer():
                 step["parameters"][name] = int(value)
-    return {"revision": saved.revision, "active_mode": selected, "passes": steps,
+    return {"exclamations": exclamations(), "revision": saved.revision, "active_mode": selected, "passes": steps,
                 "tasks": {k: saved.tasks[k].model_dump(mode="json") for k in sorted(names)},
                 "fresh": fresh}
 
@@ -183,6 +184,15 @@ class ChatCandidate(ReviewCandidate):
     occurrence_year: int | None = None
     pass_number: int | None = None
     mentions: list[ChatMention] | None = None
+
+    @model_validator(mode="after")
+    def apply_vocabulary(self):
+        for mention in self.mentions or []:
+            if normalized(mention.text) in exclamations():
+                mention.label = "EXCLAMATION"
+                mention.person_ids = []
+        return self
+
     account_id: CandidateKey | None = None
     citation: PassageCitation
 
@@ -772,5 +782,8 @@ def chat_claim_router(studio) -> APIRouter:
 
     from server.api.chat_model_settings import chat_model_settings_router
 
+    from server.api.chat_person_review import register_person_review
+
+    register_person_review(router, candidate)
     router.include_router(chat_model_settings_router(studio))
     return router

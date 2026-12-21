@@ -14,6 +14,7 @@ import { Clock3, Lightbulb, MapPin } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { retainedReaderHref } from "@/lib/intermediate-client";
 import { chatReaderHref } from "@/lib/ai-chat-reader";
+import { PersonInbox } from "@/components/chats/person-inbox";
 import { ChatClaimReview } from "@/components/chats/chat-claim-review";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
 import { useGeoTrackAnalysis } from "./geo/geo-track-analysis";
@@ -558,6 +559,7 @@ export function AnalysisTimelineModule({
     );
   return (
     <div className="pw-module-content">
+      {section === "claims" && <PersonInbox />}
       {reviewId && section === "claims" && <ChatClaimReview key={reviewId} id={reviewId} />}
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
       <p className="pw-summary-description px-5 pt-3">
