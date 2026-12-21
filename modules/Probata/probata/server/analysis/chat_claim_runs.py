@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 import hashlib
+import time
 import json
 import os
 import re
@@ -354,19 +356,42 @@ COMMIT TRANSACTION;
 SAVE_CANDIDATES = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", "")
 
 
+@lru_cache(maxsize=1)
+def _passage_client():
+    return httpx.Client(timeout=150, trust_env=False, limits=httpx.Limits(
+        max_keepalive_connections=5, max_connections=5, keepalive_expiry=120,
+    ))
+
+
+def _passage_post(url, *, json):
+    # Only the two idempotent source reads use this pool.
+    client = _passage_client()
+    for delay in (0, 0.5, 2):
+        if delay:
+            time.sleep(delay)
+        try:
+            response = client.post(url, json=json)
+        except (httpx.ConnectError, httpx.RemoteProtocolError):
+            if delay == 2:
+                raise
+            continue
+        if response.status_code not in (502, 503, 504):
+            return response
+    return response
+
+
 def reopen_source(citation: dict) -> dict:
     """Read the approved package version through the same registered adapter as extraction."""
     package_id = citation["package_id"]
     if not re.fullmatch(r"pkg_[a-z0-9]+", package_id):
         raise ValueError("Invalid chat Package identity")
-    with httpx.Client(timeout=150, trust_env=False) as client:
-        response = client.post(
-            os.environ["PLATFORM_API_URL"].rstrip("/") + f"/v1/ai-chats/{package_id}/passages/open",
-            json={"citation": citation, "scope": citation["scope"]},
-        )
-        if not response.is_success:
-            raise RuntimeError(f"Approved passage could not be opened (HTTP {response.status_code})")
-        opened = response.json()
+    response = _passage_post(
+        os.environ["PLATFORM_API_URL"].rstrip("/") + f"/v1/ai-chats/{package_id}/passages/open",
+        json={"citation": citation, "scope": citation["scope"]},
+    )
+    if not response.is_success:
+        raise RuntimeError(f"Approved passage could not be opened (HTTP {response.status_code})")
+    opened = response.json()
     if any(citation.get(field) != value for field, value in opened["source"].items()):
         raise ValueError("The reopened chat does not match the extraction pin")
     return opened
@@ -376,11 +401,10 @@ def _snapshot_request(citation: dict, run_id: str, *, binding: str | None = None
     package_id = citation["package_id"]
     if not re.fullmatch(r"pkg_[a-z0-9]+", package_id):
         raise ValueError("Invalid chat Package identity")
-    with httpx.Client(timeout=150, trust_env=False) as client:
-        response = client.post(
-            os.environ["PLATFORM_API_URL"].rstrip("/") + f"/v1/ai-chats/{package_id}/passages/extraction-snapshot",
-            json={"citation": citation, "scope": citation["scope"], "run_id": run_id, "binding": binding},
-        )
+    response = _passage_post(
+        os.environ["PLATFORM_API_URL"].rstrip("/") + f"/v1/ai-chats/{package_id}/passages/extraction-snapshot",
+        json={"citation": citation, "scope": citation["scope"], "run_id": run_id, "binding": binding},
+    )
     if not response.is_success:
         raise SnapshotUnavailable(f"The approved chat snapshot could not be checked (HTTP {response.status_code})")
 

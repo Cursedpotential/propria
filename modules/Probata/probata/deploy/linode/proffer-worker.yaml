@@ -11,6 +11,8 @@ services:
       dockerfile: modules/Probata/probata/deploy/linode/proffer-worker.linode.Dockerfile
     container_name: propria-proffer-worker
     env_file:
+      - path: /data/probata/secrets/linode-core/chat-extraction-client.env
+        format: raw
       - path: "${CHAT_INFERENCE_ENV_FILE:?Configure the shared chat provider environment file}"
         format: raw
       - path: /data/probata/secrets/linode-core/proffer-worker.env
@@ -228,6 +230,30 @@ services:
     user: "10001:10001"
     working_dir: /
     entrypoint: ["/usr/local/bin/proffer-worker"]
+  chat-extraction-cache:
+    image: local/propria-dawarich-dragonfly:1.30.0-9e1cef226563
+    pull_policy: never
+    restart: unless-stopped
+    env_file:
+      - path: /data/probata/secrets/linode-core/chat-extraction-server.env
+        format: raw
+    command:
+      - dragonfly
+      - --logtostderr
+      - --dbfilename=
+      - --snapshot_cron=
+      - --proactor_threads=1
+      - --maxmemory=128mb
+      - --cache_mode=true
+    read_only: true
+    tmpfs:
+      - /data:rw,noexec,nosuid,nodev,size=1m
+      - /tmp:rw,noexec,nosuid,nodev,size=4m
+    mem_limit: 256m
+    memswap_limit: 256m
+    networks:
+      probata:
+        aliases: [chat-extraction-cache]
 networks:
   probata:
     external: true
