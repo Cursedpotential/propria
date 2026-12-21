@@ -12,7 +12,7 @@ from datetime import datetime
 CONTRACT = "workbench-analysis-timeline/v1"
 VIEWS = ("events", "claims", "undated", "places")
 UNDATED_KINDS = ("event", "claim", "place")
-AXES = ("occurred", "said")
+AXES = ("occurred", "said", "discovered")
 MAX_LIMIT = 200
 DEFAULT_LIMIT = 50
 MAX_ACCOUNTS = 50  # accounts returned per event; the rest are counted, never dropped silently

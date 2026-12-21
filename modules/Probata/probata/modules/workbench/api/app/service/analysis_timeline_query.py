@@ -29,8 +29,14 @@ from app.types.analysis_timeline import (
     TimelineRequest,
 )
 
-_SUBJECT_KEY = re.compile(r"^[a-z0-9_]{1,128}$")
+_SUBJECT_KEY = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_-]{0,127}$")
 _TEXT_FILTER = re.compile(r"^[^\x00-\x1f\\]{1,512}$")
+_SUBJECT_QUOTES = {"`": "`", "⟨": "⟩"}
+CLAIM_AXIS_FIELDS = {
+    "occurred": (n.OCCURRED_START, n.OCCURRED_END),
+    "said": (n.SAID_AT, None),
+    "discovered": (n.DISCOVERED_AT, None),
+}
 
 
 def parse_bound(raw: str, label: str) -> datetime | None:
@@ -76,17 +82,19 @@ def build_request(*, view: str, kind: str = "event", axis: str = "occurred", sta
     if kind not in UNDATED_KINDS:
         raise TimelineError(422, f"kind must be one of {', '.join(UNDATED_KINDS)}")
     if axis not in AXES:
-        raise TimelineError(422, "axis must be occurred (event time) or said (statement time)")
+        raise TimelineError(422, f"axis must be one of {', '.join(AXES)}")
     states = tuple(sorted(set(review or ())))
     if any(state not in n.REVIEW_STATES for state in states):
         raise TimelineError(422, f"review must be among {', '.join(n.REVIEW_STATES)}")
     for label, value in (("container", container), ("package", package), ("conversation", conversation)):
         if value and not _TEXT_FILTER.fullmatch(value):
             raise TimelineError(422, f"{label} is not a valid identifier")
-    subject = subject.removeprefix(f"{n.PERSON}:")
+    subject = subject.strip().removeprefix(f"{n.PERSON}:")
+    if subject and subject[-1] == _SUBJECT_QUOTES.get(subject[0]):
+        subject = subject[1:-1]
     places = view == "places" or (view == "undated" and kind == "place")
     if places and not _SUBJECT_KEY.fullmatch(subject):
-        raise TimelineError(422, "place lanes need subject, the person key (for example katrina_kinzel)")
+        raise TimelineError(422, "Place lanes require a person key")
     if lane and lane not in n.ENTRY_LANES:
         raise TimelineError(422, "lane must be believed or literal")
     if not 1 <= limit <= MAX_LIMIT:
@@ -206,12 +214,12 @@ def events_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[
 
 
 def claims_sql(request: TimelineRequest, dated: bool = True) -> tuple[str, dict[str, Any]]:
-    """Attributed claims on the event-time or statement-time axis, each with speakers and described events."""
+    """Attributed claims on the selected time axis, each with speakers and described events."""
     conditions: list[str] = []
     params: dict[str, Any] = {}
-    time_field = n.SAID_AT if request.axis == "said" else n.OCCURRED_START
+    time_field, end_field = CLAIM_AXIS_FIELDS[request.axis]
     if dated:
-        _window(time_field, None if request.axis == "said" else n.OCCURRED_END, request, conditions, params)
+        _window(time_field, end_field, request, conditions, params)
     else:
         conditions.append(f"{n.OCCURRED_START} = NONE")
     _knowledge_filters(request, conditions, params)

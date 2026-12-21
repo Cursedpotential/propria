@@ -3,7 +3,7 @@
     GET /api/timeline?view=events|claims|undated|places
         &from=&to=            date window; a bare date is midnight Eastern, ``to`` is exclusive
         &kind=event|claim|place   undated view only
-        &axis=occurred|said   claims only: event time or statement time; the two are never merged
+        &axis=occurred|said|discovered   claims only: event, statement or discovery time
         &review=<state>       repeatable: candidate, source_checked, reviewed, rejected
         &container=&package=&conversation=   case/source scope
         &subject=<person key>&lane=believed|literal   place lanes only
