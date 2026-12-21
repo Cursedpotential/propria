@@ -11,7 +11,7 @@ COPY modules/Probata/probata/requirements.txt /tmp/requirements.txt
 RUN grep -E '^(httpx|starlette|lxml|cryptography|[Pp][Yy][Yy][Aa][Mm][Ll])==' /tmp/requirements.txt > /tmp/file-worker.txt && pip install --no-cache-dir -r /tmp/file-worker.txt
 COPY modules/Probata/probata/server/studio/seafile_client.py modules/Probata/probata/server/studio/sms_vault.py server/studio/
 COPY modules/Probata/probata/server/studio/vault_*.py modules/Probata/probata/server/studio/filestash_source.py server/studio/
-COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ propria_containerkit/
+COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/object_store.py casebible_index/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/investigation/container_move.py casebible_index/investigation/
 COPY modules/Probata/probata/server/tools/repair/sms_backup.py server/tools/repair/
