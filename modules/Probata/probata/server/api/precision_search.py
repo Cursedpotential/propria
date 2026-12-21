@@ -237,7 +237,20 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
     for row in direct:
         indirect.pop(row["id"], None)
     weights = Counter(words(body.query))
-    direct.sort(key=lambda row: -sum(weights[t] for t in set(_tokens(row.get("body") or ""))))
+    from server.analysis.behavioral.search_review import owner_mention
+
+    incoming = bool(re.search(r"\b(?:me|my|mine)\b", body.query, re.I))
+
+    def relevance(row):
+        # Rank direct address and concise utterances within the literal results.
+        # Hints never add voting weight. Keep every candidate available for paging.
+        text = row.get("body") or ""
+        tokens = _tokens(text)
+        literal = sum(weights[t] for t in set(tokens))
+        addressed = incoming and row.get("direction") == "received" and bool(owner_mention(text))
+        return (-int(bool(literal)), -int(addressed), -literal, len(tokens) if literal and incoming else 0)
+
+    direct.sort(key=relevance)
     candidates = _apply_deterministic_filters([*direct, *indirect.values()], body.sender, body.recipient,
                                                body.date_from, body.date_to)
     selected = candidates[body.offset:body.offset + body.limit]
@@ -260,7 +273,11 @@ def _candidate_text(row: dict[str, Any], request: str = "") -> str:
         return {"direction": item.get("direction"), "body": item.get("body")}
 
     context = [turn(t) for t in row.get("context", []) if t["id"] != row["id"]]
+    from server.analysis.behavioral.search_review import owner_mention
+
     target = turn(row)
+    if name := owner_mention(row.get("body") or ""):
+        target["account_owner_name_in_target"] = name
     participants = {k: row.get(k) for k in ("sender", "recipients")}
     if set(_tokens(request)) & set(_tokens(" ".join(str(v or "") for v in participants.values()))):
         target.update(participants)
