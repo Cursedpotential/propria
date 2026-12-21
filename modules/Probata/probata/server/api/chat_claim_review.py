@@ -14,8 +14,10 @@ from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.analysis.chat_claim_runs import RUN_PREFIX, WORKFLOW, analysis_connection, run_key
+from server.analysis.chat_claim_runs import RECIPE, RUN_PREFIX, WORKFLOW, analysis_connection, run_key
 from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
+from server.analysis.message_discourse import Stretch
+from server.analysis.message_stretch_review import KIND, verify_message_stretch
 from server.decider import Decider, require_decider
 from server.studio.chat_passage_routes import ChatPlanPin, OpenedPiece, OpenedTurn, PassageCitation
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
@@ -24,8 +26,13 @@ from server.temporal.package_analysis_projection import record_id
 Owner = Annotated[Decider, Depends(require_decider)]
 CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Status = Literal["pending", "accepted", "edited", "deferred", "rejected"]
+REVIEWABLE = (
+    "((source_kind = 'ai_conversation' AND payload.citation != NONE) OR "
+    "(source_kind = 'human_messaging' AND candidate_type = 'behavior_observation' AND payload.message_pins != NONE))"
+)
 PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statement, exact_text, "
-              "payload.citation AS citation, published_target")
+              "payload.citation AS citation, published_target, source_role, payload.reading AS reading, "
+              "payload.pass_number AS pass_number, payload.mentions AS mentions, payload.account_id AS account_id")
 
 
 class ExtractionInput(BaseModel):
@@ -41,25 +48,68 @@ class ExtractionRun(BaseModel):
     error: str | None = None
 
 
-class ChatCandidate(BaseModel):
+class ChatMention(BaseModel):
+    person_ids: list[str] = Field(default_factory=list)
+    label: str
+    text: str
+    start: int
+    end: int
+
+
+class ReviewCandidate(BaseModel):
     id: CandidateKey
     extraction_run_id: str
-    package_id: str
-    candidate_type: Literal["assertion"]
     status: Status
     statement: str
     exact_text: str
-    citation: PassageCitation
     published_target: str | None = None
 
 
+class ChatCandidate(ReviewCandidate):
+    package_id: str
+    candidate_type: Literal["assertion", "event_candidate", "question", "recollection", "interpretation", "lead"]
+    source_role: str
+    reading: str | None = None
+    pass_number: int | None = None
+    mentions: list[ChatMention] | None = None
+    account_id: CandidateKey | None = None
+    citation: PassageCitation
+
+
+class MessageStretchCandidate(ReviewCandidate):
+    candidate_type: Literal["behavior_observation"]
+
+
 class CandidatePage(BaseModel):
-    items: list[ChatCandidate]
+    items: list[ChatCandidate | MessageStretchCandidate]
 
 
 class CandidateDetail(ChatCandidate):
     pieces: list[OpenedPiece]
     neighbors: list[OpenedTurn]
+
+
+class MessageStretchTurn(BaseModel):
+    source_id: str
+    raw_id: str
+    revision: str
+    source_version: str
+    date: datetime
+    speaker: str | None = None
+    direction: str
+    body: str
+    cp_start: int
+    cp_end: int
+
+
+class MessageStretchDetail(MessageStretchCandidate):
+    selected_id: str
+    turns: list[MessageStretchTurn]
+    analysis: Stretch
+    segmentation_model: str
+    decision_model: str
+    input_cutoff: datetime
+    published_revision: int | None = None
 
 
 class DecisionReceipt(BaseModel):
@@ -69,8 +119,9 @@ class DecisionReceipt(BaseModel):
     published_target: str | None = None
 
 
-def _candidate(row: dict) -> ChatCandidate:
-    return ChatCandidate(**{**row, "id": str(row["id"].id),
+def _candidate(row: dict) -> ChatCandidate | MessageStretchCandidate:
+    model = MessageStretchCandidate if row["candidate_type"] == KIND else ChatCandidate
+    return model(**{**row, "id": str(row["id"].id),
                             "published_target": str(row["published_target"]) if row.get("published_target") else None})
 
 
@@ -80,9 +131,9 @@ def _checked_id(value: str):
     return record_id("analysis_candidate", value)
 
 
-def _read_candidate(candidate_id: str) -> ChatCandidate:
+def _read_candidate(candidate_id: str) -> ChatCandidate | MessageStretchCandidate:
     with analysis_connection() as db:
-        row = db.query(f"SELECT {PROJECTION} FROM ONLY $candidate WHERE source_kind = 'ai_conversation'",
+        row = db.query(f"SELECT {PROJECTION} FROM ONLY $candidate WHERE {REVIEWABLE}",
                        {"candidate": _checked_id(candidate_id)}).first()
     if not row:
         raise HTTPException(404, "Claim candidate not found")
@@ -90,13 +141,37 @@ def _read_candidate(candidate_id: str) -> ChatCandidate:
 
 
 def _list(extraction_run_id: str, status: Status | None, kind: str, limit: int) -> CandidatePage:
-    sql = f"SELECT {PROJECTION} FROM analysis_candidate WHERE source_kind = 'ai_conversation' AND candidate_type = 'assertion'"
+    sql = f"SELECT {PROJECTION} FROM analysis_candidate WHERE {REVIEWABLE}"
     filters = (("extraction_run_id", extraction_run_id), ("status", status), ("candidate_type", kind))
     values = {field: value for field, value in filters if value}
     sql += "".join(f" AND {field} = ${field}" for field in values) + " ORDER BY created_at DESC, id LIMIT $limit"
     with analysis_connection() as db:
         rows = db.query(sql, {**values, "limit": limit}).first()
     return CandidatePage(items=[_candidate(row) for row in rows])
+
+
+def _message_detail(candidate: MessageStretchCandidate) -> MessageStretchDetail:
+    with analysis_connection() as db:
+        row = db.query(f"SELECT * FROM ONLY $id WHERE {REVIEWABLE}", {"id": _checked_id(candidate.id)}).first()
+        if not row:
+            raise HTTPException(404, "Message stretch is unavailable")
+        published = None
+        if row.get("published_target"):
+            published = db.query("SELECT rev, described_conduct, kept FROM ONLY $id", {"id": row["published_target"]}).first()
+            if not published or published["kept"] != row["decision"]:
+                raise HTTPException(409, "Published observation no longer matches its review")
+    try:
+        normalized = verify_message_stretch(row)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+    turns = [MessageStretchTurn(**turn, cp_start=anchor["cp_start"], cp_end=anchor["cp_end"])
+             for turn, anchor in zip(normalized, row["anchors"], strict=True)]
+    return MessageStretchDetail(**{**_candidate(row).model_dump(),
+                                   "statement": published["described_conduct"] if published else row["statement"]},
+                                turns=turns, published_revision=published["rev"] if published else None,
+                                **{field: row["payload"][field] for field in (
+                                    "selected_id", "analysis", "input_cutoff", "segmentation_model", "decision_model",
+                                )})
 
 
 class ClaimTime(BaseModel):
@@ -144,6 +219,20 @@ class ClaimAssessment(BaseModel):
     scanned: int | None = None
     recipe: str | None = None
     model_calls: Literal[0] = 0
+
+
+class AssessmentContextTurn(BaseModel):
+    id: str
+    date: datetime
+    body: str | None = None
+    sender: str | None = None
+    direction: str | None = None
+    source_version: str | None = None
+
+
+class AssessmentMessageContext(BaseModel):
+    selected_id: str
+    items: list[AssessmentContextTurn]
 
 
 async def _start_review(candidate_id: str, wake: str | None = None):
@@ -208,7 +297,7 @@ def chat_claim_router(studio) -> APIRouter:
         client = await temporal_bridge.connect()
         try:
             await client.start_workflow(
-                WORKFLOW, {"citation": citation, "run_id": run_id}, id=run_id,
+                WORKFLOW, {"citation": citation, "run_id": run_id, "recipe": RECIPE}, id=run_id,
                 task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
                 id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
@@ -244,12 +333,14 @@ def chat_claim_router(studio) -> APIRouter:
         return _list(extraction_run_id, status, type, limit)
 
     @router.get("/review/candidates/{candidate_id}", operation_id="readChatClaimCandidate")
-    async def candidate(candidate_id: str, _actor: Owner) -> CandidateDetail:
+    async def candidate(candidate_id: str, _actor: Owner) -> CandidateDetail | MessageStretchDetail:
         row = await asyncio.to_thread(_read_candidate, candidate_id)
+        if isinstance(row, MessageStretchCandidate):
+            return await asyncio.to_thread(_message_detail, row)
         source = await approved_source(row.citation, reopening=True)
         original = await sources.reopen(source, row.citation.chunk_id, exact_pieces=[
             span.model_dump() for span in row.citation.spans], include_neighbors=True)
-        if [piece["text"] for piece in original["pieces"]] != [row.exact_text]:
+        if ([(p["text"], p["role"]) for p in original["pieces"]] != [(row.exact_text, row.source_role)]):
             raise HTTPException(409, "The saved candidate no longer matches its exact source")
         return CandidateDetail(**row.model_dump(), pieces=original["pieces"], neighbors=original["neighbors"])
 
@@ -294,6 +385,33 @@ def chat_claim_router(studio) -> APIRouter:
         if saved:
             return ClaimAssessment(workflow_id=workflow_id, **saved)
         return ClaimAssessment(workflow_id=workflow_id, state="failed", stage="Assessment interrupted")
+
+    @router.get(
+        "/review/candidates/{candidate_id}/assessment/message-context", operation_id="readClaimAssessmentMessageContext",
+    )
+    async def assessment_message_context(
+        candidate_id: str, _actor: Owner,
+        source_id: Annotated[str, Query(min_length=9, max_length=1024, pattern=r"^message:")],
+        revision: Annotated[str, Query(pattern=r"^[0-9a-f]{64}$")],
+    ) -> AssessmentMessageContext:
+        from server.api.sms_routes import message_context
+
+        saved = await asyncio.to_thread(_saved, candidate_id)
+        message = next((row for row in (saved or {}).get("messages", []) if row["source_id"] == source_id), None)
+        if not message:
+            raise HTTPException(404, "Message is not linked to this assessment")
+        if message["revision"] != revision:
+            raise HTTPException(409, "Message revision changed. Reopen the assessment.")
+        rows = await message_context(source_id, 2)
+        anchor = next(row for row in rows if row["id"] == source_id)
+        selected = ContextMessage.model_validate(message)
+        turns = [AssessmentContextTurn(**row, source_version=row["source"].get("version")) for row in rows]
+        current = next(turn for turn in turns if turn.id == source_id)
+        if (anchor["thread"] != selected.thread_id or anchor["source"].get("record") != selected.raw_id
+                or current.date != selected.date
+                or current.body != selected.body or current.direction != selected.direction):
+            raise HTTPException(409, "Message changed while opening its thread. Reopen the assessment.")
+        return AssessmentMessageContext(selected_id=source_id, items=turns)
 
     @router.post("/review/candidates/{candidate_id}/assessment", operation_id="startClaimAssessment", status_code=202)
     async def assess(candidate_id: str, actor: Owner) -> ClaimAssessment:

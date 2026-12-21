@@ -425,21 +425,29 @@ def _timeline_items(rows: list[dict]) -> list[dict]:
     return items
 
 
-async def message_context(anchor: str, radius: int) -> list[dict]:
+async def message_context(anchor: str, radius: int, *, revision: str | None = None) -> list[dict]:
     """Resolve both sides using the reader's exact (date, id) order."""
     if not anchor.startswith("message:") or not 1 <= radius <= 10:
         raise HTTPException(422, "Expected a message anchor and a valid radius")
+    predicate = ""
+    if revision is not None:
+        from server.analysis.message_revisions import MESSAGE_PIN
+
+        predicate = f" WHERE raw.id != NONE AND {MESSAGE_PIN} = $revision"
     query = f"""
-LET $hit = SELECT * FROM ONLY type::record($anchor);
+LET $hit = SELECT * FROM ONLY type::record($anchor){predicate};
+IF $hit = NONE OR $hit.thread = NONE {{ RETURN '[]'; }};
 LET $before = SELECT id, date FROM message WHERE thread = $hit.thread AND (date < $hit.date OR (date = $hit.date AND id < $hit.id)) ORDER BY date DESC, id DESC LIMIT $radius;
 LET $after = SELECT id, date FROM message WHERE thread = $hit.thread AND (date > $hit.date OR (date = $hit.date AND id > $hit.id)) ORDER BY date, id LIMIT $radius;
 RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::concat($before.id, [$hit.id], $after.id) ORDER BY date, id));
 """
-    result = await query_sdk_async(query, config=_analysis_config(), variables={"anchor": anchor, "radius": radius})
+    result = await query_sdk_async(query, config=_analysis_config(),
+                                   variables={"anchor": anchor, "radius": radius, "revision": revision})
     rows = json.loads(result[-1])
     hit = next((r for r in rows if r["id"] == anchor), None)
     if not hit or not hit.get("thread") or any(r.get("thread") != hit["thread"] for r in rows):
-        raise HTTPException(404, "Exact message context unavailable")
+        detail = "Message revision changed or its thread is unavailable" if revision is not None else "Exact message context unavailable"
+        raise HTTPException(409 if revision is not None else 404, detail)
     return _timeline_items(rows)
 
 

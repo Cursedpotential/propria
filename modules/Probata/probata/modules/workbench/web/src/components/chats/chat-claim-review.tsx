@@ -40,13 +40,13 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
           start.mutate();
         }}
       >
-        {start.isPending || status === "running" ? "Extracting claims…" : "Extract claims"}
+        {start.isPending || status === "running" ? "Extracting candidates…" : "Extract candidates"}
       </button>
       {error && <span role="alert">{error}</span>}
       {status === "completed" && <span role="status">{run.data?.candidates ?? 0} candidates · zero model calls</span>}
       {ready && (
         <AppLink className="pw-button" href={chatClaimReviewHref(ready.id)}>
-          Review extracted claims
+          Review extracted candidates
         </AppLink>
       )}
     </div>
@@ -81,7 +81,7 @@ export function ChatClaimReview({ id }: { id: string }) {
   const status = decide.data?.status ?? row.status;
   const published = status === "accepted" || status === "edited";
   const editable = status === "pending" || status === "deferred";
-  const source = chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }));
+  const isStretch = row.candidate_type === "behavior_observation";
   function submit(action: ClaimAction) {
     const changed = action === "edit" ? draft.trim() : undefined;
     if (!request.current || request.current.action !== action || request.current.draft !== changed) {
@@ -90,10 +90,50 @@ export function ChatClaimReview({ id }: { id: string }) {
     decide.mutate(request.current);
   }
   return (
-    <section aria-label="Chat claim review" className="pw-record-card m-4 space-y-3">
-      <h2>Review chat claim</h2>
+    <section aria-label={isStretch ? "SMS stretch review" : "Chat claim review"} className="pw-record-card m-4 space-y-3">
+      <h2>Review {row.candidate_type.replaceAll("_", " ")}</h2>
+      {isStretch ? (
+        <>
+          <p>{row.statement}</p>
+          <dl>
+            <dt>Segmentation model</dt>
+            <dd>{row.segmentation_model}</dd>
+            <dt>Decision model</dt>
+            <dd>{row.decision_model}</dd>
+            <dt>Model reading</dt>
+            <dd>{row.analysis.polarity} · {row.analysis.tone} · {row.analysis.conversation_type} · {row.analysis.outcome}</dd>
+            <dt>Input cutoff</dt>
+            <dd><time dateTime={row.input_cutoff}>{new Date(row.input_cutoff).toLocaleString()}</time></dd>
+          </dl>
+          <ol className="space-y-2">
+            {row.turns.map((turn) => (
+              <li key={turn.source_id} aria-current={turn.source_id === row.selected_id ? "true" : undefined}>
+                <strong>{turn.speaker || turn.direction || "Speaker unknown"}</strong>{" · "}
+                <time dateTime={turn.date}>{new Date(turn.date).toLocaleString()}</time>
+                <p className="whitespace-pre-wrap break-words">{turn.body}</p>
+                <details className="break-all">
+                  <summary>Source reference</summary>
+                  <p>{turn.raw_id} · {turn.source_version} · [{turn.cp_start}, {turn.cp_end})</p>
+                  <p>{turn.source_id} · {turn.revision}</p>
+                </details>
+              </li>
+            ))}
+          </ol>
+        </>
+      ) : (
+        <>
+      <p>{row.source_role} · {row.reading?.replaceAll("_", " ") ?? "assertion"} · Pass {row.pass_number ?? 1}</p>
+      {row.source_role === "assistant" && <p>Assistant context only. This wording is not attributed to the user.</p>}
+      {row.reading === "reported" && <p>Reported speech. Check who said what before keeping.</p>}
+      {row.reading === "implicit_question" && <p>Possible question inferred from uncertainty.</p>}
+      {row.account_id && <AppLink href={chatClaimReviewHref(row.account_id)}>Open supporting account</AppLink>}
+      {row.mentions?.map((mention) => (
+        <p key={mention.start + ":" + mention.end}>
+          {mention.label} · {mention.text} · [{mention.start}, {mention.end})
+        </p>
+      ))}
       <blockquote className="whitespace-pre-wrap break-words">{row.exact_text}</blockquote>
-      <AppLink className="pw-button" href={source}>
+      <AppLink className="pw-button" href={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))}>
         Open exact chat passage
       </AppLink>
       {row.neighbors.length > 0 && (
@@ -105,6 +145,8 @@ export function ChatClaimReview({ id }: { id: string }) {
             </p>
           ))}
         </details>
+      )}
+        </>
       )}
       {editable && (
         <>
@@ -135,7 +177,7 @@ export function ChatClaimReview({ id }: { id: string }) {
               disabled={decide.isPending || (editing && !draft.trim())}
               onClick={() => submit(editing ? "edit" : "accept")}
             >
-              Keep claim
+              Keep candidate
             </button>
             <button className="pw-button" type="button" disabled={decide.isPending} onClick={() => submit("defer")}>
               Not now
@@ -147,9 +189,12 @@ export function ChatClaimReview({ id }: { id: string }) {
         </>
       )}
       {decide.error && <p role="alert">{decide.error.message}</p>}
-      {published && (
+      {published && isStretch && (
+        <p role="status">Observation published{row.published_revision ? ` · Revision ${row.published_revision}` : ""}</p>
+      )}
+      {published && !isStretch && (
         <div className="flex flex-wrap items-center gap-3">
-          <span role="status">Claim published</span>
+          <span role="status">Candidate published</span>
           <AppLink className="pw-button" href="/workspace?view=timeline&tl_kind=claim&tl_axis=said">
             Open Timeline
           </AppLink>
@@ -158,8 +203,8 @@ export function ChatClaimReview({ id }: { id: string }) {
           </AppLink>
         </div>
       )}
-      {published && <AssessmentCard key={id} id={id} original={row.exact_text} />}
-      {status === "rejected" && <p role="status">Claim dropped</p>}
+      {published && row.candidate_type === "assertion" && <AssessmentCard key={id} id={id} original={row.exact_text} />}
+      {status === "rejected" && <p role="status">Candidate dropped</p>}
       {status === "deferred" && <p role="status">Review deferred</p>}
     </section>
   );

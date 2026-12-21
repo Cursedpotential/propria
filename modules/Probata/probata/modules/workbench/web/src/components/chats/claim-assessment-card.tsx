@@ -16,16 +16,16 @@ function when(date?: string | null) {
   return date ? eastern.format(new Date(date)) : "Unknown";
 }
 
-function MessageContext({ source }: { source: SourceMessage }) {
+function MessageContext({ candidateId, source }: { candidateId: string; source: SourceMessage }) {
   const [open, setOpen] = useState(false);
   const result = useQuery({
-    queryKey: ["assessment-context", source.source_id, source.revision],
-    queryFn: ({ signal }) => chatClaimApi.context(source, signal),
+    queryKey: ["assessment-context", candidateId, source.source_id, source.revision],
+    queryFn: ({ signal }) => chatClaimApi.context(candidateId, source, signal),
     enabled: open,
     retry: false,
   });
   const rows = result.data?.items ?? [];
-  const matched = rows.some((row) => row.id === source.source_id && row.body === source.body);
+  const matched = result.data?.selected_id === source.source_id;
   return (
     <article className="min-w-0 space-y-1 border-t border-pw-border-subtle py-3">
       <div className="flex flex-wrap items-baseline gap-x-3">
@@ -37,11 +37,11 @@ function MessageContext({ source }: { source: SourceMessage }) {
         <summary>Open message in context</summary>
         {open && (
           <div className="space-y-2 py-2">
-            <p>All conversations · 5 minutes before and after</p>
+            <p>Same conversation · up to two messages on each side</p>
             {result.isPending ? (
               <p role="status">Opening messages…</p>
             ) : result.isError || !matched ? (
-              <p role="alert">Couldn’t verify this message in the current window.</p>
+              <p role="alert">{result.error?.message ?? "Couldn’t verify this message in its conversation."}</p>
             ) : (
               <ol className="max-h-80 space-y-2 overflow-y-auto">
                 {rows.map((row) => (
@@ -57,11 +57,16 @@ function MessageContext({ source }: { source: SourceMessage }) {
                     {" · "}
                     {when(row.date)}
                     <p className="whitespace-pre-wrap break-words">{row.body || "No message text"}</p>
+                    {row.source_version && (
+                      <details className="break-all select-text">
+                        <summary>Source version</summary>
+                        <p>{row.source_version}</p>
+                      </details>
+                    )}
                   </li>
                 ))}
               </ol>
             )}
-            {typeof result.data?.next_offset === "number" && <p>Showing the first 200 messages.</p>}
             <details>
               <summary>Source references</summary>
               <div className="break-all select-text">
@@ -165,7 +170,7 @@ export function AssessmentCard({ id, original }: { id: string; original: string 
                 </h4>
                 <p>{card.limits?.[0]}</p>
                 {messages.map((message) => (
-                  <MessageContext key={message.source_id} source={message} />
+                  <MessageContext key={message.source_id} candidateId={id} source={message} />
                 ))}
               </>
             )}

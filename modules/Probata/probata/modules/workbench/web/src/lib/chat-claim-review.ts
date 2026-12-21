@@ -22,35 +22,55 @@ function post<T>(path: string, body: object) {
 export type Assessment = Schema["ClaimAssessment"];
 export type SourceMessage = Schema["ContextMessage"];
 
+type MessageStretchCandidate = Pick<Schema["ChatCandidate"],
+  "id" | "extraction_run_id" | "status" | "statement" | "exact_text" | "published_target"> & {
+  candidate_type: "behavior_observation";
+};
+
+type MessageStretchDetail = MessageStretchCandidate & {
+  selected_id: string;
+  turns: Array<Pick<SourceMessage, "source_id" | "raw_id" | "revision" | "date" | "direction" | "speaker" | "body"> & {
+    source_version: string;
+    cp_start: number;
+    cp_end: number;
+  }>;
+  analysis: { polarity: string; tone: string; conversation_type: string; outcome: string };
+  segmentation_model: string;
+  decision_model: string;
+  input_cutoff: string;
+  published_revision: number | null;
+};
+
 const assessmentPath = (id: string) => `/v1/review/candidates/${encodeURIComponent(id)}/assessment`;
 
 export const chatClaimApi = {
   assessment: (id: string, signal: AbortSignal) => apiFetch<Assessment>(assessmentPath(id), { signal }),
   assess: (id: string) => post<Assessment>(assessmentPath(id), {}),
-  context: (source: SourceMessage, signal: AbortSignal) => {
-    const at = Date.parse(source.date);
+  context: (candidateId: string, source: SourceMessage, signal: AbortSignal) => {
     const query = new URLSearchParams({
-      from: new Date(at - 5 * 60000).toISOString(),
-      to: new Date(at + 5 * 60000).toISOString(),
-      limit: "200",
+      source_id: source.source_id,
+      revision: source.revision,
     });
     return apiFetch<{
+      selected_id: string;
       items: Array<{
         id: string;
         date: string;
         body: string | null;
         sender?: string | null;
         direction?: string | null;
+        source_version?: string | null;
       }>;
-      next_offset?: number | null;
-    }>(`/v1/sms/tables/message/window?${query}`, { signal });
+    }>(`${assessmentPath(candidateId)}/message-context?${query}`, { signal });
   },
   start: (citation: ClaimCitation) => post<Schema["ExtractionRun"]>("/v1/extraction/runs", { citation }),
   run: (id: string, signal: AbortSignal) =>
     apiFetch<Schema["ExtractionRun"]>(`/v1/extraction/runs/${encodeURIComponent(id)}`, { signal }),
-  queue: (signal: AbortSignal) => apiFetch<Schema["CandidatePage"]>("/v1/review/queue", { signal }),
+  queue: (signal: AbortSignal) => apiFetch<{ items: Array<Schema["ChatCandidate"] | MessageStretchCandidate> }>(
+    "/v1/review/queue", { signal },
+  ),
   detail: (id: string, signal: AbortSignal) =>
-    apiFetch<Schema["CandidateDetail"]>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
+    apiFetch<Schema["CandidateDetail"] | MessageStretchDetail>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
   decide: (id: string, action: ClaimAction, requestKey: string, edited?: string) =>
     post<Schema["DecisionReceipt"]>(`/v1/review/candidates/${encodeURIComponent(id)}/decision`, {
       action,

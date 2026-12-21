@@ -10814,7 +10814,12 @@ export interface components {
        * Candidate Type
        * @constant
        */
-      candidate_type: "assertion";
+      candidate_type: "assertion" | "event_candidate" | "question" | "recollection" | "interpretation" | "lead";
+      source_role: string;
+      reading?: string | null;
+      pass_number?: number | null;
+      mentions?: components["schemas"]["ChatMention"][] | null;
+      account_id?: string | null;
       /**
        * Status
        * @enum {string}
@@ -11096,6 +11101,12 @@ export interface components {
       citations: components["schemas"]["PassageCitation"][];
     };
     /** ChatCandidate */
+    ChatMention: {
+      label: string;
+      text: string;
+      start: number;
+      end: number;
+    };
     ChatCandidate: {
       /** Id */
       id: string;
@@ -11107,7 +11118,12 @@ export interface components {
        * Candidate Type
        * @constant
        */
-      candidate_type: "assertion";
+      candidate_type: "assertion" | "event_candidate" | "question" | "recollection" | "interpretation" | "lead";
+      source_role: string;
+      reading?: string | null;
+      pass_number?: number | null;
+      mentions?: components["schemas"]["ChatMention"][] | null;
+      account_id?: string | null;
       /**
        * Status
        * @enum {string}
