@@ -256,13 +256,44 @@ def _reuse_readings(db, candidates, citation, run_id):
             supplemental.append({"target": match["id"], "review": {
                 "run_id": run_id, "semantic": payload["semantic"], "model_settings": payload["model_settings"],
                 "selection": payload["selection"], "selection_turn_starts": payload["selection_turn_starts"]}})
+    links = []
+    for item in candidates:
+        account = item["content"]["payload"].get("account_id")
+        if not account or item["content"]["candidate_type"] != "event_candidate":
+            continue
+        event_key = str(item["id"].id)
+        if event_key in replaced or account in replaced:
+            links.append({"account_key": replaced.get(account, account), "event_key": replaced.get(event_key, event_key)})
     for item in fresh:
         payload = item["content"]["payload"]
         for field in ("account_id", "event_id"):
             if payload.get(field) in replaced:
                 payload[field] = replaced[payload[field]]
-    return fresh, supplemental, list(replaced.values())
+    return fresh, supplemental, list(replaced.values()), links
 
+
+# Run after candidate creation so a reused pending row can see its new counterpart.
+_LINK_PENDING_PAIRS = """
+    FOR $pair IN $links {
+        LET $a_ref = type::record('analysis_candidate', $pair.account_key);
+        LET $e_ref = type::record('analysis_candidate', $pair.event_key);
+        LET $a_row = SELECT * FROM ONLY $a_ref;
+        LET $e_row = SELECT * FROM ONLY $e_ref;
+        IF $a_row.status = 'pending' AND $e_row.status = 'pending'
+           AND $a_row.review_request IS NONE AND $e_row.review_request IS NONE
+           AND $a_row.source_kind = 'ai_conversation' AND $e_row.source_kind = 'ai_conversation'
+           AND $a_row.candidate_type = 'assertion' AND $e_row.candidate_type = 'event_candidate'
+           AND $a_row.payload.citation = $e_row.payload.citation
+           AND $a_row.exact_text = $e_row.exact_text AND $a_row.source_role = $e_row.source_role {
+            IF $e_row.payload.account_id = $pair.account_key AND $a_row.payload.event_id IS NONE {
+                UPDATE $a_ref SET payload.event_id = $pair.event_key;
+            };
+            IF $a_row.payload.event_id = $pair.event_key AND $e_row.payload.account_id IS NONE {
+                UPDATE $e_ref SET payload.account_id = $pair.account_key;
+            };
+        };
+    };
+"""
 
 _ATTACH_REVIEWS = """
     FOR $addition IN $supplements {
@@ -272,7 +303,7 @@ _ATTACH_REVIEWS = """
     };
 """
 
-SAVE_CANDIDATES = """
+_SAVE_TEMPLATE = """
 BEGIN TRANSACTION;
 LET $prior = SELECT VALUE id FROM ONLY $run;
 IF $prior = NONE {
@@ -284,9 +315,13 @@ IF $prior = NONE {
             CREATE ONLY $target CONTENT $item.content;
         };
     };
+    __PAIR_LINKS__
 };
 COMMIT TRANSACTION;
 """.replace("__CHECK_MESSAGE_PINS__", CHECK_MESSAGE_PINS)
+
+
+SAVE_CANDIDATES = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", "")
 
 
 def reopen_source(citation: dict) -> dict:
@@ -331,17 +366,17 @@ def extract_approved_chat_claims(params: dict) -> dict:
                                 "input_snapshot": source},
     }
     with analysis_connection(worker=True) as db:
-        supplements, reused = [], []
+        supplements, reused, links = [], [], []
         if recipe == SEMANTIC:
-            candidates, supplements, reused = _reuse_readings(db, candidates, citation, run_id)
+            candidates, supplements, reused, links = _reuse_readings(db, candidates, citation, run_id)
         if recipe != LEGACY:
             _registry_mentions(db, candidates)
-        query = SAVE_CANDIDATES
+        query = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", _LINK_PENDING_PAIRS if links else "")
         if supplements:
             query = query.replace("FOR $item IN $candidates", _ATTACH_REVIEWS + "FOR $item IN $candidates")
         _checked_query(db, query, {"run": record_id("processing_run", run_id),
                                             "receipt": receipt, "candidates": candidates, "message_pins": [],
-                                            "supplements": supplements})
+                                            "supplements": supplements, "links": links})
         counts = db.query(
             "SELECT count() AS total FROM analysis_candidate WHERE extraction_run_id = $run GROUP ALL",
             {"run": run_id},
