@@ -427,11 +427,13 @@ def chat_claim_router(studio) -> APIRouter:
         if isinstance(row, MessageStretchCandidate):
             return await asyncio.to_thread(_message_detail, row)
         source = await approved_source(row.citation, reopening=True)
-        original = await sources.reopen(source, row.citation.chunk_id, exact_pieces=[
-            span.model_dump() for span in row.citation.spans], include_neighbors=True)
+        original, meta = await asyncio.gather(
+            sources.reopen(source, row.citation.chunk_id, exact_pieces=[
+                span.model_dump() for span in row.citation.spans], include_neighbors=True),
+            asyncio.to_thread(_reading_detail, candidate_id),
+        )
         if ([(p["text"], p["role"]) for p in original["pieces"]] != [(row.exact_text, row.source_role)]):
             raise HTTPException(409, "The saved candidate no longer matches its exact source")
-        meta = await asyncio.to_thread(_reading_detail, candidate_id)
         return CandidateDetail(**row.model_dump(), pieces=original["pieces"], neighbors=original["neighbors"],
                                sentiment=meta.get("sentiment") or [],
                                semantic=meta.get("semantic") or [], model_settings=meta.get("model_settings"))

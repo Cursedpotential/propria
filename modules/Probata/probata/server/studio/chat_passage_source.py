@@ -8,7 +8,7 @@ import json
 import os
 import zipfile
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 from urllib.parse import unquote, urlsplit
@@ -37,6 +37,7 @@ class ApprovedChatSource:
     exclusions: dict[str, str]
     member: dict
     registered: Any
+    revision_link: str | None = field(default=None, repr=False)
 
     @property
     def chunk_ids(self) -> list[str]:
@@ -228,7 +229,16 @@ def _source_map(turn: _Turn, text: str, lo: int, hi: int, chunk_start: int, cid:
     return result
 
 
-def _recovered_placement(workspace, package_id: str, *, moved: bool | None = None) -> dict | None:
+def _package_vault(workspace, package_id):
+    from server.studio.cell_vault import CellVault
+
+    package = workspace.package_summary(package_id)
+    if package and package.get("adopted"):
+        return CellVault(workspace, package["owner_container_id"])
+    return None
+
+
+def _recovered_placement(workspace, package_id: str, *, moved: bool | None = None, vault=None) -> dict | None:
     """Resolve a pre-Vault citation only through its committed relocation and exact recovery."""
     from propria_containerkit.membership import fingerprint
     from propria_containerkit.pins import primary_uri
@@ -237,16 +247,11 @@ def _recovered_placement(workspace, package_id: str, *, moved: bool | None = Non
     from server.studio.cell_vault import CellVault
     from server.studio.placement_locations import active_stores, recovered_locations, recovery_key
 
-    package = workspace.package_document(package_id, member_limit=1)
-    if not package or not package.get("adopted"):
+    vault = vault or _package_vault(workspace, package_id)
+    if vault is None or (moved is not None and (package_id in vault.moves) != moved):
         return None
-    cell = package["owner_container_id"]
-    vault = CellVault(workspace, cell)
-    if moved is None:
-        moved = package_id in vault.moves
-    elif (package_id in vault.moves) != moved:
-        return None
-    move = vault.require_completed(package_id) if moved else None
+    cell = vault.cell
+    move = vault.require_completed(package_id) if package_id in vault.moves else None
     rows = workspace._query(
         "SELECT plan_id, relocated_at FROM cs_audit WHERE kind = 'placement_relocation' "
         "AND container_id = $cell AND $package IN package_ids ORDER BY relocated_at DESC LIMIT 1;",
@@ -259,11 +264,10 @@ def _recovered_placement(workspace, package_id: str, *, moved: bool | None = Non
     if (plan["container_id"] != cell or plan["membership_revision"] != vault.revision
             or not plan["publication"] or not store.relocation(rows[0]["plan_id"])):
         raise HTTPException(409, "Reconcile the cited Package with its committed Cell revision before reopening.")
-    bundle = store.membership.bundle(cell, vault.revision)
     recoveries = recovered_locations(store.membership, cell)
     stores = active_stores()
     members = []
-    for association in bundle["included_associations"]:
+    for association in vault.included_associations:
         if association.get("package_id") != package_id:
             continue
         aid, source = association["association_id"], association["source"]
@@ -391,6 +395,25 @@ class ChatPassageSource:
         for candidate in sorted(candidates, key=decision_order, reverse=True):
             yield candidate
 
+    async def _reopening_placement(self, package_id):
+        from server.studio.vault_delivery import member_redirect
+
+        workspace = self.studio.workspace
+        vault = await asyncio.to_thread(_package_vault, workspace, package_id)
+        if vault is None:
+            return None, None
+        move = vault.require_completed(package_id) if package_id in vault.moves else None
+        originals = [m for m in (move or {}).get("members", [])
+                     if m.get("association_ids") and m.get("role") == "original"]
+        lookup = asyncio.to_thread(_recovered_placement, workspace, package_id, vault=vault)
+        if len(originals) != 1:
+            return await lookup, None
+        # Verify the live head alongside the relocation for one unambiguous original.
+        # No bytes are fetched until approval, registration and citation checks pass.
+        item, = originals
+        recovered, link = await asyncio.gather(lookup, member_redirect(move, item["operation"]))
+        return recovered, (item, link.headers["location"])
+
     async def approved(self, package_id: str, *, expected_pin: dict | None = None,
                        reopening: bool = False) -> ApprovedChatSource:
         from contextlib import aclosing
@@ -400,23 +423,29 @@ class ChatPassageSource:
         store_name = configured_platform_store(dict(os.environ))
         if expected_pin and (expected_pin.get("package_id") != package_id or not expected_pin.get("plan_ref")):
             raise HTTPException(409, "The citation is outside the selected Package")
+
         async def current_placement():
             if reopening and expected_pin and self.studio.workspace is not None:
-                recovered = await asyncio.to_thread(_recovered_placement, self.studio.workspace, package_id)
+                recovered, delivery = await self._reopening_placement(package_id)
                 if recovered is not None:
-                    return recovered
-            return await self.placements.read(package_id)
+                    return recovered, delivery
+            return await self.placements.read(package_id), None
+
+        async def registration(plan, member):
+            async with connect_context_store() as store:
+                return await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
 
         async def approvals():
             async with aclosing(self._candidates(package_id, expected_pin)) as rows:
                 candidates = [row async for row in rows]
             # Read only a plan referenced by a real applied decision, never a client-supplied path.
             if reopening and expected_pin and candidates:
-                ref = candidates[0][0]["plan_ref"]
-                return candidates, await asyncio.to_thread(read_plan, store_name, ref, _open_store)
-            return candidates, None
+                first = candidates[0][0]
+                pinned = await asyncio.to_thread(read_plan, store_name, first["plan_ref"], _open_store)
+                return candidates, pinned, await registration(pinned[0], first)
+            return candidates, None, None
 
-        placement, (candidates, pinned_plan) = await asyncio.gather(current_placement(), approvals())
+        (placement, delivery), (candidates, pinned_plan, first_source) = await asyncio.gather(current_placement(), approvals())
         for member, decision in candidates:
             matching = [m for m in placement["members"] if m["path"] == member["path"]]
             if len(matching) != 1:
@@ -433,8 +462,8 @@ class ChatPassageSource:
                 layout = await asyncio.to_thread(submitted_layout, plan, revision, receipt_pin)
             except HandoffInputError:
                 raise HTTPException(409, "The stored plan differs from the approved processing receipt") from None
-            async with connect_context_store() as store:
-                registered = await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
+            registered = (first_source if pinned_plan and member is candidates[0][0]
+                          else await registration(plan, member))
             if (registered is None or registered.unit_id != package_id
                     or registered.provider_version_id != member["b2_version"]
                     or registered.metadata.get("container_id") != placement["container_id"]
@@ -467,7 +496,8 @@ class ChatPassageSource:
                 continue
             chunks = {c["chunk_id"]: c for c in plan["chunks"]}
             exclusions = {c.chunk_id: "left behind in approved P2 plan" for c in layout if c.route_label == "leave_behind"}
-            return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
+            link = delivery[1] if delivery and delivery[0] is original["location_receipt"] else None
+            return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered, link)
         raise ApprovedPlanPending()
 
     async def _vault_original(self, approved):
@@ -488,9 +518,11 @@ class ChatPassageSource:
                 or item["commit"] != member["b2_version"]
                 or CellVault.uri(dict(item, library=move["library"])) != member["source_ref"]):
             raise HTTPException(409, "The approved chat moved during reopening. Refresh the Package.")
-        response = await member_redirect(move, item["operation"])
+        location, approved.revision_link = approved.revision_link, None
+        if not location:
+            location = (await member_redirect(move, item["operation"])).headers["location"]
         async with httpx.AsyncClient(timeout=300) as client:
-            async with client.stream("GET", response.headers["location"]) as stream:
+            async with client.stream("GET", location) as stream:
                 if stream.status_code != 200:
                     raise HTTPException(502, "The Vault could not deliver the pinned conversation.")
                 async for block in stream.aiter_bytes():
