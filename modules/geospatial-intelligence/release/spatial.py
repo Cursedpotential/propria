@@ -1,6 +1,8 @@
-from typing import Literal
+from collections import Counter
+from typing import Any, Literal
 import json, hashlib, math
 from pydantic import Field, TypeAdapter
+from google_timeline import FAMILIES, decode_source, hash_key, timeline_rows
 from registry import Model, Text, Point, Nonnegative, operation
 from quality import instant
 
@@ -38,12 +40,162 @@ def inspect_json(x: Document) -> Inspection:
     )
 
 
+TimelineFamily = Literal["segments", "children", "points", "signals", "profiles", "other"]
+
+
+class TimelineInput(Document):
+    content: str = Field(exclude=True, repr=False)
+    source_locator: Text
+    family: TimelineFamily = "points"
+    offset: int = Field(default=0, ge=0)
+    limit: int = Field(default=25, ge=1, le=200)
+
+
+class TimelineOccurrence(Model):
+    ordinal: int
+    pointer: str
+    occurrence_id: str
+    parent_occurrence_id: str | None
+    kind: str
+    status: Literal["accepted", "rejected", "unsupported", "duplicate"]
+    reasons: list[str]
+    normalized: dict[str, Any] | None
+
+
+class TimelinePage(Model):
+    source_id: str
+    source_locator: str
+    utf8_sha256: str
+    family: TimelineFamily
+    counts: dict[str, dict[str, int]]
+    occurrences: list[TimelineOccurrence]
+    next_offset: int | None
+
+
+@operation(dict(content='{"semanticSegments":[]}', source_locator="provider-export.json"))
+def timeline_extract(x: TimelineInput) -> TimelinePage:
+    """Convert Google on-device Timeline JSON into typed occurrence pages and a family census. Keeps exact source pointers, signed epoch nanoseconds and rejection reasons."""
+    blob = x.content.encode("utf-8")
+    digest = hashlib.sha256(blob).hexdigest()
+    source = dict(
+        source_id=hash_key(x.source_locator, digest),
+        source_sha256=digest,
+        source_locator=x.source_locator,
+    )
+    counts = {family: Counter() for family in FAMILIES}
+    occurrences = []
+    finish = x.offset + x.limit
+    selected = 0
+    for row in timeline_rows(decode_source(blob), source):
+        family = row["family"]
+        counts[family][row["status"]] += 1
+        if family == x.family:
+            if x.offset <= selected < finish:
+                occurrences.append(TimelineOccurrence.model_validate(
+                    {key: row[key] for key in TimelineOccurrence.model_fields}
+                ))
+            selected += 1
+    return TimelinePage(
+        source_id=source["source_id"],
+        source_locator=x.source_locator,
+        utf8_sha256=digest,
+        family=x.family,
+        counts=counts,
+        occurrences=occurrences,
+        next_offset=finish if finish < selected else None,
+    )
+
+
 class Raw(Model):
     locator: Text
     source_sha256: str = Field(pattern="^[0-9a-f]{64}$")
     ordinal: int = Field(ge=0, strict=True)
     fields: dict
     duplicate_of: str | None = None
+
+
+class TileInput(Document):
+    content: str = Field(exclude=True, repr=False)
+    zoom: int = Field(ge=0, le=24, strict=True)
+    x: int = Field(ge=0, strict=True)
+    y: int = Field(ge=0, strict=True)
+
+
+class TileResult(Model):
+    zoom: int
+    x: int
+    y: int
+    bounds: tuple[float, float, float, float]
+    utf8_sha256: str
+    source_feature_count: int
+    tile: dict[str, Any]
+
+
+def tile_latitude(row: int, grid: int) -> float:
+    return math.degrees(math.atan(math.sinh(math.pi * (1 - 2 * row / grid))))
+
+
+@operation(dict(content='{"type":"FeatureCollection","features":[]}', zoom=0, x=0, y=0), "shapely")
+def geojson_tile(x: TileInput) -> TileResult:
+    """Clip an RFC 7946 GeoJSON FeatureCollection to a Web Mercator XYZ tile. Preserves source IDs and properties."""
+    from shapely import orient_polygons
+    from shapely.geometry import box, mapping, shape
+
+    grid = 1 << x.zoom
+    if x.x >= grid or x.y >= grid:
+        raise ValueError("XYZ indices fall outside the zoom grid")
+    bounds = (
+        x.x * 360 / grid - 180, tile_latitude(x.y + 1, grid),
+        (x.x + 1) * 360 / grid - 180, tile_latitude(x.y, grid),
+    )
+    clipping_area = box(*bounds)
+    supplied = json.loads(x.content)
+    if not isinstance(supplied, dict) or supplied.get("type") != "FeatureCollection":
+        raise ValueError("Supply a GeoJSON FeatureCollection")
+    if "crs" in supplied or not isinstance(supplied.get("features"), list):
+        raise ValueError("Supply RFC 7946 longitude/latitude features without a custom CRS")
+    features = []
+    for ordinal, feature in enumerate(supplied["features"]):
+        if not isinstance(feature, dict) or feature.get("type") != "Feature":
+            raise ValueError(f"Invalid feature at /features/{ordinal}")
+        geometry = feature.get("geometry")
+        properties = feature.get("properties")
+        if properties is not None and not isinstance(properties, dict):
+            raise ValueError(f"Invalid properties at /features/{ordinal}/properties")
+        if geometry is None:
+            continue
+        original = shape(geometry)
+        if not original.is_valid or original.is_empty:
+            raise ValueError(f"Invalid or empty geometry at /features/{ordinal}/geometry")
+        pieces = [original]
+        while pieces:
+            part = pieces.pop()
+            if hasattr(part, "geoms"):
+                pieces.extend(part.geoms)
+            elif part.geom_type == "Polygon":
+                pieces.extend([part.exterior, *part.interiors])
+            else:
+                coords = list(part.coords)
+                if any(not (-180 <= lng <= 180 and -90 <= lat <= 90) for lng, lat, *_ in coords):
+                    raise ValueError(f"Out-of-range coordinate at /features/{ordinal}/geometry")
+                if any(abs(a[0] - b[0]) > 180 for a, b in zip(coords, coords[1:])):
+                    raise ValueError(f"Split antimeridian segments at /features/{ordinal}/geometry")
+        clipped = original.intersection(clipping_area)
+        if not clipped.is_empty:
+            item = {
+                "type": "Feature",
+                "geometry": mapping(orient_polygons(clipped)),
+                "properties": properties,
+            }
+            if "id" in feature:
+                item["id"] = feature["id"]
+            features.append(item)
+    return TileResult(
+        zoom=x.zoom, x=x.x, y=x.y, bounds=bounds,
+        utf8_sha256=hashlib.sha256(x.content.encode("utf-8")).hexdigest(),
+        source_feature_count=len(supplied["features"]),
+        tile={"type": "FeatureCollection", "features": features},
+    )
 
 
 class Mapping(Model):

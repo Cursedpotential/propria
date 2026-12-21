@@ -20,6 +20,8 @@ t = geo.clock(a="2020-01-01T00:00:59.9Z", b="2020-01-01T00:01:00.1Z")
 
 The interpreter supports named calls, assignment, simple literals, lists, dictionaries, projection and a final expression. Maximum 20 statements and 32,768 characters. Split large batches when the response exceeds the size limit. No imports or general Python evaluation. Use `geo.skill(name="geomaster")` for instructions, then `geo.read(path="references/science.md")` for guidance. Follow next_offset for long pages.
 
+Use `timeline_extract` to page through Google Timeline occurrences with source pointers. Use `geojson_tile` to prepare one clipped XYZ GeoJSON layer. Bind the input text through `vars` in longer programs. See the [Timeline conversion guide](references/google-timeline-conversion.md), [tile guide](references/xyz-geojson-tiles.md) and [database interoperability guide](references/postgis-surrealdb-interoperability.md).
+
 ## Reproduce
 
 Run `uv run --frozen --all-extras python -m pytest -v`. Generate the current catalog with `uv run --frozen --all-extras python geo.py --catalog`. Examples use synthetic data. Preserve original bytes independently. See [contracts](references/contracts.md), [quality](references/behavioral-pattern-analytics.md), [database](references/database.md), [display](references/geojson-optimization.md), [science](references/science.md) and [provenance](NOTICE.md).

@@ -24,7 +24,7 @@ Lat = Annotated[Num, Field(ge=-90, le=90)]
 Point = tuple[Lon, Lat]
 Sample = tuple[Lon, Lat, Num]
 Text = Annotated[str, Field(min_length=1, pattern=r"\S")]
-RELEASE = "1.0.3"
+RELEASE = "1.0.4"
 OPS = {}
 EXTRAS = {
     "pyproj": "spatial",
