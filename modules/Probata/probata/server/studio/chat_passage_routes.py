@@ -341,7 +341,7 @@ def passage_router(studio) -> APIRouter:
             container_id=approved.registered.metadata["container_id"],
         )
 
-    @router.post("/{package_id}/passages/extraction-snapshot", status_code=204, include_in_schema=False)
+    @router.post("/{package_id}/passages/extraction-snapshot", status_code=204, response_model=None, include_in_schema=False)
     async def extraction_snapshot(package_id: str, body: ExtractionSnapshotRequest) -> None:
         if not cache_enabled():
             raise HTTPException(503, "The private extraction cache is unavailable")
