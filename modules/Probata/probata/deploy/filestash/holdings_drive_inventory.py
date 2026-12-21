@@ -16,41 +16,40 @@ from provider_dav_auth import configured_mounts
 def inventory(binding, secrets, observed_at, *, limit=None):
     root = DriveRoot(credential(secrets, binding), binding["folder_id"], binding.get("managed_directories", ()))
     counts = Counter()
-    pending = [((), iter(root._children(root.folder_id)))]
+    pending = [((), root.folder_id)]
     while pending:
-        directory, rows = pending[-1]
-        item = next(rows, None)
-        if item is None:
-            pending.pop()
-            continue
-        name = item["name"]
-        if not name or name in (".", "..") or any(c in name for c in "/\\\0") or len(directory) >= 32:
-            counts["unaddressable"] += 1
-            continue
-        path = (*directory, name)
-        if item["mimeType"] == DRIVE_FOLDER:
-            pending.append((path, iter(root._children(item["id"]))))
-            counts["folders"] += 1
-            continue
-        counts["files_seen"] += 1
-        revision = item.get("headRevisionId")
-        if not revision or not item.get("capabilities", {}).get("canDownload") or item.get("size") is None:
-            counts["without_exact_download"] += 1
-            continue
-        checksum = item.get("sha256Checksum", "")
-        if not re.fullmatch(r"[a-f0-9]{64}", checksum):
-            counts["without_provider_digest"] += 1
-            continue
-        counts["pinned"] += 1
-        yield {"kind": "file", "provider": binding["provider"], "account": binding["account"],
-               "root": binding["root"], "native_id": item["id"], "native_version": revision,
-               "locator": "/".join(filter(None, (binding["locator_prefix"].rstrip("/"), *path))),
-               "size": int(item["size"]), "media_type": item["mimeType"], "observed_at": observed_at,
-               "digests": [{"algorithm": "sha256", "scope": "full", "source": "drive_file_metadata",
-                            "value": checksum, "verified": True}]}
-        if limit is not None and counts["pinned"] >= limit:
-            break
-    yield {"kind": "summary", "complete": not pending, "counts": dict(counts)}
+        directory, folder_id = pending.pop()
+        # Finish this listing before opening another folder to release its metadata pages.
+        for item in root._children(folder_id):
+            name = item["name"]
+            if not name or name in (".", "..") or any(c in name for c in "/\\\0") or len(directory) >= 32:
+                counts["unaddressable"] += 1
+                continue
+            path = (*directory, name)
+            if item["mimeType"] == DRIVE_FOLDER:
+                pending.append((path, item["id"]))
+                counts["folders"] += 1
+                continue
+            counts["files_seen"] += 1
+            revision = item.get("headRevisionId")
+            if not revision or not item.get("capabilities", {}).get("canDownload") or item.get("size") is None:
+                counts["without_exact_download"] += 1
+                continue
+            checksum = item.get("sha256Checksum", "")
+            if not re.fullmatch(r"[a-f0-9]{64}", checksum):
+                counts["without_provider_digest"] += 1
+                continue
+            counts["pinned"] += 1
+            yield {"kind": "file", "provider": binding["provider"], "account": binding["account"],
+                   "root": binding["root"], "native_id": item["id"], "native_version": revision,
+                   "locator": "/".join(filter(None, (binding["locator_prefix"].rstrip("/"), *path))),
+                   "size": int(item["size"]), "media_type": item["mimeType"], "observed_at": observed_at,
+                   "digests": [{"algorithm": "sha256", "scope": "full", "source": "drive_file_metadata",
+                                "value": checksum, "verified": True}]}
+            if limit is not None and counts["pinned"] >= limit:
+                yield {"kind": "summary", "complete": False, "counts": dict(counts)}
+                return
+    yield {"kind": "summary", "complete": True, "counts": dict(counts)}
 
 
 def main():

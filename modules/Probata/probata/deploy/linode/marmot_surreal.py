@@ -8,6 +8,8 @@ from urllib.parse import quote, urlsplit
 
 import httpx
 
+from server.analysis.surreal_client import AnalysisDBQueryError, load_analysis_db_config, query_sql_sync
+
 
 IDENTIFIER = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
 ZONE = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
@@ -29,34 +31,32 @@ def secret(path):
     return value
 
 
-def surreal_info(client, base, auth, scope, statements):
-    response = client.post(
-        base + "/sql", auth=auth,
-        headers={"Surreal-NS": scope["namespace"], "Surreal-DB": scope["database"],
-                 "Accept": "application/json", "Content-Type": "text/plain"},
-        content=";\n".join(statements) + ";",
-    )
-    response.raise_for_status()
-    replies = response.json()
-    if (not isinstance(replies, list) or len(replies) != len(statements)
-            or any(r.get("status") != "OK" or not isinstance(r.get("result"), dict) for r in replies)):
+def surreal_info(connection, statements):
+    replies = query_sql_sync(";\n".join(statements) + ";", config=connection)
+    if len(replies) != len(statements) or any(not isinstance(reply, dict) for reply in replies):
         raise ValueError("SurrealDB did not return all requested schema metadata")
-    return [r["result"] for r in replies]
+    return replies
 
 
-def table_assets(client, connection, scope):
+def table_assets(scope):
     namespace, database, zone = (scope[key] for key in ("namespace", "database", "zone"))
     if not (IDENTIFIER.fullmatch(namespace) and IDENTIFIER.fullmatch(database) and ZONE.fullmatch(zone)):
         raise ValueError("Invalid configured SurrealDB scope or Marmot zone")
-    base = origin(connection["url"])
-    auth = (connection["username"], secret(connection["password_file"]))
-    info, = surreal_info(client, base, auth, scope, ["INFO FOR DB STRUCTURE"])
+    connection = load_analysis_db_config(
+        convention=scope.get("credential_convention"),
+        default_namespace=namespace,
+        default_database=database,
+    )
+    origin(connection.http_url)
+    if (connection.namespace, connection.database) != (namespace, database):
+        raise ValueError("The shared SurrealDB connection points to another scope")
+    info, = surreal_info(connection, ["INFO FOR DB STRUCTURE"])
     tables = sorted(table["name"] for table in info["tables"])
     if any(not IDENTIFIER.fullmatch(name) for name in tables):
         raise ValueError("A discovered SurrealDB table name requires explicit identifier support")
     for start in range(0, len(tables), 20):
         names = tables[start:start + 20]
-        descriptions = surreal_info(client, base, auth, scope, [f"INFO FOR TABLE {name} STRUCTURE" for name in names])
+        descriptions = surreal_info(connection, [f"INFO FOR TABLE {name} STRUCTURE" for name in names])
         for name, description in zip(names, descriptions, strict=True):
             fields = {field["name"]: str(field.get("kind") or "any") for field in description["fields"]}
             qualified = f"{namespace}.{database}.{name}"
@@ -80,7 +80,7 @@ def sync(config):
     else:
         headers = {"Authorization": "Bearer " + secret(marmot["access_token_file"])}
     with httpx.Client(follow_redirects=False, timeout=25, trust_env=False) as client:
-        assets = [asset for scope in config["targets"] for asset in table_assets(client, config["surreal"], scope)]
+        assets = [asset for scope in config["targets"] for asset in table_assets(scope)]
         if len({asset["mrn"] for asset in assets}) != len(assets):
             raise ValueError("The configured SurrealDB targets overlap")
         for asset in assets:
@@ -114,3 +114,5 @@ if __name__ == "__main__":
         raise SystemExit(f"Catalog synchronization stopped at HTTP {error.response.status_code}") from None
     except httpx.RequestError as error:
         raise SystemExit(f"Catalog synchronization stopped: {type(error).__name__}") from None
+    except AnalysisDBQueryError as error:
+        raise SystemExit(f"SurrealDB schema read stopped (HTTP status {error.status_code})") from None
