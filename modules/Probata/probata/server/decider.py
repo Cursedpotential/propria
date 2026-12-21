@@ -28,6 +28,7 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/me$",
     r"^/v1/search(?:/(?:precision|context|ontology-classes(?:/[^/]+)?))?$",
     r"^/v1/review/",
+    r"^/v1/analysis/behavior/stretch-reviews/",
     r"^/v1/chat-model-settings(?:/(?:catalog|prompts|test))?$",
     r"^/v1/extraction/runs(?:/[^/]+)?$",
     r"^/v1/runs/[^/]+/(continue|abort|review-actions)$",
