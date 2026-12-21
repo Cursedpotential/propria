@@ -109,6 +109,62 @@ def register_file_browser(app: FastAPI, env) -> None:
             raise HTTPException(404, "Unknown storage location")
         return name
 
+    async def selection(request, items, *, apply=False):
+        """Preview remote picks. Only explicitly linked native roots may supply move pins."""
+        if not any(i["root_id"].startswith(PREFIX) for i in items):
+            return None
+        owner(request)
+        root = items[0]["root_id"]
+        if any(i["root_id"] != root for i in items):
+            raise HTTPException(422, "Choose one storage location per Package.")
+        settings = config()
+        name = await root_path(settings, root)
+        paths = sorted({"/".join(_segments(i["path"])) for i in items})
+        if not paths or not paths[0]:
+            raise HTTPException(422, "Select a file or folder inside the location.")
+        linked = settings.get("selection_roots", {}).get(name)
+        if apply and not linked:
+            raise HTTPException(409, f"{name} is available for selection. Connect its versioned source before moving this Package.")
+
+        from propria_containerkit.selection import LIST_LIMIT, _common_folder
+
+        chosen = [p for p in paths if not any(p.startswith(q + "/") for q in paths)]
+        folder = _common_folder(chosen)
+        files, listings = {}, {}
+        pending = list(reversed(chosen))
+        while pending:
+            path = pending.pop()
+            parent, _, leaf = path.rpartition("/")
+            if parent not in listings:
+                entries = await list_folder(settings, name, *_segments(parent))
+                listings[parent] = {e["name"]: e for e in entries}
+                if len(entries) != len(listings[parent]):
+                    raise HTTPException(409, "Multiple entries share the same name. Select by native identity.")
+            entry = listings[parent].get(leaf)
+            if not entry:
+                raise HTTPException(409, "The selection changed. Refresh the folder and select again.")
+            if entry["kind"] == "dir":
+                children = await list_folder(settings, name, *_segments(path))
+                listings[path] = {e["name"]: e for e in children}
+                if len(listings[path]) != len(children):
+                    raise HTTPException(409, "Multiple entries share the same name. Select by native identity.")
+                pending.extend(path + "/" + e["name"] for e in reversed(children))
+            elif entry["size"] is None:
+                raise HTTPException(409, "The storage provider did not supply a file size.")
+            else:
+                files[path] = entry["size"]
+        if not files:
+            raise HTTPException(422, "The selection contains no files.")
+        if apply:
+            return ([dict(item, root_id=linked) for item in items], files)
+        shown = [{"path": path.removeprefix(folder + "/"), "size": size, "dependent": False}
+                 for path, size in list(files.items())[:LIST_LIMIT]]
+        return {"root_id": root, "folder": folder, "items": items, "files": shown,
+                "include": [path.removeprefix(folder + "/") for path in chosen],
+                "file_count": len(files), "bytes": sum(files.values()), "truncated": len(files) > LIST_LIMIT}
+
+    app.state.browser_selection = selection
+
     @app.get("/api/file-browser/roots")
     async def roots(request: Request):
         owner(request)

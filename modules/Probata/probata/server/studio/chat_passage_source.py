@@ -400,63 +400,74 @@ class ChatPassageSource:
         store_name = configured_platform_store(dict(os.environ))
         if expected_pin and (expected_pin.get("package_id") != package_id or not expected_pin.get("plan_ref")):
             raise HTTPException(409, "The citation is outside the selected Package")
-        placement = None
-        if reopening and expected_pin and self.studio.workspace is not None:
-            placement = await asyncio.to_thread(_recovered_placement, self.studio.workspace, package_id)
-        if placement is None:
-            placement = await self.placements.read(package_id)
-        async with aclosing(self._candidates(package_id, expected_pin)) as rows:
-            async for member, decision in rows:
-                matching = [m for m in placement["members"] if m["path"] == member["path"]]
-                if len(matching) != 1:
-                    continue
-                original = matching[0]
-                plan, revision = await asyncio.to_thread(read_plan, store_name, member["plan_ref"], _open_store)
-                receipt_pin = BrainPlanPin(
-                    platform_store=member.get("approval_store") or plan["platform_store"], matter_id=plan["matter_id"], package_id=package_id,
-                    file_key=member["file_key"], occurrence_id=member["occurrence_id"], version_id=member["version_id"],
-                    generation_id=member["generation_id"], plan_ref=member["plan_ref"],
-                    plan_revision=member["plan_store_revision"], plan_digest=member["plan_digest"],
-                )
-                try:
-                    layout = await asyncio.to_thread(submitted_layout, plan, revision, receipt_pin)
-                except HandoffInputError:
-                    raise HTTPException(409, "The stored plan differs from the approved processing receipt") from None
-                async with connect_context_store() as store:
-                    registered = await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
-                if (registered is None or registered.unit_id != package_id
-                        or registered.provider_version_id != member["b2_version"]
-                        or registered.metadata.get("container_id") != placement["container_id"]
-                        or registered.metadata.get("path") != original["path"]):
-                    raise HTTPException(409, "The native source registration differs from its Studio placement")
-                if (urlsplit(original["source_ref"]).scheme == "seafile"
-                        and registered.source_ref != original["source_ref"]):
-                    previous = original.get("predecessor")
-                    if previous is None:
-                        recovered = await asyncio.to_thread(
-                            _recovered_placement, self.studio.workspace, package_id, moved=True,
-                        )
-                        matches = [m for m in (recovered or {}).get("members", [])
-                                   if m["path"] == original["path"]
-                                   and m["membership_source"] == original["membership_source"]
-                                   and m["location_receipt"] == original["location_receipt"]]
-                        if len(matches) != 1:
-                            continue
-                        previous = matches[0]["predecessor"]
-                    if not _same_source(registered, previous):
+        async def current_placement():
+            if reopening and expected_pin and self.studio.workspace is not None:
+                recovered = await asyncio.to_thread(_recovered_placement, self.studio.workspace, package_id)
+                if recovered is not None:
+                    return recovered
+            return await self.placements.read(package_id)
+
+        async def approvals():
+            async with aclosing(self._candidates(package_id, expected_pin)) as rows:
+                candidates = [row async for row in rows]
+            # Read only a plan referenced by a real applied decision, never a client-supplied path.
+            if reopening and expected_pin and candidates:
+                ref = candidates[0][0]["plan_ref"]
+                return candidates, await asyncio.to_thread(read_plan, store_name, ref, _open_store)
+            return candidates, None
+
+        placement, (candidates, pinned_plan) = await asyncio.gather(current_placement(), approvals())
+        for member, decision in candidates:
+            matching = [m for m in placement["members"] if m["path"] == member["path"]]
+            if len(matching) != 1:
+                continue
+            original = matching[0]
+            plan, revision = pinned_plan or await asyncio.to_thread(read_plan, store_name, member["plan_ref"], _open_store)
+            receipt_pin = BrainPlanPin(
+                platform_store=member.get("approval_store") or plan["platform_store"], matter_id=plan["matter_id"], package_id=package_id,
+                file_key=member["file_key"], occurrence_id=member["occurrence_id"], version_id=member["version_id"],
+                generation_id=member["generation_id"], plan_ref=member["plan_ref"],
+                plan_revision=member["plan_store_revision"], plan_digest=member["plan_digest"],
+            )
+            try:
+                layout = await asyncio.to_thread(submitted_layout, plan, revision, receipt_pin)
+            except HandoffInputError:
+                raise HTTPException(409, "The stored plan differs from the approved processing receipt") from None
+            async with connect_context_store() as store:
+                registered = await store.get_source(plan["matter_id"], member["occurrence_id"], member["version_id"])
+            if (registered is None or registered.unit_id != package_id
+                    or registered.provider_version_id != member["b2_version"]
+                    or registered.metadata.get("container_id") != placement["container_id"]
+                    or registered.metadata.get("path") != original["path"]):
+                raise HTTPException(409, "The native source registration differs from its Studio placement")
+            if (urlsplit(original["source_ref"]).scheme == "seafile"
+                    and registered.source_ref != original["source_ref"]):
+                previous = original.get("predecessor")
+                if previous is None:
+                    recovered = await asyncio.to_thread(
+                        _recovered_placement, self.studio.workspace, package_id, moved=True,
+                    )
+                    matches = [m for m in (recovered or {}).get("members", [])
+                               if m["path"] == original["path"]
+                               and m["membership_source"] == original["membership_source"]
+                               and m["location_receipt"] == original["location_receipt"]]
+                    if len(matches) != 1:
                         continue
-                    original = dict(original, recovery_sha256=previous["recovery_sha256"])
-                elif not _same_source(registered, original):
+                    previous = matches[0]["predecessor"]
+                if not _same_source(registered, previous):
                     continue
-                pin = {"package_id": package_id, "occurrence_id": receipt_pin.occurrence_id,
-                       "version_id": receipt_pin.version_id, "generation_id": receipt_pin.generation_id,
-                       "plan_ref": receipt_pin.plan_ref, "plan_revision": revision, "plan_digest": receipt_pin.plan_digest,
-                       "archive_member": registered.metadata.get("archive_member") or ""}
-                if expected_pin and expected_pin != pin:
-                    continue
-                chunks = {c["chunk_id"]: c for c in plan["chunks"]}
-                exclusions = {c.chunk_id: "left behind in approved P2 plan" for c in layout if c.route_label == "leave_behind"}
-                return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
+                original = dict(original, recovery_sha256=previous["recovery_sha256"])
+            elif not _same_source(registered, original):
+                continue
+            pin = {"package_id": package_id, "occurrence_id": receipt_pin.occurrence_id,
+                   "version_id": receipt_pin.version_id, "generation_id": receipt_pin.generation_id,
+                   "plan_ref": receipt_pin.plan_ref, "plan_revision": revision, "plan_digest": receipt_pin.plan_digest,
+                   "archive_member": registered.metadata.get("archive_member") or ""}
+            if expected_pin and expected_pin != pin:
+                continue
+            chunks = {c["chunk_id"]: c for c in plan["chunks"]}
+            exclusions = {c.chunk_id: "left behind in approved P2 plan" for c in layout if c.route_label == "leave_behind"}
+            return ApprovedChatSource(pin, decision["decision_id"], plan, chunks, exclusions, original, registered)
         raise ApprovedPlanPending()
 
     async def _vault_original(self, approved):
@@ -546,9 +557,13 @@ class ChatPassageSource:
         if not ordinals:
             return [], {}
         turns = {t["ordinal"]: t for t in a.plan["turns"] if t["ordinal"] in ordinals}
-        async with connect_context_store() as store:
-            texts = await read_turn_texts(store, a.plan, turns)
-        docs = await self._original(a, {c["conversation_id"] for c in chunks}, export_hash=export_hash)
+        async def approved_texts():
+            async with connect_context_store() as store:
+                return await read_turn_texts(store, a.plan, turns)
+
+        texts, docs = await asyncio.gather(
+            approved_texts(), self._original(a, {c["conversation_id"] for c in chunks}, export_hash=export_hash),
+        )
         native = {cid: _turns(doc, base) for cid, (doc, base) in docs.items()}
         aliases = {}
         for cid, by_key in native.items():

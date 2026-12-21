@@ -166,6 +166,10 @@ def register_vault_worker(app: FastAPI) -> None:
             except MembershipError as exc:
                 raise HTTPException(exc.status, str(exc)) from exc
             result["activated"] = True
+            job = await index_moved_sms(placement(request), plan["cell"], plan["package"],
+                                        result["operation"], replayed=result["replayed"])
+            if job:
+                result["sms_index"] = job
         return result
 
     async def current_files(request, cell_id, package_id):

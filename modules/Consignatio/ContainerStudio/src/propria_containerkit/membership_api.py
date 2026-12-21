@@ -524,7 +524,7 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         return {"root_id": root_id, "path": rel, "kind": "directory" if local.is_dir() else "file"}
 
     @router.post("/selections/expand", tags=["proposals"])
-    def expand_selection(body: ExpandSelection):
+    async def expand_selection(body: ExpandSelection, request: Request):
         """What a package made from these items holds: the items, a folder's contents and every dependent file.
 
         Output: ``selection.expand`` (``files`` capped for display; ``file_count`` and ``bytes`` complete; each file
@@ -532,16 +532,29 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         2026-11-21.
         """
         from .selection import expand
-        return invoke(expand, roots, [item.model_dump() for item in body.items], hide=root_hide())
+        items = [item.model_dump() for item in body.items]
+        browser = getattr(request.app.state, "browser_selection", None)
+        if browser:
+            result = await browser(request, items)
+            if result is not None:
+                return result
+        return await run_in_threadpool(invoke, expand, roots, items, hide=root_hide())
 
     @router.post("/selections/prepare-apply", tags=["proposals"], response_model=PreparedApply)
-    def prepare_apply_selection(body: PrepareManualApply | PrepareCandidateApply, request: Request):
+    async def prepare_apply_selection(body: PrepareManualApply | PrepareCandidateApply, request: Request):
         """Freeze the full whole-file selection's saved occurrence IDs and versions for direct Apply."""
         from .selection_apply import prepare_apply
 
         subject = owner(request)
-        return invoke(prepare_apply, available(), body.model_dump(), actor=subject, roots=roots,
-                      resolver=source_resolver, hide=root_hide(), gate=gate)
+        data = body.model_dump()
+        browser = getattr(request.app.state, "browser_selection", None)
+        expected = None
+        if browser and "items" in data:
+            mapped = await browser(request, data["items"], apply=True)
+            if mapped is not None:
+                data["items"], expected = mapped
+        return await run_in_threadpool(invoke, prepare_apply, available(), data, actor=subject, roots=roots,
+                                       resolver=source_resolver, hide=root_hide(), gate=gate, expected=expected)
 
     def expand_blocks(request: dict, subject: str) -> dict:
         """Turn each selection block of a block proposal into its stored shape before it is recorded.
