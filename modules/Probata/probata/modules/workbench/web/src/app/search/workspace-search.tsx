@@ -1,7 +1,9 @@
 import { createContext, lazy, Suspense, useContext, useRef, useState, type ReactNode } from "react";
 import { Search } from "lucide-react";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { AppLink } from "@/lib/router-compat";
+import { queryClient } from "@/lib/query-client";
 import { updateSearchParams, type SearchScope } from "@/lib/search-model";
 
 const SearchDialogBody = lazy(async () => {
@@ -51,9 +53,11 @@ export function WorkspaceSearchProvider({ children }: { children: ReactNode }) {
         >
           <DialogTitle>Search workspace</DialogTitle>
           {scope && (
-            <Suspense fallback={<p role="status">Loading search…</p>}>
-              <SearchDialogBody scope={scope} close={close} />
-            </Suspense>
+            <QueryClientProvider client={queryClient}>
+              <Suspense fallback={<p role="status">Loading search…</p>}>
+                <SearchDialogBody scope={scope} close={close} />
+              </Suspense>
+            </QueryClientProvider>
           )}
         </DialogContent>
       </Dialog>

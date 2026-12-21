@@ -14,7 +14,6 @@ import { NewRunDialogProvider } from "@/lib/new-run-dialog-context";
 import { NewRunDialog } from "@/components/runs/new-run-dialog";
 import { RefreshProvider } from "@/lib/refresh-context";
 import { queryClient } from "@/lib/query-client";
-import { WorkspaceSearchProvider } from "@/app/search/workspace-search";
 
 export function AppShell() {
   return (
@@ -27,21 +26,19 @@ export function AppShell() {
               style={{ "--sidebar-width": "14.5rem", "--shell-header-height": "74px" } as React.CSSProperties}
             >
               <TooltipProvider>
-                <WorkspaceSearchProvider>
-                  <Header />
-                  <div className="flex min-h-0 flex-1">
-                    <AppSidebar />
-                    <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-pw-canvas">
-                      <main className="platform-workspace relative flex-1 overflow-auto">
-                        <Outlet />
-                      </main>
-                      <footer className="hidden h-9 shrink-0 items-center justify-between border-t border-pw-border-subtle bg-pw-surface px-5 text-[10px] text-pw-text-muted md:flex">
-                        <span>Probata Workbench</span>
-                        <span>Sources · Activity · Read</span>
-                      </footer>
-                    </div>
+                <Header />
+                <div className="flex min-h-0 flex-1">
+                  <AppSidebar />
+                  <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-pw-canvas">
+                    <main className="platform-workspace relative flex-1 overflow-auto">
+                      <Outlet />
+                    </main>
+                    <footer className="hidden h-9 shrink-0 items-center justify-between border-t border-pw-border-subtle bg-pw-surface px-5 text-[10px] text-pw-text-muted md:flex">
+                      <span>Probata Workbench</span>
+                      <span>Sources · Activity · Read</span>
+                    </footer>
                   </div>
-                </WorkspaceSearchProvider>
+                </div>
                 <Toaster />
                 <NewRunDialog />
               </TooltipProvider>
