@@ -35,12 +35,16 @@ def _member(row: dict) -> dict:
             "shown_version_id": source["source_version_id"]}
 
 
-def _manual(enumeration_id: str, items: list[dict], roots, resolver, hide) -> tuple[dict, list[tuple[str, dict]]]:
+def _manual(enumeration_id: str, items: list[dict], roots, resolver, hide, expected=None) -> tuple[dict, list[tuple[str, dict]]]:
     """Expand once, check each exact B2 object, and build its immutable Studio observation."""
     selection = expand(roots, items, list_limit=None, hide=hide)
     root_id, folder = selection["root_id"], selection["folder"]
     if not selection["files"]:
         raise MembershipError("empty_selection", "The selection contains no available whole files", 422)
+    if expected is not None:
+        actual = {(PurePosixPath(folder) / f["path"]).as_posix(): f["size"] for f in selection["files"]}
+        if actual != expected:
+            raise MembershipError("selection_changed", "Storage contents changed or include unavailable files. Refresh the selection.", 409)
     available = {(PurePosixPath(folder) / file["path"]).as_posix() for file in selection["files"]}
     covered = available | {parent.as_posix() for path in available for parent in PurePosixPath(path).parents}
     for item in selection["items"]:
@@ -157,12 +161,12 @@ def _candidate(store: MembershipStore, enumeration_id: str, candidate_id: str, r
             "package_format": sniffed_format(definition), "members": members}, entries
 
 
-def prepare_apply(ws, request: dict, *, actor: str, roots, resolver, hide, gate) -> dict:
+def prepare_apply(ws, request: dict, *, actor: str, roots, resolver, hide, gate, expected=None) -> dict:
     store = MembershipEnumeration(ws)
 
     def prepare(enumeration_id: str):
         if "items" in request:
-            return _manual(enumeration_id, request["items"], roots, resolver, hide)
+            return _manual(enumeration_id, request["items"], roots, resolver, hide, expected)
         return _candidate(store, enumeration_id, request["candidate_id"], request["proposal_revision"], resolver, gate)
 
     return store.prepare_apply(request, actor=actor, prepare=prepare)
