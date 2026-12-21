@@ -15,4 +15,5 @@ COPY modules/Probata/probata/modules/engine/smsraw/names.json /app/modules/engin
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/
 COPY modules/Probata/probata/server/ /app/server/
+COPY modules/Probata/probata/modules/ConflictAnalysisApp/src/rules/behaviors.yaml /app/modules/ConflictAnalysisApp/src/rules/behaviors.yaml
 COPY modules/Probata/probata/modules/workbench/api/app/ /app/modules/workbench/api/app/

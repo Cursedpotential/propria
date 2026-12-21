@@ -12,6 +12,7 @@ from server.analysis.message_sentiment import (
     RUN_PREFIX, Selection, SelectionError, SourcePin, key, pin_run, read_selection,
 )
 from server.core.llm import LLMError, chat, decide
+from server.analysis.search_intent import meaning_question, supported_choice
 
 DISCOURSE_RECIPE = "initial-message-discourse/v3"
 TARGET_TURNS = 12
@@ -78,7 +79,14 @@ class Stretch(BaseModel):
     outcome: Outcome
 
 
+class MeaningResult(BaseModel):
+    ref: int
+    choice: Literal["match", "excluded", "unclear"]
+    confidence: float | None = None
+
+
 class ClassifiedWindow(Window):
+    meaning_results: list[MeaningResult] = Field(default_factory=list)
     stretches: list[Stretch]
 
 
@@ -91,19 +99,24 @@ class DiscourseReceipt(BaseModel):
     decision_model: str
     inputs: list[SourcePin]
     chunks: list[ClassifiedWindow]
+    applied_rule: dict | None = None
 
 
-def pin_discourse_run(rows: list[dict], model: str, decision_model: str) -> dict:
+def pin_discourse_run(rows: list[dict], model: str, decision_model: str, applied_rule: dict | None = None) -> dict:
     pin = pin_run(rows, model)
     pin["recipe"] = DISCOURSE_RECIPE
     pin["decision_model"] = decision_model
     pin["run_id"] = RUN_PREFIX + key([DISCOURSE_RECIPE, model, decision_model, pin["input_fingerprint"]])
+    if applied_rule:
+        pin["applied_rule"] = applied_rule
+        pin["run_id"] = RUN_PREFIX + key([pin["run_id"], applied_rule["rule_revision"],
+                                           sorted(applied_rule["targets"].items())])
     return pin
 
 
 def _read_pinned(pin: dict) -> list[dict]:
     rows = read_selection(Selection(message_ids=pin["message_ids"]), worker=True)
-    if pin_discourse_run(rows, pin["model"], pin["decision_model"]) != pin:
+    if pin_discourse_run(rows, pin["model"], pin["decision_model"], pin.get("applied_rule")) != pin:
         raise SelectionError("The selected source changed. Select it again.")
     return rows
 
@@ -138,6 +151,7 @@ def plan_message_discourse(pin: dict) -> dict:
             "run_id": pin["run_id"], "recipe": DISCOURSE_RECIPE, "model": pin["model"],
             "thread_id": rows[0]["thread_id"], "cutoff": rows[-1]["said_at"],
             "decision_model": pin["decision_model"],
+            **({"applied_rule": pin["applied_rule"]} if pin.get("applied_rule") else {}),
             "inputs": [
                 SourcePin(**{field: row.get(field) for field in SourcePin.model_fields}).model_dump()
                 for row in rows
@@ -235,9 +249,23 @@ def classify_message_discourse(params: dict) -> dict:
                 "criteria": {choice: choice.replace("-", " ") for choice in get_args(choices)},
             }
 
+    messages = _window_messages(rows, window)
+    target_refs = []
+    if snapshot := pin.get("applied_rule"):
+        rule = snapshot["definition"]
+        positive = rule.get("positive_criteria") or rule.get("description") or rule["name"]
+        for message in messages:
+            ref = message["ref"]
+            mid = rows[ref - 1]["message_id"]
+            if message["scope"] == "target" and mid in snapshot["targets"]:
+                message["direction"] = snapshot["targets"][mid]
+                criterion = meaning_question(positive, rule.get("exclusion_criteria"))
+                criterion["instructions"] = f"TARGET is reference {ref}. " + criterion["instructions"]
+                questions[f"{ref}_meaning"] = criterion
+                target_refs.append(ref)
     try:
         result = decide(
-            pin["decision_model"], json.dumps(_window_messages(rows, window), ensure_ascii=False),
+            pin["decision_model"], json.dumps(messages, ensure_ascii=False),
             questions, timeout=65,
         )
     except LLMError:
@@ -255,4 +283,6 @@ def classify_message_discourse(params: dict) -> dict:
         ]
     except (KeyError, TypeError, ValueError):
         raise RuntimeError("The configured decision model returned invalid choices.") from None
-    return ClassifiedWindow(**window.model_dump(), stretches=stretches).model_dump()
+    meanings = [MeaningResult(ref=ref, choice=supported_choice(answers[f"{ref}_meaning"]),
+                              confidence=answers[f"{ref}_meaning"].get("confidence")) for ref in target_refs]
+    return ClassifiedWindow(**window.model_dump(), stretches=stretches, meaning_results=meanings).model_dump()
