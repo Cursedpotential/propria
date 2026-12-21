@@ -6,12 +6,18 @@ import {
   chatModelProviders,
   chatModelSettingsApi,
   chatModelSettingsKey,
+  chatPassConditions,
+  chatPassWindowDefaults,
+  chatWindowResolutions,
   type ChatModelChoice,
   type ChatModelProvider,
   type ChatModelSettings,
   type ChatPass,
   type ChatPassKind,
   type ChatPassMode,
+  type ChatPassWindow,
+  type ChatPromptCatalog,
+  type ChatWindowResolution,
 } from "@/lib/chat-model-settings";
 
 const tasks = [
@@ -29,6 +35,12 @@ const passLabels = {
   attribution: "Attribution",
 } satisfies Record<ChatPassKind, string>;
 const passOrder = { sentiment: 0, extraction: 1, classification: 2, attribution: 2 };
+const tuningFields = [
+  { key: "temperature", label: "Temperature", min: 0, max: 2, step: "any" },
+  { key: "max_tokens", label: "Maximum output tokens", min: 1, max: 32768, step: 1 },
+  { key: "top_p", label: "Top P", min: 0, max: 1, step: "any" },
+] as const;
+const tuningKeys = new Set<string>(tuningFields.map(({ key }) => key));
 
 function taskLabel(task: string) {
   return tasks.find(([id]) => id === task)?.[1] ?? task;
@@ -62,6 +74,11 @@ function validateSettings(settings: ChatModelSettings) {
     if (!mode.passes.some((pass) => pass.enabled && pass.kind === "extraction")) {
       return `Enable an extraction pass in ${mode.name}.`;
     }
+    for (const { window } of mode.passes) {
+      if (window && (window.overlap ?? 0) >= (window.target_size ?? 1)) {
+        return `Set overlap below the target size in ${mode.name}.`;
+      }
+    }
     for (const pass of mode.passes.filter((item) => item.enabled)) {
       const choice = settings.tasks[pass.task];
       if (!choice?.model) return `Configure the ${taskLabel(pass.task)} task for ${mode.name}.`;
@@ -81,12 +98,14 @@ function PassEditor({
   index,
   taskIds,
   mode,
+  catalog,
   onChange,
 }: {
   pass: ChatPass;
   index: number;
   taskIds: string[];
   mode: ChatPassMode;
+  catalog: ReturnType<typeof usePromptCatalog>;
   onChange: (mode: ChatPassMode) => void;
 }) {
   function change(patch: Partial<ChatPass>) {
@@ -172,42 +191,233 @@ function PassEditor({
           />
         </label>
       </div>
+      <PassPromptEditor pass={pass} catalog={catalog} onChange={change} />
       <details className="space-y-2">
-        <summary>Prompts and parameters</summary>
-        <label className="grid gap-1">
-          System prompt
-          <textarea
-            className={selectClass}
-            rows={4}
-            maxLength={16000}
-            value={pass.system}
-            onChange={(event) => change({ system: event.target.value })}
+        <summary className="cursor-pointer">Source windows and run conditions</summary>
+        <PassWindowEditor pass={pass} onChange={change} />
+      </details>
+      <details className="space-y-2">
+        <summary className="cursor-pointer">Model tuning</summary>
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={pass.repair_json ?? true}
+            onChange={(event) => change({ repair_json: event.target.checked })}
           />
+          Retry malformed JSON once
         </label>
-        <label className="grid gap-1">
-          Prompt
-          <textarea
-            className={selectClass}
-            rows={5}
-            maxLength={16000}
-            value={pass.prompt}
-            onChange={(event) => change({ prompt: event.target.value })}
-          />
-        </label>
-        <p className="text-pw-text-muted">Use {"{{name}}"} in a prompt to insert a variable defined below.</p>
-        <ObjectEditor
-          label="Variables (JSON object of text values)"
-          value={pass.variables}
-          textOnly
-          onChange={(variables) => change({ variables: variables as Record<string, string> })}
-        />
-        <ObjectEditor
-          label="Model parameters (JSON object)"
-          value={pass.parameters}
-          onChange={(parameters) => change({ parameters })}
-        />
+        <ModelTuning value={pass.parameters} onChange={(parameters) => change({ parameters })} />
       </details>
     </fieldset>
+  );
+}
+
+function usePromptCatalog() {
+  return useQuery({
+    queryKey: [...chatModelSettingsKey, "prompts"],
+    queryFn: ({ signal }) => chatModelSettingsApi.prompts(signal),
+    retry: false,
+  });
+}
+
+function inheritedPromptRef(pass: ChatPass, catalog?: ChatPromptCatalog) {
+  if (!catalog) return undefined;
+  const task = pass.task.replaceAll("-", "_");
+  const ref = catalog.task_defaults[`${pass.kind}_${task}`] ?? catalog.task_defaults[task];
+  return catalog.prompts.find((prompt) => prompt.ref === ref && prompt.kind === pass.kind)?.ref;
+}
+
+function PassPromptEditor({
+  pass,
+  catalog,
+  onChange,
+}: {
+  pass: ChatPass;
+  catalog: ReturnType<typeof usePromptCatalog>;
+  onChange: (patch: Partial<ChatPass>) => void;
+}) {
+  const options = catalog.data?.prompts.filter((item) => item.kind === pass.kind) ?? [];
+  const inherited = inheritedPromptRef(pass, catalog.data);
+  const ref = pass.prompt_ref || inherited;
+  const template = options.find((item) => item.ref === ref);
+  const system = template?.system ?? pass.system;
+  const prompt = template?.prompt ?? pass.prompt;
+  const variables = template
+    ? Object.fromEntries(Object.entries(template.variables).map(([key, value]) => [key, pass.variables[key] ?? value]))
+    : pass.variables;
+
+  function preview(text: string) {
+    return text.replace(/\{\{([A-Za-z_][A-Za-z0-9_]{0,63})\}\}/g, (token, key: string) =>
+      Object.hasOwn(variables, key) ? variables[key] : token
+    );
+  }
+
+  return (
+    <details className="space-y-2">
+      <summary className="cursor-pointer">Prompt · {template?.name ?? ref ?? "Inline"}</summary>
+      <label className="grid gap-1">
+        Prompt template
+        <select
+          className={selectClass}
+          value={pass.prompt_ref ?? ""}
+          disabled={!catalog.isSuccess}
+          onChange={(event) => onChange({ prompt_ref: event.target.value || null })}
+        >
+          <option value="">{inherited ? `Task default (${inherited})` : "Inline prompt"}</option>
+          {pass.prompt_ref && !template && <option value={pass.prompt_ref}>{pass.prompt_ref}</option>}
+          {options.map((item) => (
+            <option key={item.ref} value={item.ref}>
+              {item.name} ({item.ref})
+            </option>
+          ))}
+        </select>
+      </label>
+      {catalog.isPending && <p role="status">Loading prompt library…</p>}
+      {catalog.isError && <p role="status">Prompt library unavailable. Retry with Refresh saved settings.</p>}
+      {ref && !template && catalog.isSuccess && <p role="alert">This prompt revision is unavailable.</p>}
+      {!!template?.notes && <p className="text-pw-text-muted">{template.notes}</p>}
+      {!ref && (
+        <>
+          <label className="grid gap-1">
+            System prompt
+            <textarea
+              className={selectClass}
+              rows={4}
+              maxLength={16000}
+              value={pass.system}
+              onChange={(event) => onChange({ system: event.target.value })}
+            />
+          </label>
+          <label className="grid gap-1">
+            Prompt
+            <textarea
+              className={selectClass}
+              rows={5}
+              maxLength={16000}
+              value={pass.prompt}
+              onChange={(event) => onChange({ prompt: event.target.value })}
+            />
+          </label>
+        </>
+      )}
+      <ObjectEditor
+        label={template ? "Template variable overrides (JSON object)" : "Variables (JSON object of text values)"}
+        value={pass.variables}
+        textOnly
+        onChange={(overrides) => onChange({ variables: overrides as Record<string, string> })}
+      />
+      {template && Object.keys(template.variables).length > 0 && (
+        <p className="text-pw-text-muted">Available variables include {Object.keys(template.variables).join(", ")}.</p>
+      )}
+      {(!ref || template) && (
+        <details className="space-y-2">
+          <summary className="cursor-pointer">Prompt preview</summary>
+          <p className="text-pw-text-muted">Source and runtime values are inserted during the run.</p>
+          {!!template?.runtime_variables.length && (
+            <p className="text-pw-text-muted">Runtime inputs include {template.runtime_variables.join(", ")}.</p>
+          )}
+          <div>
+            <div className="font-medium">System</div>
+            <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words">{preview(system)}</pre>
+          </div>
+          <div>
+            <div className="font-medium">Prompt</div>
+            <pre className="max-h-52 overflow-auto whitespace-pre-wrap break-words">{preview(prompt)}</pre>
+          </div>
+        </details>
+      )}
+    </details>
+  );
+}
+
+function PassWindowEditor({
+  pass,
+  onChange,
+}: {
+  pass: ChatPass;
+  onChange: (patch: Partial<ChatPass>) => void;
+}) {
+  const window = { ...chatPassWindowDefaults, ...pass.window };
+  const conditions = pass.when ?? [];
+  const numericFields = [
+    ["target_size", window.resolution === "characters" ? "Characters per window" : "Units per window", 1, 12000],
+    ["overlap", "Overlap (units)", 0, Math.max(0, window.target_size - 1)],
+    ["before", "Context before (characters)", 0, 8000],
+    ["after", "Context after (characters)", 0, 8000],
+    ["neighbors", "Neighboring turns", 0, 8],
+    ["context_chars", "Neighbor text limit (characters)", 0, 8000],
+    ["max_batches", "Maximum windows", 1, 64],
+  ] as const satisfies ReadonlyArray<readonly [Exclude<keyof ChatPassWindow, "resolution">, string, number, number]>;
+
+  return (
+    <>
+      <label className="grid gap-1">
+        Resolution
+        <select
+          className={selectClass}
+          value={window.resolution}
+          onChange={(event) =>
+            onChange({ window: { ...window, resolution: event.target.value as ChatWindowResolution } })
+          }
+        >
+          {Object.entries(chatWindowResolutions).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </label>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {numericFields.map(([key, label, min, max]) => (
+          <label className="grid gap-1" key={key}>
+            {label}
+            <input
+              className={selectClass}
+              type="number"
+              min={min}
+              max={max}
+              step={1}
+              required
+              value={Number.isFinite(window[key]) ? window[key] : ""}
+              onInvalid={(event) => event.currentTarget.closest("details")?.setAttribute("open", "")}
+              onChange={(event) => onChange({ window: { ...window, [key]: event.target.valueAsNumber } })}
+            />
+          </label>
+        ))}
+      </div>
+      <fieldset className="space-y-2">
+        <legend className="font-medium">Run when any selected condition matches</legend>
+        <p className="text-pw-text-muted">With no conditions selected, this pass runs for every eligible window.</p>
+        <div className="flex flex-wrap gap-x-4 gap-y-2">
+          {Object.entries(chatPassConditions).map(([key, label]) => {
+            const condition = key as keyof typeof chatPassConditions;
+            const checked = conditions.includes(condition);
+            return (
+              <label key={key} className="flex items-center gap-2">
+                <input
+                  type="checkbox"
+                  checked={checked}
+                  onChange={() =>
+                    onChange({
+                      when: checked ? conditions.filter((value) => value !== condition) : [...conditions, condition],
+                    })
+                  }
+                />
+                {label}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          checked={pass.include_prior ?? false}
+          onChange={(event) => onChange({ include_prior: event.target.checked })}
+        />
+        Include earlier pass results
+      </label>
+    </>
   );
 }
 
@@ -215,11 +425,13 @@ function ObjectEditor({
   label,
   value,
   textOnly = false,
+  reservedKeys,
   onChange,
 }: {
   label: string;
   value: Record<string, unknown>;
   textOnly?: boolean;
+  reservedKeys?: ReadonlySet<string>;
   onChange: (value: Record<string, unknown>) => void;
 }) {
   return (
@@ -243,14 +455,66 @@ function ObjectEditor({
             ) {
               throw new Error("Invalid object");
             }
-            input.setCustomValidity("");
-            onChange(parsed as Record<string, unknown>);
+            const object = parsed as Record<string, unknown>;
+            const reserved = Object.keys(object).find((key) => reservedKeys?.has(key));
+            input.setCustomValidity(reserved ? `Set ${reserved} using its field above.` : "");
+            if (!reserved) onChange(object);
           } catch {
             input.setCustomValidity(textOnly ? "Enter a JSON object with text values." : "Enter a JSON object.");
           }
         }}
       />
     </label>
+  );
+}
+
+function ModelTuning({
+  value,
+  onChange,
+}: {
+  value: Record<string, unknown>;
+  onChange: (parameters: Record<string, unknown>) => void;
+}) {
+  const extra = Object.fromEntries(Object.entries(value).filter(([key]) => !tuningKeys.has(key)));
+  return (
+    <>
+      <div className="grid gap-2 sm:grid-cols-3">
+        {tuningFields.map(({ key, label, min, max, step }) => {
+          const setting = value[key];
+          return (
+            <label className="grid gap-1" key={key}>
+              {label}
+              <input
+                className={selectClass}
+                type="number"
+                min={min}
+                max={max}
+                step={step}
+                placeholder="Provider default"
+                value={typeof setting === "number" ? setting : ""}
+                onInvalid={(event) => event.currentTarget.closest("details")?.setAttribute("open", "")}
+                onChange={(event) => {
+                  const next = { ...value };
+                  const number = event.target.valueAsNumber;
+                  if (Number.isFinite(number)) next[key] = number;
+                  else delete next[key];
+                  onChange(next);
+                }}
+              />
+            </label>
+          );
+        })}
+      </div>
+      <ObjectEditor
+        label="Additional model parameters (JSON object)"
+        value={extra}
+        reservedKeys={tuningKeys}
+        onChange={(parameters) => {
+          const common = Object.fromEntries(Object.entries(value).filter(([key]) => tuningKeys.has(key)));
+          onChange({ ...common, ...parameters });
+        }}
+      />
+    </>
   );
 }
 
@@ -378,6 +642,7 @@ function ModelChoice({
 
 function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citation?: ClaimCitation }) {
   const client = useQueryClient();
+  const promptCatalog = usePromptCatalog();
   const [draft, setDraft] = useState(initial);
   const [selectedMode, setSelectedMode] = useState(initial.active_mode);
   const [newTask, setNewTask] = useState("");
@@ -527,6 +792,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
               index={index}
               taskIds={taskIds}
               mode={mode}
+              catalog={promptCatalog}
               onChange={editMode}
             />
           ))}
@@ -650,6 +916,7 @@ function SettingsForm({ initial, citation }: { initial: ChatModelSettings; citat
             save.reset();
             refresh.mutate();
             void client.invalidateQueries({ queryKey: [...chatModelSettingsKey, "catalog"] });
+            void client.invalidateQueries({ queryKey: [...chatModelSettingsKey, "prompts"] });
           }}
         >
           Refresh saved settings
