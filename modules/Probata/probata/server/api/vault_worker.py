@@ -46,6 +46,53 @@ def completed_move(workspace, cell_id: str, package_id: str) -> dict:
         raise HTTPException(exc.status, str(exc)) from exc
 
 
+async def index_moved_sms(service, cell_id, package_id, operation, *, replayed):
+    """Queue only a newly placed SMS backup. Replaying its receipt reuses the same job."""
+    import base64
+    from datetime import timedelta
+    from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+    from temporalio.exceptions import WorkflowAlreadyStartedError
+
+    from server.api.sms_routes import NAMES, _is_original_backup, _setting, _thread_index, _known_failed_lint
+    from server.studio.sms_source import resolve
+
+    move = await run_in_threadpool(completed_move, service.workspace, cell_id, package_id)
+    if move["operation"] != operation:
+        raise HTTPException(409, "Package move changed before SMS indexing")
+    if not move.get("backup_holder"):
+        return None
+    originals = [m for m in move["members"] if m["role"] == "original" and m["association_ids"]]
+    if len(originals) != 1 or not _is_original_backup(originals[0]["path"].lstrip("/")):
+        return None
+    index_path = str(Path(move["manifest"]["path"]).with_name("threads.json"))
+    if any(m["path"] == index_path for m in move["members"]):
+        return "included"
+    pin = await run_in_threadpool(resolve, service.workspace, cell_id, package=package_id)
+    if pin.proof["operation"] != operation or not pin.key.startswith(_setting("SMSRAW_SOURCE_PREFIX")):
+        raise HTTPException(409, "SMS source changed before indexing")
+    if replayed:
+        if await _thread_index(pin) is not None:
+            return "published"
+        if await _known_failed_lint(pin):
+            raise HTTPException(409, "This backup failed its XML check")
+    source_id = base64.urlsafe_b64encode(pin.key.encode()).decode().rstrip("=")
+    payload = {"source_id": source_id, "cell_id": cell_id, "source_b2_version_id": pin.version,
+               "source_size": pin.size, "source_store": pin.store, "own_lines": [],
+               "backup_holder": pin.proof["holder"]}
+    client = await service.client()
+    job_id = "sms-intake-" + operation
+    try:
+        await client.start_workflow(
+            NAMES["process_workflow"], payload, id=job_id, task_queue=_setting("PROPRIA_VAULT_WORKER_QUEUE"),
+            execution_timeout=timedelta(seconds=int(NAMES["process_seconds"]) + 60),
+            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+        )
+    except WorkflowAlreadyStartedError:
+        pass
+    return job_id
+
+
 def register_vault_worker(app: FastAPI) -> None:
     route = "/v1/studio/cells/{cell_id}/packages/{package_id}/move-receipts"
 
@@ -140,7 +187,12 @@ def register_vault_worker(app: FastAPI) -> None:
             raise HTTPException(409, "Ambiguous Package home")
         folder, = folders
         associations = {row["association_id"]: row["path"] for row in files}
-        return await run_in_threadpool(append, service.workspace, cell_id, package_id, body, revision, folder, associations)
+        result = await run_in_threadpool(append, service.workspace, cell_id, package_id, body, revision, folder, associations)
+        if result["event"] == "completed move" and result["recorded"]:
+            job = await index_moved_sms(service, cell_id, package_id, result["operation"], replayed=result["replayed"])
+            if job:
+                result["sms_index"] = job
+        return result
 
     @app.post(route + "/batch", tags=["studio"], summary="Record one group of retained SMS attachment receipts")
     async def record_parts(cell_id: str, package_id: str, request: Request, body: RetainedEvents) -> dict:
