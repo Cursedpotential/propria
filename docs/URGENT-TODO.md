@@ -167,6 +167,6 @@ These are installation tasks. Repeated gateway names refer to the same installat
 
 ### MCP acceptance priorities • 2026-12-21
 
-- [ ] TASK-291. Restore the SurrealDB workspace launcher and verify that a saved record reopens in the app with the same target selected. The installed launcher sends `open-workspace`; the hosted server publishes `surreal-workspace-open-workspace`. The private server answered on its published name, and the Cloud record still reads back through Code Mode.
+- [x] TASK-291. Restored the SurrealDB workspace launcher. Opened the exact Cloud verification node in ChatGPT, saved a field through the graph editor and read it back through the installed Code Mode tool. [Live acceptance](handoffs/HANDOFF-2026-12-21-geo-runtime-capabilities.md)
 - [ ] TASK-341. Audit Geospatial Intelligence against the original skill and reference corpus and exercise its spatial, temporal and conversion operations for the Geo rebuild. Treat database connectivity as secondary to the skills and executable logic. Leave the retired Geo databases alone and exclude Dawarich from this acceptance check.
 - Defer Court Filing, Docstore, File Toolkit and Agent Workers in this review. Leave shared search to its rebuild.
