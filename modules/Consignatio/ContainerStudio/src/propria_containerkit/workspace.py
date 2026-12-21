@@ -1527,7 +1527,7 @@ class SurrealWorkspace:
                                 {"c": container_id}) or []
         for package_id in package_ids:
             self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_package", package_id)})
-            self._query("DELETE type::thing('package', $p)->tagged; DELETE type::thing('package', $p);", {"p": package_id})
+            self._query("DELETE $r->tagged; DELETE $r;", {"r": self._doc_rid("package", package_id)})
         self._delete_batched("SELECT VALUE id FROM $r->cs_edge", {"r": self._rid("cs_container", container_id)})
         self._delete_batched("SELECT VALUE id FROM cs_occurrence WHERE container_id = $c OR package_id INSIDE $p",
                              {"c": container_id, "p": package_ids})
@@ -1537,7 +1537,7 @@ class SurrealWorkspace:
             self._delete_batched(f"SELECT VALUE id FROM {table} WHERE container_id = $c", {"c": container_id})
         self._delete_batched("SELECT VALUE id FROM cs_proposal WHERE target = $c", {"c": container_id})
         self._delete_batched("SELECT VALUE id FROM cs_package WHERE unit_id INSIDE $p", {"p": package_ids})
-        self._query("DELETE type::thing('container', $c);", {"c": container_id})
+        self._query("DELETE $r;", {"r": self._doc_rid("container", container_id)})
         self._query("DELETE $r;", {"r": self._rid("cs_container", container_id)})
         return {"container_id": container_id, "packages": len(package_ids), "revisions": len(revisions),
                 "kept_files": kept}
