@@ -136,7 +136,7 @@ def source_candidates(opened, citation, run_id, passes=None):
                 "provenance": {"origin": "deterministic_check", "author": recipe, "run": run_id},
             },
         }
-        if stage == 1 and kind in {"assertion", "recollection"}:
+        if kind in {"assertion", "recollection"}:
             accounts[index, left, right] = candidate_id
         elif (index, left, right) in accounts:
             account_id = accounts[index, left, right]
