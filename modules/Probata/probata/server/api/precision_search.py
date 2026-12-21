@@ -299,10 +299,16 @@ def _candidate_text(row: dict[str, Any], request: str = "") -> str:
     def turn(item):
         return {"direction": item.get("direction"), "body": item.get("body")}
 
-    context = [turn(t) for t in row.get("context", []) if t["id"] != row["id"]]
+    # Use the reader's exact order even at thread boundaries and tied timestamps.
+    turns = row.get("context") or []
+    anchor = next((i for i, item in enumerate(turns) if item["id"] == row["id"]), None)
+    context = [] if anchor is None else [
+        {**turn(item), "relative_turn": i - anchor}
+        for i, item in enumerate(turns) if i != anchor
+    ]
     from server.analysis.behavioral.search_review import owner_mention
 
-    target = turn(row)
+    target = {**turn(row), "relative_turn": 0}
     if name := owner_mention(row.get("body") or ""):
         target["account_owner_name_in_target"] = name
     participants = {k: row.get(k) for k in ("sender", "recipients")}
