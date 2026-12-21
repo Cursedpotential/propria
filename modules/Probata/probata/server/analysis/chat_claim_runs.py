@@ -390,6 +390,12 @@ def extract_approved_chat_claims(params: dict) -> dict:
             candidates, supplements, reused, links = _reuse_readings(db, candidates, citation, run_id)
         if recipe != LEGACY:
             _registry_mentions(db, candidates)
+            from server.analysis.chat_person_matches import normalized
+            excluded = (params.get("settings") or {}).get("exclamations", [])
+            for item in candidates:
+                for mention in item["content"]["payload"].get("mentions", []):
+                    if normalized(mention["text"]) in excluded:
+                        mention.update(label="EXCLAMATION", person_ids=[])
         query = _SAVE_TEMPLATE.replace("__PAIR_LINKS__", _LINK_PENDING_PAIRS if links else "")
         if supplements:
             query = query.replace("FOR $item IN $candidates", _ATTACH_REVIEWS + "FOR $item IN $candidates")
@@ -432,11 +438,20 @@ IF $replayed = NONE {
         CREATE ONLY $revision SET item = $claim, item_table = $item_table, rev = $claim_content.rev,
             payload = $claim_content, cause = $revision_cause, decision = $decision;
         IF $item_table IN ['claim', 'recollection', 'interpretation'] {
-            FOR $person IN $people {
-                IF (SELECT VALUE id FROM ONLY $person WHERE review_status = 'approved' AND requires_human_review = false) != NONE {
-                    RELATE $claim->mentions->$person SET status = 'proposed',
-                        basis = 'Registered name in approved source span, identity unconfirmed',
-                        source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
+            FOR $association IN $people {
+                LET $person = $association.ref;
+                LET $approved_person = (SELECT * FROM ONLY $person WHERE review_status = 'approved'
+                    AND requires_human_review = false AND retired=false AND merged_into=NONE);
+                IF $approved_person != NONE {
+                    IF $association.reviewed AND $association.revision = $approved_person.ref_rev {
+                        RELATE $claim->mentions->$person SET status = 'reviewed',
+                            basis = 'Owner reviewed source mention and approved identity revision',
+                            source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
+                    } ELSE IF !$association.reviewed {
+                        RELATE $claim->mentions->$person SET status = 'proposed',
+                            basis = 'Registered name in approved source span, identity unconfirmed',
+                            source_span_refs = $claim_content.source_span_refs, run_ref = $claim_content.run_ref;
+                    };
                 };
             };
         };
@@ -534,10 +549,15 @@ def publication(candidate: dict, candidate_id: str, moment: datetime, decision, 
         revision = record_id("item_revision", [claim, 2])
     payload = candidate["payload"]
     related = payload.get("account_id") if table == "event" else payload.get("event_id")
-    people = {m["person_ids"][0] for m in payload.get("mentions", []) if len(m.get("person_ids", [])) == 1}
+    # Ignore superseded decisions only in this projection. The candidate retains all versions.
+    latest = {(r["start"], r["end"]): r for r in payload.get("person_reviews") or []}
+    people = {m["person_ids"][0] for m in payload.get("mentions", [])
+              if len(m.get("person_ids", [])) == 1 and (m["start"], m["end"]) not in latest}
+    reviewed = {r["person_id"]: r["selected"]["revision"] for r in latest.values() if r["choice"] == "link"}
+    people.update(reviewed)
     return {
         "related": record_id("analysis_candidate", related) if related else None,
-        "people": [record_id("person", person) for person in sorted(people)],
+        "people": [{"ref": record_id("person", person), "revision": reviewed.get(person), "reviewed": person in reviewed} for person in sorted(people)],
         "claim": claim, "item_table": table, "revision": revision, "snapshot": snapshot,
         "prior_revision": record_id("item_revision", [claim, 1]) if prior else None, "prior_content": prior,
         "claim_content": content, "snapshot_content": {"as_of": datetime_value(moment),

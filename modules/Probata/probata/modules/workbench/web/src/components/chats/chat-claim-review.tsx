@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { ChatPersonReview } from "./chat-person-review";
 import { AssessmentCard } from "./claim-assessment-card";
 import { AccountComparisonDraft } from "./account-comparison-draft";
 import { SmsSpecialistReview } from "./sms-specialist-review";
@@ -378,6 +379,7 @@ export function ChatClaimReview({ id }: { id: string }) {
           {row.reading === "reported" && <p>Reported speech. Check who said what before keeping.</p>}
           {row.reading === "implicit_question" && <p>Possible question inferred from uncertainty.</p>}
           {row.account_id && <AppLink href={chatClaimReviewHref(row.account_id)}>Open supporting account</AppLink>}
+          {(row.source_role === "human" || row.source_role === "user") && <ChatPersonReview key={id} id={id} source={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))} />}
           {row.mentions?.map((mention) => (
             <p key={mention.start + ":" + mention.end}>
               {mention.label} · {mention.text} · [{mention.start}, {mention.end})
