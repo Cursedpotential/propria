@@ -7,6 +7,7 @@ worker's queue, so this is what is running, what failed, and why. Cancel is a de
 from __future__ import annotations
 
 import asyncio
+import os
 from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Query, Request
@@ -31,7 +32,9 @@ def register_activity_routes(app: FastAPI) -> None:
         """Workflows on the worker's queue, newest first: ``{items:[{workflow_id, run_id, workflow_type, status, task_queue,
         started_at, closed_at}], truncated}``. ``status`` running, failed (also timed out and terminated) or both."""
         try:
-            parts = [f'TaskQueue="{queue()}"', f"({STATUS_QUERY[status]})"]
+            queues = sorted({q for q in (queue(), os.environ.get("PROPRIA_VAULT_WORKER_QUEUE")) if q})
+            task_queues = " OR ".join(f'TaskQueue="{q}"' for q in queues)
+            parts = [f"({task_queues})", f"({STATUS_QUERY[status]})"]
             if workflow_type:
                 if '"' in workflow_type:
                     raise HTTPException(422, "workflow_type cannot contain a quote")
@@ -49,7 +52,8 @@ def register_activity_routes(app: FastAPI) -> None:
             result = await describe(workflow_id)
         except BridgeError as exc:
             raise HTTPException(exc.http_status, exc.message) from None
-        if result["status"] == "completed" and result["workflow_type"] == "ContainerPlacementWorkflow":
+        if result["status"] == "completed" and result["workflow_type"] in (
+                "ContainerPlacementWorkflow", "cell_vault_placement_workflow"):
             from server.api.cell_apply import operation_receipt
             from server.api.cell_routes import workspace
 

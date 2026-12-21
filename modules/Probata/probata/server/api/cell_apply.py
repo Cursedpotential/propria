@@ -216,6 +216,7 @@ class ApplyMembership(MembershipStore):
         self.selected = {member["observation_id"]: member for member in members}
         self.home = home
         self.expected = expected
+        self.pending = None
 
     def _decision(self, row, *args, **kwargs):
         entry = super()._decision(row, *args, **kwargs)
@@ -269,6 +270,19 @@ class ApplyMembership(MembershipStore):
                                                                              key=lambda row: row["occurrence_id"])})}
 
     def _commit(self, changes, owners, receipt_id, request_digest, actor, **kwargs):
+        if self.pending is not None:
+            head, entries, packages = changes[0]
+            pending = self.pending
+            package_id = pending["package"]
+            actual = sorted((row for row in entries if row["package_id"] == package_id),
+                            key=lambda row: row["association_id"])
+            expected = sorted(pending["associations"], key=lambda row: row["association_id"])
+            if (head["membership_revision"] != pending["base_revision"]
+                    or receipt_id != pending["receipt_id"] or actual != expected
+                    or packages[package_id]["definition"] != pending["definition"]
+                    or fingerprint({"entries": sorted(entries, key=lambda row: row["association_id"]),
+                                    "packages": packages}) != pending["membership_digest"]):
+                raise HTTPException(409, "Membership changed before vault activation")
         if self.expected is not None:
             _, entries, packages = changes[0]
             package_id = "pkg_" + digest_id(receipt_id, "0")
@@ -336,32 +350,6 @@ def _preview_packages(ws, cell_id, selections, actor, prefix, revision, decision
     return {"packages": destinations}
 
 
-def _adopt(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str, *, home: str) -> dict:
-    from propria_containerkit.documents import APPROVER
-
-    command_id = digest_id("cell-apply", cell_id, body.request_key)
-    request_digest = _apply_digest(body)
-    previous = ws._read("cs_meta", command_id)
-    if previous:
-        if previous.get("request_digest") != request_digest:
-            raise HTTPException(409, "Request key already names a different Apply")
-        return previous["context"]
-
-    members = _saved_members(ws, body.members)
-    store = ApplyMembership(ws, members, home=home.rstrip("/") + "/", expected=body.placement_digest)
-    command = _apply_command(cell_id, body, members, int(body.expected_membership_revision), request_digest)
-    result = store.edit(cell_id, command, actor=actor, approved_by=APPROVER)
-    package_id = "pkg_" + digest_id(result["receipt_id"], "0")
-    first_actor = ws._read("cs_audit", result["receipt_id"])["actor"]
-    context = {"package_id": package_id, "cell_id": cell_id, "decision_id": result["receipt_id"],
-               "membership_revision": result["membership_revision"], "actor": first_actor,
-               "members": members}
-    record = {"unit_id": command_id, "kind": "cell_apply", "container_id": cell_id,
-              "request_digest": request_digest, "context": context}
-    _save_once(ws, command_id, record)
-    return context
-
-
 def _save_once(ws: Any, key: str, record: dict) -> None:
     """Create one immutable binding and accept concurrent equal replays."""
     from propria_containerkit.workspace import writes
@@ -378,13 +366,100 @@ def _save_once(ws: Any, key: str, record: dict) -> None:
     create(ws)
 
 
-def _placement_request(ws: Any, context: dict) -> dict:
+def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
+    """Freeze the preview as an exact transfer plan while the Package remains unregistered."""
+    from propria_containerkit.placement import placement_members, placement_storage
     from server.api.cell_routes import _head, _location
 
-    cell_id = context["cell_id"]
-    folder, _ = _location(_head(ws, cell_id))
-    return {"request_key": context["decision_id"], "membership_revision": context["membership_revision"],
-            "container_directory": folder, "package_ids": [context["package_id"]]}
+    request_digest = _apply_digest(body)
+    operation = digest_id("cell-apply", cell_id, body.request_key)
+    key = digest_id("cell-apply-vault-pending", operation)
+    previous = ws._read("cs_meta", key)
+    if previous:
+        if previous.get("request_digest") != request_digest:
+            raise HTTPException(409, "Request key already names a different Apply")
+        return previous["plan"]
+
+    revision = int(body.expected_membership_revision)
+    head = _head(ws, cell_id)
+    folder, location = _location(head)
+    home = location["prefix"].rstrip("/") + "/"
+    members = _saved_members(ws, body.members)
+    store = ApplyMembership(ws, members, home=home)
+    store._check_expected(head, revision)
+    header, entries, packages = store.snapshot(cell_id, revision)
+    decisions = {row["association_id"]: row for row in entries}
+    command = _apply_command(cell_id, body, members, revision, request_digest)
+    receipt_id, _, replay = store._receipt("edit", cell_id, command, actor)
+    if replay:
+        raise HTTPException(409, "This Apply already has a Studio membership receipt")
+    package_head = store._create_package(cell_id, command["edits"][0], receipt_id, 0, decisions, packages, {})
+    package = package_head["unit_id"]
+    destination = store.destination(package, decisions.values(), packages)
+    if body.placement_digest and destination["placement_digest"] != body.placement_digest:
+        raise HTTPException(409, "Destination changed. Review placement again")
+    resolved = {oid: member | {"object_version_id": member["provider_version"]}
+                for oid, member in store.selected.items()}
+    storage = placement_storage(resolved.values())
+    if storage is None:
+        raise HTTPException(409, "Select exact files in an active storage account")
+    associations = [row for row in decisions.values() if row["package_id"] == package]
+    files = placement_members(home, associations, {package: packages[package]["definition"]},
+                              resolved, storage=storage)
+    if not files:
+        raise HTTPException(409, "Placement has no files")
+    plan = {
+        "operation": operation, "cell": cell_id, "package": package,
+        "cell_folder": folder, "home": home, "actor": actor,
+        "base_revision": revision, "base_revision_id": header["unit_id"],
+        "membership_revision": revision + 1, "receipt_id": receipt_id,
+        "request": command, "request_digest": request_digest,
+        "membership_digest": fingerprint({
+            "entries": sorted(decisions.values(), key=lambda row: row["association_id"]),
+            "packages": packages,
+        }),
+        "definition": packages[package]["definition"], "associations": associations,
+        "members": members, "files": files, "destination": destination,
+        "source_storage": storage,
+    }
+    plan["plan_digest"] = fingerprint(plan)
+    _save_once(ws, key, {"kind": "cell_apply_vault_pending", "unit_id": key,
+                        "container_id": cell_id, "package_id": package,
+                        "request_digest": request_digest, "plan": plan})
+    return plan
+
+
+
+def read_pending_vault_apply(ws: Any, operation: str) -> dict | None:
+    row = ws._read("cs_meta", digest_id("cell-apply-vault-pending", operation))
+    if not row or row.get("kind") != "cell_apply_vault_pending":
+        return None
+    plan = row["plan"]
+    if plan["operation"] != operation or fingerprint(
+            {k: v for k, v in plan.items() if k != "plan_digest"}) != plan["plan_digest"]:
+        raise HTTPException(409, "Pending vault plan is inconsistent")
+    return plan
+
+
+def activate_pending_vault_apply(ws: Any, plan: dict) -> dict:
+    """Register only a Package with a previously fsynced, verified completed move."""
+    from propria_containerkit.documents import APPROVER
+    from server.studio.move_journal import pending_snapshot
+
+    vault, expected, activated = pending_snapshot(ws, plan)
+    receipt = vault.moves.get(plan["package"])
+    if not receipt:
+        raise HTTPException(409, "The verified vault receipt is missing")
+    vault._check_move(receipt, set(expected))
+    if activated:
+        return receipt
+    store = ApplyMembership(ws, plan["members"], home=plan["home"],
+                            expected=plan["destination"]["placement_digest"])
+    store.pending = plan
+    result = store.edit(plan["cell"], plan["request"], actor=plan["actor"], approved_by=APPROVER)
+    if result["membership_revision"] != plan["membership_revision"]:
+        raise HTTPException(409, "Vault activation committed a different Cell revision")
+    return receipt
 
 
 def register_cell_apply(app: FastAPI) -> None:
@@ -441,55 +516,64 @@ def register_cell_apply(app: FastAPI) -> None:
 
     @app.post("/v1/cells/{cell_id}/packages", status_code=202, tags=["cells"], operation_id="applyPackage")
     async def apply_package(cell_id: str, body: PackageApplyRequest, request: Request):
-        from propria_containerkit.membership import MembershipError
-        from propria_containerkit.workspace import digest_id
-
-        from server.api.cell_routes import _head, _location, owner, workspace
-        from server.studio.cell_bucket import CellBucket, CellBucketError
+        from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
+        from temporalio.exceptions import WorkflowAlreadyStartedError
+        from server.api.cell_routes import owner, workspace
 
         actor = owner(request)
         ws = workspace(request)
-        head = await asyncio.to_thread(_head, ws, cell_id)
-        _, location = _location(head)
-        service = ApplyPlacement(ws, dict(os.environ))
+        queue = os.environ.get("PROPRIA_VAULT_WORKER_QUEUE")
+        if not queue:
+            raise HTTPException(503, "Cell file worker unavailable")
         try:
-            context = await asyncio.to_thread(_adopt, ws, cell_id, body, actor.subject, home=location["prefix"])
-            pid = context["package_id"]
-            plan_request = _placement_request(ws, context)
-            plan = await service.plan(cell_id, plan_request, context["actor"])
-            if plan["home"].rstrip("/") != location["prefix"].rstrip("/"):
-                raise HTTPException(409, "Placement plan differs from the Cell's stored home")
-            expected = {(m["occurrence_id"], m["version_id"], m["bucket"], m["key"], m["provider_version"], m["size"])
-                        for m in context["members"]}
-            planned = {
-                (source["source_occurrence_id"], source["source_version_id"], item["bucket"],
-                 item["key"], item["b2_version"], item["size"])
-                for item in plan["members"] for source in item["source_refs"]
-            }
-            if expected != planned:
-                raise HTTPException(409, "Placement plan differs from the selected saved source versions")
-            if any(m.get("storage_scheme") != plan.get("storage_scheme") for m in context["members"]):
-                raise HTTPException(409, "Placement plan differs from the selected storage provider")
-            operation_id = plan["plan_id"]
-            await asyncio.to_thread(
-                _save_once, ws, digest_id("cell-apply-operation", operation_id),
-                {"kind": "cell_apply_operation", "operation_id": operation_id, "package_id": pid,
-                 "container_id": cell_id, "context": context, "plan_digest": plan["plan_digest"]},
+            plan = await asyncio.to_thread(pending_vault_apply, ws, cell_id, body, actor.subject)
+            client = await ApplyPlacement(ws, dict(os.environ)).client()
+            await client.start_workflow(
+                "cell_vault_placement_workflow", {"operation_id": plan["operation"]},
+                id=plan["operation"], task_queue=queue,
+                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
             )
-            if plan.get("storage_scheme") != "gdrive" and not plan["status"].get("relocated"):
-                from propria_containerkit.home import write_home
-
-                writer = CellBucket(cell_id, location["prefix"])
-                await asyncio.to_thread(writer.define)
-                outcome = await asyncio.to_thread(write_home, ws, cell_id, writer)
-                if outcome["state"] != "written":
-                    raise HTTPException(502, outcome["error"])
-            await service.start(operation_id, plan["plan_digest"], context["actor"])
+        except WorkflowAlreadyStartedError:
+            pass
         except MembershipError as exc:
             raise HTTPException(exc.status, str(exc)) from exc
-        except CellBucketError as exc:
-            raise HTTPException(502, str(exc)) from exc
-        return {"operation_id": operation_id, "package_id": pid, "decision_id": context["decision_id"]}
+        return {"operation_id": plan["operation"], "package_id": plan["package"],
+                "decision_id": plan["receipt_id"]}
+
+
+def pending_package_receipt(ws: Any, plan: dict) -> dict | None:
+    """Read genuinely activated pending placements through the normal public receipt shape."""
+    from server.studio.cell_vault import CellVault
+    from propria_containerkit.preview import PinnedPreviewUnavailable
+
+    cell, package = plan["cell"], plan["package"]
+    vault = CellVault(ws, cell)
+    try:
+        move = vault.require_completed(package)
+    except PinnedPreviewUnavailable as exc:
+        if exc.status != 409:
+            raise
+        return None
+    if move["membership_revision"] != plan["membership_revision"]:
+        return None
+    by_id = {aid: row for row in move["members"] for aid in row["association_ids"]}
+    sources = {p["observation_id"]: p for p in plan["members"]}
+    members = []
+    for association in plan["associations"]:
+        row = by_id[association["association_id"]]
+        source = sources[association["source"]["observation_id"]]
+        key = row["path"].lstrip("/")
+        members.append({"source_id": source.get("source_id"), "version_id": source["version_id"],
+                        "b2_key": plan["home"] + association["container_relative_path"],
+                        "storage_uri": f"seafile://{move['library']}/{quote(key, safe='/')}",
+                        "storage_scheme": "seafile", "bucket": move["library"], "key": key,
+                        "version": row["commit"], "destination_version": row["commit"],
+                        "sha256": row["sha256"], "size": row["size"]})
+    return {"package_id": package, "cell_id": cell, "pack_path": plan["destination"]["metadata_path"],
+            "membership_revision": str(move["membership_revision"]), "plan_digest": plan["plan_digest"],
+            "receipt_id": move["operation"], "members": members, "placed_at": move["time"],
+            "source_count": len(plan["files"]), "sources_removed": len(plan["files"])}
 
 
 def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) -> dict | None:
@@ -497,6 +581,12 @@ def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) ->
     from propria_containerkit.placement import PlacementStore
     from propria_containerkit.workspace import digest_id
 
+    pending = read_pending_vault_apply(ws, operation_id)
+    if pending:
+        receipt = pending_package_receipt(ws, pending)
+        if completed and receipt is None:
+            raise HTTPException(502, "Completed Apply has no activated vault receipt")
+        return receipt
     marker = ws._read("cs_meta", digest_id("cell-apply-operation", operation_id))
     if not marker or marker.get("kind") != "cell_apply_operation":
         return None
@@ -713,6 +803,11 @@ def _package_operation(ws: Any, package_id: str) -> str | None:
 def package_receipt(ws: Any, cell_id: str, home: str, package_id: str, definition: dict,
                     members: list[dict]) -> dict | None:
     """Resolve the current Package against Studio's committed placement and relocation."""
+    pending = ws._query(
+        "SELECT VALUE plan FROM cs_meta WHERE kind = 'cell_apply_vault_pending' "
+        "AND package_id = $package LIMIT 1;", {"package": package_id})
+    if pending:
+        return pending_package_receipt(ws, pending[0])
     from propria_containerkit.placement import PlacementStore, in_package_folder, package_folder_of
 
     rows = ws._query(
