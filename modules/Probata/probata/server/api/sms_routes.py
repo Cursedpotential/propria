@@ -42,7 +42,7 @@ from server.analysis.surreal_client import (
     query_sdk_async,
 )
 from server.api.sms_native_attachments import companion_mime, companion_path, native_zip_attachment
-from server.api.sms_xml_attachments import read_run_xml_parts, xml_part_response
+from server.api.sms_xml_attachments import indexed_part, read_run_xml_parts, xml_part_response
 from server.temporal_bridge import BridgeError, describe, execute
 
 NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" / "smsraw" / "names.json").read_text())
@@ -77,7 +77,7 @@ NORMALIZED_NATIVE_ATTACHMENT_COLUMNS = (
 )
 NORMALIZED_MESSAGE_COLUMNS = (
     "id, date, body, direction, sender.name ?? sender.canonical_name ?? type::string(sender) AS sender, "
-    "thread.counterparts AS addresses, attachments, type::record('run', raw.run).cell_id AS cell_id, "
+    "thread.counterparts AS addresses, raw AS xml_parent, attachments, type::record('run', raw.run).cell_id AS cell_id, "
     + NORMALIZED_NATIVE_ATTACHMENT_COLUMNS
 )
 NORMALIZED_TIMELINE_COLUMNS = (
@@ -320,6 +320,28 @@ def _attachment_part(part: dict[str, Any], *, normalized: bool) -> tuple[str, st
     return str(mime), str(name or "Attachment")
 
 
+async def _message_sql(*statements):
+    """Read one page and the verified import references in a single SDK request."""
+    rows, *rest, imports = await _sql(
+        *statements,
+        "SELECT run_id, tables, xml_media.parts AS files FROM run WHERE status = 'completed' "
+        "AND xml_media.version != NONE AND xml_media.version = source_b2_version_id "
+        "AND xml_media.size = source_file_size;",
+    )
+    by_record = {}
+    for receipt in imports:
+        table, = receipt["tables"]
+        run = _run_id(receipt["run_id"])
+        for file in receipt["files"]:
+            key = (table, file["message"])
+            by_record.setdefault(key, {}).setdefault((file["sha256"], file["path"]), (run, file))
+    for row in rows:
+        record = row.get("source_record") or row.get("xml_parent") or row.get("id", "")
+        table, _, key = record.partition(":")
+        row["xml_files"] = list(by_record.get((table, key.strip("\u27e8\u27e9")), {}).values())
+    return [rows, *rest]
+
+
 def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: bool) -> dict[str, Any]:
     record = row["id"]
     key = base64.urlsafe_b64encode(record.encode()).decode().rstrip("=")
@@ -349,6 +371,13 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
             **({"href": f"/v1/sms/tables/{table}/attachments/{key}/{index}"} if member else {
                 "storage_class": "a source reference",
             }),
+        })
+    for run, file in row.get("xml_files", []):
+        index = file["index"]
+        attachments.append({
+            "media_id": f"{key}-{run}-{index}", "mime": file["mime_type"],
+            "original_name": file["file_name"], "streamable": True,
+            "href": f"/v1/sms/runs/{run}/attachments/{index}/content",
         })
     body, sender = row.get("body"), row.get("sender")
     if normalized:
@@ -466,7 +495,7 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     ]
     if numbered:
         statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
-    rows, *counts = await _sql(*statements)
+    rows, *counts = await _message_sql(*statements)
     next_cursor = None
     if len(rows) > limit:
         boundary = rows[limit - 1]
@@ -780,7 +809,7 @@ async def _saved_page(app, pin: PinnedBackup, page: int, size: int = 25):
         raise HTTPException(409, "No saved messages for this backup revision")
     holder = pin.proof["holder"]
     table = RAW_TABLE if holder == "matt" else NAMES["holder_raw_tables"][holder]
-    rows, = await _sql(
+    rows, = await _message_sql(
         f"SELECT {RAW_MESSAGE_COLUMNS}, thread_key, contact_name FROM {table} "
         f"WHERE array::intersect(runs, {json.dumps(ids)}) != [] "
         f"ORDER BY date_sort, id LIMIT {size + 1} START {(page - 1) * size}"
@@ -1101,7 +1130,7 @@ def register_sms_routes(app: FastAPI) -> None:
             columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
             predicate, order = f"thread_key = {key}", "date_sort, id"
         predicate = " AND ".join([predicate, *_message_filters(table, start, end, q)])
-        rows, count = await _sql(
+        rows, count = await _message_sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
         )
@@ -1128,7 +1157,7 @@ def register_sms_routes(app: FastAPI) -> None:
         predicate = " AND ".join(filters)
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
         columns, order = f"{columns}, thread_key AS window_thread", "date_sort, id"
-        rows = (await _sql(
+        rows = (await _message_sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"
         ))[0]
         return {
@@ -1290,7 +1319,7 @@ def register_sms_routes(app: FastAPI) -> None:
         run = _run_id(run_id)
         receipts, = await _sql(
             f"SELECT cell_id, package_dir, status, source_b2_address, source_b2_version_id, source_file_size, "
-            f"attachment_count FROM type::record('run', {json.dumps(run)});"
+            f"attachment_count, xml_media FROM type::record('run', {json.dumps(run)});"
         )
         if not receipts:
             return [], None
@@ -1304,6 +1333,15 @@ def register_sms_routes(app: FastAPI) -> None:
             "cell_id", "package_dir", "source_b2_version_id", "source_file_size",
         )):
             return [], None
+        media = receipt.get("xml_media")
+        if (media and media["version"] == receipt["source_b2_version_id"]
+                and media["size"] == receipt["source_file_size"]
+                and [p["index"] for p in media["parts"]] == list(range(len(stored) + 1, count + 1))):
+            files = media["parts"]
+            payload = None
+            if wanted is not None:
+                payload = await indexed_part(app.state.container_studio, receipt, files[wanted - len(stored) - 1])
+            return [dict(p, link=f"/v1/sms/runs/{run}/attachments/{p['index']}/content") for p in files], payload
         table = await run_raw_table(run)
         parents, = await _sql(
             f"SELECT record::id(id) AS message, date, msg_box, address, addrs FROM {table} "
@@ -1323,7 +1361,7 @@ def register_sms_routes(app: FastAPI) -> None:
         """List stored files and any additional parts verified in the original."""
         stored = await _attachments(run_id)
         recovered, _ = await _xml_attachments(run_id, stored)
-        return {"items": [{k: v for k, v in item.items() if k not in ("sha256", "bytes")}
+        return {"items": [{k: v for k, v in item.items() if k not in ("sha256", "bytes", "start", "encoded_size")}
                           for item in [*stored, *recovered]]}
 
     @app.get("/v1/sms/runs/{run_id}/attachments/{index}/content", tags=["sms"], summary="One attachment's file")
