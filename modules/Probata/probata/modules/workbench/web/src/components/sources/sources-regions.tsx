@@ -16,11 +16,7 @@ import type { SelectedItem } from "@/lib/studio-membership-client";
 import { formatSize } from "@/lib/search-model";
 import { INTAKE_PARAMS, studioNodeId } from "@/components/studio/studio-adapter";
 import { useStudioTree } from "@/components/studio/use-studio-tree";
-import {
-  CreateBlocks,
-  PackageMembership,
-  type PackageDraft,
-} from "./create-blocks";
+import { CreateBlocks, PackageMembership, type PackageDraft } from "./create-blocks";
 import { ContainerDetail } from "./container-detail";
 import { ContainersListing } from "./containers-listing";
 import { StudioPackageView, StudioVaultFile } from "@/components/studio/package-view";
@@ -45,8 +41,7 @@ export function SourcesScreen({ active = true }: { active?: boolean } = {}) {
   const containerId = params.get(INTAKE_PARAMS.container);
   const packageId = params.get(PACKAGE_PARAM);
   const requestedMode = params.get(DATA_MODE_PARAM);
-  const mode: DataMode =
-    requestedMode === "cells" || (!requestedMode && containerId) ? "cells" : "browse";
+  const mode: DataMode = requestedMode === "cells" || (!requestedMode && containerId) ? "cells" : "browse";
   const go = (changes: Record<string, string | null>) => navigate.push(intakeWorkspaceHref(params, changes));
   const [visited, setVisited] = useState(() => new Set([mode]));
   if (!visited.has(mode)) setVisited(new Set([...visited, mode]));
@@ -142,24 +137,24 @@ export function SourcesScreen({ active = true }: { active?: boolean } = {}) {
       </header>
       <div className="src-concept" hidden={mode === "cells"}>
         {visited.has("browse") && (
-          <DataBrowse
-            moveRevision={moveRevision}
-            active={active && mode === "browse"}
-            actions={actions}
-          />
+          <DataBrowse moveRevision={moveRevision} active={active && mode === "browse"} actions={actions} />
         )}
         {(drafts.length > 0 || target) && (
           <>
             <section className="src-region src-concept__members" aria-label="Package selection">
               <div className="src-region__bar">
                 <h2>Package</h2>
-                <button type="button" className="pw-button" onClick={() => newDraft([])}>New Package</button>
+                <button type="button" className="pw-button" onClick={() => newDraft([])}>
+                  New Package
+                </button>
               </div>
               <PackageMembership drafts={drafts} onDrafts={setDrafts} openKey={openKey} onOpen={setOpenKey} />
             </section>
             <section className="src-region src-concept__placement" aria-labelledby="src-create-title">
               <div className="src-region__bar">
-                <h2 id="src-create-title" tabIndex={-1}>Cell and placement</h2>
+                <h2 id="src-create-title" tabIndex={-1}>
+                  Cell and placement
+                </h2>
               </div>
               <CreateBlocks
                 onPlaced={() => setMoveRevision((value) => value + 1)}
@@ -277,7 +272,10 @@ function CellsDetail({
 }
 
 function FolderFiles({
-  root, path, onOpen, actions,
+  root,
+  path,
+  onOpen,
+  actions,
 }: {
   root: StudioScanRoot;
   path: string;
@@ -295,13 +293,21 @@ function FolderFiles({
       {listing.isPending && <p role="status">Loading files…</p>}
       {listing.error && (
         <div role="alert" className="studio-error">
-          {listing.error.message} <button type="button" className="pw-button" onClick={() => void listing.refetch()}>Retry</button>
+          {listing.error.message}{" "}
+          <button type="button" className="pw-button" onClick={() => void listing.refetch()}>
+            Retry
+          </button>
         </div>
       )}
       {listing.data && !entries.length && <p className="studio-muted">This folder is empty.</p>}
       {entries.length > 0 && (
         <table className="src-file-table">
-          <thead><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead>
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Size</th>
+            </tr>
+          </thead>
           <tbody>
             {entries.slice(0, visible).map((entry) => {
               const Icon = entry.kind === "dir" ? Folder : File;
@@ -312,8 +318,13 @@ function FolderFiles({
                   <td>
                     <div className="src-file-name">
                       {root.can_adopt !== false && (
-                        <input type="checkbox" aria-label={`Select ${entry.name}`} checked={!!parent || actions.direct(item)}
-                          disabled={!!parent} onChange={(event) => actions.pick(item, event.target.checked)} />
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${entry.name}`}
+                          checked={!!parent || actions.direct(item)}
+                          disabled={!!parent}
+                          onChange={(event) => actions.pick(item, event.target.checked)}
+                        />
                       )}
                       <Icon size={16} aria-hidden="true" />
                       <button type="button" className="studio-link" title={entry.name} onClick={() => onOpen(entry)}>
@@ -329,9 +340,15 @@ function FolderFiles({
         </table>
       )}
       {entries.length > visible && (
-        <button type="button" className="pw-button" onClick={() => setVisible(visible + 100)}>Show more files</button>
+        <button type="button" className="pw-button" onClick={() => setVisible(visible + 100)}>
+          Show more files
+        </button>
       )}
-      {listing.data?.truncated && <p role="status" className="studio-muted">This folder listing was truncated.</p>}
+      {listing.data?.truncated && (
+        <p role="status" className="studio-muted">
+          This folder listing was truncated.
+        </p>
+      )}
     </>
   );
 }
@@ -340,7 +357,15 @@ function treeItem(node: DremioNode): SelectedItem {
   return { root_id: String(node.meta?.root ?? ""), path: String(node.meta?.path ?? "") };
 }
 
-function DataBrowse({ moveRevision, active, actions }: { moveRevision: number; active: boolean; actions: PackageActions }) {
+function DataBrowse({
+  moveRevision,
+  active,
+  actions,
+}: {
+  moveRevision: number;
+  active: boolean;
+  actions: PackageActions;
+}) {
   const title = useId();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
@@ -367,11 +392,13 @@ function DataBrowse({ moveRevision, active, actions }: { moveRevision: number; a
   const initialRoot = active && !rootId ? locations.find((root) => root.exists && root.start_here) : null;
   useEffect(() => {
     if (!initialRoot) return;
-    void navigate.replace(intakeWorkspaceHref(params, {
-      [INTAKE_PARAMS.root]: initialRoot.id,
-      [INTAKE_PARAMS.path]: null,
-      [INTAKE_PARAMS.file]: null,
-    }));
+    void navigate.replace(
+      intakeWorkspaceHref(params, {
+        [INTAKE_PARAMS.root]: initialRoot.id,
+        [INTAKE_PARAMS.path]: null,
+        [INTAKE_PARAMS.file]: null,
+      })
+    );
   }, [initialRoot, navigate, params]);
 
   function folders(node: DremioNode): DremioNode {
@@ -391,33 +418,52 @@ function DataBrowse({ moveRevision, active, actions }: { moveRevision: number; a
   }
 
   const open = (root: string, folder: string, selected: string | null = null) =>
-    void navigate.push(intakeWorkspaceHref(params, {
-      [DATA_MODE_PARAM]: "browse",
-      [INTAKE_PARAMS.root]: root,
-      [INTAKE_PARAMS.path]: folder,
-      [INTAKE_PARAMS.file]: selected,
-    }));
+    void navigate.push(
+      intakeWorkspaceHref(params, {
+        [DATA_MODE_PARAM]: "browse",
+        [INTAKE_PARAMS.root]: root,
+        [INTAKE_PARAMS.path]: folder,
+        [INTAKE_PARAMS.file]: selected,
+      })
+    );
   const parts = path.split("/").filter(Boolean);
   return (
     <>
       <section className="src-region src-concept__picker" aria-labelledby={title} hidden={!active}>
-        <div className="src-region__bar"><h2 id={title}>Locations</h2></div>
+        <div className="src-region__bar">
+          <h2 id={title}>Locations</h2>
+        </div>
         <div className="src-browse__tree">
-          <ResourceTree compact resourceTree={tree.map(folders)} isLoading={roots.isPending && storage.isPending}
+          <ResourceTree
+            compact
+            resourceTree={tree.map(folders)}
+            isLoading={roots.isPending && storage.isPending}
             loadError={!locations.length ? (storage.error ?? roots.error)?.message : undefined}
-            onRetry={() => { void roots.refetch(); void storage.refetch(); }} emptyText="No connected storage."
-            isNodeExpanded={isExpanded} isNodeExpandable={(node) => node.meta?.exists !== false}
-            formatIdFromNode={(node) => node.id} selectedNodeId={selectedId}
+            onRetry={() => {
+              void roots.refetch();
+              void storage.refetch();
+            }}
+            emptyText="No connected storage."
+            isNodeExpanded={isExpanded}
+            isNodeExpandable={(node) => node.meta?.exists !== false}
+            formatIdFromNode={(node) => node.id}
+            selectedNodeId={selectedId}
             handleSelectedNodeChange={(node) => {
               const item = treeItem(node);
               open(item.root_id, item.path);
             }}
-            onToggleExpanded={toggle} loadingItems={loading} pageItems={pages}
+            onToggleExpanded={toggle}
+            loadingItems={loading}
+            pageItems={pages}
             onLoadMore={(node) => setLimits((current) => ({ ...current, [node.id]: (current[node.id] ?? 80) + 80 }))}
-            onRetryLoad={retry} shouldAllowAdd={false} />
+            onRetryLoad={retry}
+            shouldAllowAdd={false}
+          />
         </div>
         {storage.isError && locations.length > 0 && (
-          <button type="button" className="pw-button" onClick={() => void storage.refetch()}>Retry Filestash</button>
+          <button type="button" className="pw-button" onClick={() => void storage.refetch()}>
+            Retry Filestash
+          </button>
         )}
       </section>
       <section className="src-region src-concept__preview src-directory" aria-label="Files" hidden={!active}>
@@ -425,29 +471,50 @@ function DataBrowse({ moveRevision, active, actions }: { moveRevision: number; a
         {currentRoot && (
           <>
             <nav className="src-file-path" aria-label="Folder path">
-              <button type="button" className="studio-link" onClick={() => open(rootId, "")}>{currentRoot.name}</button>
+              <button type="button" className="studio-link" onClick={() => open(rootId, "")}>
+                {currentRoot.name}
+              </button>
               {parts.map((part, i) => (
                 <span key={i}>
                   <span aria-hidden="true">/</span>
-                  <button type="button" className="studio-link" onClick={() => open(rootId, parts.slice(0, i + 1).join("/"))}>
+                  <button
+                    type="button"
+                    className="studio-link"
+                    onClick={() => open(rootId, parts.slice(0, i + 1).join("/"))}
+                  >
                     {part}
                   </button>
                 </span>
               ))}
             </nav>
-            {!currentRoot.exists ? <p role="status">This storage location is unavailable.</p> :
-              file && currentRoot.can_adopt !== false ? (
-                <StudioVaultFile compact key={file} root={rootId} path={file} onClose={() => open(rootId, path)} />
-              ) : file ? (
-                <div className="src-read-only-file">
-                  <strong>{file.split("/").at(-1)}</strong>
-                  <a className="pw-button" href={studioApi.fileBrowserOpen(rootId, file)} target="_blank" rel="noreferrer">Open in Filestash</a>
-                  <button type="button" className="pw-button" onClick={() => open(rootId, path)}>Back to folder</button>
-                </div>
-              ) : (
-                <FolderFiles key={selectedId} root={currentRoot} path={path} actions={actions}
-                  onOpen={(entry) => entry.kind === "dir" ? open(rootId, entry.path) : open(rootId, path, entry.path)} />
-              )}
+            {!currentRoot.exists ? (
+              <p role="status">This storage location is unavailable.</p>
+            ) : file && currentRoot.can_adopt !== false ? (
+              <StudioVaultFile compact key={file} root={rootId} path={file} onClose={() => open(rootId, path)} />
+            ) : file ? (
+              <div className="src-read-only-file">
+                <strong>{file.split("/").at(-1)}</strong>
+                <a
+                  className="pw-button"
+                  href={studioApi.fileBrowserOpen(rootId, file)}
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  Open in Filestash
+                </a>
+                <button type="button" className="pw-button" onClick={() => open(rootId, path)}>
+                  Back to folder
+                </button>
+              </div>
+            ) : (
+              <FolderFiles
+                key={selectedId}
+                root={currentRoot}
+                path={path}
+                actions={actions}
+                onOpen={(entry) => (entry.kind === "dir" ? open(rootId, entry.path) : open(rootId, path, entry.path))}
+              />
+            )}
           </>
         )}
       </section>

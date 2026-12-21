@@ -308,7 +308,10 @@ export const studioApi = {
   fileBrowserOpen: (root: string, path: string) =>
     "/api/studio/api/file-browser/open?" + new URLSearchParams({ root, path }),
   tree: (root: string, path: string, signal?: AbortSignal) =>
-    studioRequest<StudioTreeListing>(`${root.startsWith("filestash:") ? "/file-browser/tree" : "/tree"}?${new URLSearchParams({ root, path })}`, { signal }),
+    studioRequest<StudioTreeListing>(
+      `${root.startsWith("filestash:") ? "/file-browser/tree" : "/tree"}?${new URLSearchParams({ root, path })}`,
+      { signal }
+    ),
   /** Inspect one authorized vault file or archive without a discovered package. */
   vaultFileTree: (root: string, path: string, signal?: AbortSignal) =>
     studioRequest<StudioPackageTree>(`/vault/tree?${new URLSearchParams({ root, path })}`, { signal }),

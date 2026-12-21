@@ -112,7 +112,8 @@ export function CreateBlocks({
   ]);
   const reviewMatches = review?.signature === signature;
   const reviewed = reviewMatches || placement.submitted ? review : null;
-  const createdTarget = reviewed?.cell && createdCells.some((cell) => cell.cell_id === reviewed.target) ? reviewed.target : null;
+  const createdTarget =
+    reviewed?.cell && createdCells.some((cell) => cell.cell_id === reviewed.target) ? reviewed.target : null;
   const containers = new Map(createdCells.map((cell) => [cell.cell_id, cell.name]));
   for (const cell of listing.data?.containers ?? []) {
     containers.set(cell.container_id, cell.label || cell.container_id);
@@ -195,11 +196,14 @@ export function CreateBlocks({
       }));
       const cell = target ? undefined : cellRequest();
       const preview = cell ? await cellOperations.previewNewCellPlacement(cell, packages) : null;
-      const revision = preview?.index_revision ?? (await cellOperations.index(target, new AbortController().signal)).index_revision;
-      const destinations = preview ?? await cellOperations.previewPlacement(target, {
-        expected_membership_revision: revision,
-        packages,
-      });
+      const revision =
+        preview?.index_revision ?? (await cellOperations.index(target, new AbortController().signal)).index_revision;
+      const destinations =
+        preview ??
+        (await cellOperations.previewPlacement(target, {
+          expected_membership_revision: revision,
+          packages,
+        }));
       if (destinations.packages.length !== selections.length) throw new Error("Destination paths are incomplete.");
       setReview({
         target: preview?.cell_id ?? target,
