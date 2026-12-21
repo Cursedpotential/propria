@@ -3,12 +3,38 @@ services:
   litellm:
     image: docker.litellm.ai/berriai/litellm@sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c
     pull_policy: never
-    entrypoint: ["/bin/sh", "/run/propria/litellm-start.sh"]
+    entrypoint: ["litellm", "--config", "/run/propria/litellm.yaml", "--port", "4000", "--host", "0.0.0.0"]
+    environment:
+      CEREBRAS_API_KEY: "${CEREBRAS_API_KEY?required}"
+      DATABASE_URL: "${DATABASE_URL?required}"
+      DISABLE_ADMIN_UI: "${DISABLE_ADMIN_UI?required}"
+      GEMINI_API_KEY_1: "${GEMINI_API_KEY_1?required}"
+      GEMINI_API_KEY_2: "${GEMINI_API_KEY_2?required}"
+      GENERIC_AUTHORIZATION_ENDPOINT: "${GENERIC_AUTHORIZATION_ENDPOINT?required}"
+      GENERIC_CLIENT_ID: "${GENERIC_CLIENT_ID?required}"
+      GENERIC_CLIENT_SECRET: "${GENERIC_CLIENT_SECRET?required}"
+      GENERIC_SCOPE: "${GENERIC_SCOPE?required}"
+      GENERIC_TOKEN_ENDPOINT: "${GENERIC_TOKEN_ENDPOINT?required}"
+      GENERIC_USERINFO_ENDPOINT: "${GENERIC_USERINFO_ENDPOINT?required}"
+      GENERIC_USER_ID_ATTRIBUTE: "${GENERIC_USER_ID_ATTRIBUTE?required}"
+      GENERIC_USER_ROLE_ATTRIBUTE: "${GENERIC_USER_ROLE_ATTRIBUTE?required}"
+      GROQ_API_KEY: "${GROQ_API_KEY?required}"
+      JINA_API_KEY: "${JINA_API_KEY?required}"
+      LITELLM_MASTER_KEY: "${LITELLM_MASTER_KEY?required}"
+      LITELLM_SALT_KEY: "${LITELLM_SALT_KEY?required}"
+      MISTRAL_API_KEY: "${MISTRAL_API_KEY?required}"
+      NVIDIA_NIM_API_KEY: "${NVIDIA_NIM_API_KEY?required}"
+      OLLAMA_API_KEY: "${OLLAMA_API_KEY?required}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY?required}"
+      PROXY_BASE_URL: "${PROXY_BASE_URL?required}"
+      UI_PASSWORD: "${UI_PASSWORD?required}"
+      UI_USERNAME: "${UI_USERNAME?required}"
+      VOYAGE_API_KEY: "${VOYAGE_API_KEY?required}"
     restart: unless-stopped
     ports:
       - "${LITELLM_ORIGIN_ADDRESS:?required}:${LITELLM_ORIGIN_PORT:?required}:4000"
     volumes:
-      - /data/probata/secrets/hetzner/litellm-start.sh:/run/propria/litellm-start.sh:ro
+      - "${LITELLM_CONFIG_FILE:?required}:/run/propria/litellm.yaml:ro"
     extra_hosts:
       - "propria-auth-pg:${LITELLM_DB_RELAY_ADDRESS:?required}"
     healthcheck:
