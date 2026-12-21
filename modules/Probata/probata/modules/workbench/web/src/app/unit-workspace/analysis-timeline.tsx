@@ -26,6 +26,8 @@ import {
   refLabel,
   REVIEW_LABELS,
   REVIEW_STATES,
+  TIMELINE_AXES,
+  TIMELINE_AXIS_LABEL,
   timelineQuery,
   timelineStateHref,
   type TimelineAnchor,
@@ -74,10 +76,11 @@ function useTimelinePage(view: "events" | "claims", state: TimelineUrlState, lim
   });
 }
 
-function windowCaption(state: TimelineUrlState): string {
+function windowCaption(state: TimelineUrlState, view: "events" | "claims" | "places"): string {
   if (state.undated) return "Undated items";
-  if (!state.from && !state.to) return "All dated items, by event time";
-  return `${state.from || "…"} to before ${state.to || "…"}`;
+  const axis = view === "claims" ? TIMELINE_AXIS_LABEL[state.axis] : view === "places" ? "Place start" : "Event time";
+  const range = state.from || state.to ? `${state.from || "…"} to before ${state.to || "…"}` : "All dated items";
+  return `${range}, by ${axis.toLowerCase()}`;
 }
 
 /** Compact Timeline card: event count and month bars for the first page of the selected window. */
@@ -99,7 +102,7 @@ export function AnalysisTimelineSummary() {
   const { bars, axis } = monthBuckets(page.data.items);
   const max = Math.max(1, ...bars);
   const count = `${page.data.items.length}${page.data.truncated ? "+" : ""}`;
-  const caption = `${windowCaption(state)}${page.data.truncated ? ` · bars show the first ${page.data.items.length} only` : ""}`;
+  const caption = `${windowCaption(state, "events")}${page.data.truncated ? ` · bars show the first ${page.data.items.length} only` : ""}`;
   return (
     <div className="pw-summary">
       <div className="pw-timeline">
@@ -156,7 +159,7 @@ export function AnalysisClaimsSummary() {
       <p className="pw-summary-description">
         {claims.length}
         {page.data.truncated ? "+" : ""} attributed claims ·{" "}
-        {state.axis === "said" ? "by statement time" : "by event time"}
+        {state.undated ? "undated by occurrence" : `by ${TIMELINE_AXIS_LABEL[state.axis].toLowerCase()}`}
       </p>
       <ul className="pw-claims">
         {claims.length ? (
@@ -443,13 +446,18 @@ function Filters({
         Undated only
       </button>
       {(section === "claims" || state.kind === "claim") && (
-        <button
-          type="button"
-          aria-pressed={state.axis === "said"}
-          onClick={() => onChange({ axis: state.axis === "said" ? "occurred" : "said" })}
-        >
-          {state.axis === "said" ? "Statement time" : "Event time"}
-        </button>
+        <label>
+          Time axis{" "}
+          <select
+            value={state.axis}
+            disabled={state.undated}
+            onChange={(e) => onChange({ axis: e.target.value as TimelineUrlState["axis"] })}
+          >
+            {TIMELINE_AXES.map((axis) => (
+              <option key={axis} value={axis}>{TIMELINE_AXIS_LABEL[axis]}</option>
+            ))}
+          </select>
+        </label>
       )}
       {section === "timeline" && (
         <button type="button" aria-pressed={state.kind === "claim"}
@@ -471,8 +479,8 @@ function Filters({
           Person key{" "}
           <input
             value={state.subject}
-            placeholder="person_key"
-            onChange={(e) => onChange({ subject: e.target.value.trim().toLowerCase() })}
+            maxLength={160}
+            onChange={(e) => onChange({ subject: e.target.value })}
           />
         </label>
       )}
@@ -553,7 +561,7 @@ export function AnalysisTimelineModule({
       {reviewId && section === "claims" && <ChatClaimReview key={reviewId} id={reviewId} />}
       <Filters section={section} state={state} containerId={containerId} packageId={packageId} onChange={onChange} />
       <p className="pw-summary-description px-5 pt-3">
-        <Icon size={14} aria-hidden="true" /> {windowCaption(state)} · Dates without a time start at midnight ET
+        <Icon size={14} aria-hidden="true" /> {windowCaption(state, view)} · Dates without a time start at midnight ET
       </p>
       {needsSubject ? (
         <div className="px-5 pb-4">

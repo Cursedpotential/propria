@@ -165,12 +165,20 @@ export interface TimelinePage {
   evidence_promoted: false;
 }
 
+export const TIMELINE_AXES = ["occurred", "said", "discovered"] as const;
+export type TimelineAxis = (typeof TIMELINE_AXES)[number];
+export const TIMELINE_AXIS_LABEL: Record<TimelineAxis, string> = {
+  occurred: "Event time",
+  said: "Statement time",
+  discovered: "Discovery time",
+};
+
 /** Filters and window kept in the Workspace URL so a reload or deep link reopens the same read. */
 export interface TimelineUrlState {
   from: string;
   to: string;
   review: ReviewState[];
-  axis: "occurred" | "said";
+  axis: TimelineAxis;
   undated: boolean;
   kind: "event" | "claim" | "place";
   subject: string;
@@ -203,10 +211,10 @@ export function readTimelineState(params: URLSearchParams): TimelineUrlState {
     review: (params.get(KEYS.review) || "")
       .split(",")
       .filter((s): s is ReviewState => REVIEW_STATES.includes(s as ReviewState)),
-    axis: pick(params.get(KEYS.axis), ["occurred", "said"] as const, "occurred"),
+    axis: pick(params.get(KEYS.axis), TIMELINE_AXES, "occurred"),
     undated: params.get(KEYS.undated) === "1",
     kind: pick(params.get(KEYS.kind), ["event", "claim", "place"] as const, "event"),
-    subject: /^[a-z0-9_]{1,128}$/.test(params.get(KEYS.subject) || "") ? params.get(KEYS.subject)! : "",
+    subject: params.get(KEYS.subject) || "",
     lane: pick(params.get(KEYS.lane), ["", "believed", "literal"] as const, ""),
     container: params.get(KEYS.container) || "",
     package: params.get(KEYS.package) || "",
@@ -225,7 +233,7 @@ export function timelineStateHref(
     from: state.from,
     to: state.to,
     review: state.review.join(","),
-    axis: state.axis === "occurred" ? "" : state.axis,
+    axis: patch.axis ?? (params.has(KEYS.axis) ? state.axis : ""),
     undated: state.undated ? "1" : "",
     kind: state.kind === "event" ? "" : state.kind,
     subject: state.subject,
@@ -252,7 +260,7 @@ export function timelineQuery(
   if (state.undated) query.set("kind", kind);
   if (!state.undated && state.from) query.set("from", state.from);
   if (!state.undated && state.to) query.set("to", state.to);
-  if (view === "claims" && state.axis === "said") query.set("axis", "said");
+  if (view === "claims" && !state.undated && state.axis !== "occurred") query.set("axis", state.axis);
   for (const review of state.review) query.append("review", review);
   if (view !== "places" && state.container) query.set("container", state.container);
   if (view !== "places" && state.package) query.set("package", state.package);

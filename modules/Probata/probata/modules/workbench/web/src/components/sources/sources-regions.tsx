@@ -317,7 +317,7 @@ function FolderFiles({
                 <tr key={entry.path}>
                   <td>
                     <div className="src-file-name">
-                      {root.can_adopt !== false && (
+                      {(root.id.startsWith("filestash:") || root.can_adopt !== false) && (
                         <input
                           type="checkbox"
                           aria-label={`Select ${entry.name}`}
