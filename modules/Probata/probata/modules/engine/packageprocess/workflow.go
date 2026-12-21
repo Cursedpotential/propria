@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/Cursedpotential/probata/engine/acquisition"
 	sbvadapter "github.com/Cursedpotential/probata/engine/adapters/sbv"
 	"github.com/Cursedpotential/probata/engine/superindex"
 	enumspb "go.temporal.io/api/enums/v1"
@@ -169,7 +170,7 @@ func packageProcessLegacy(ctx workflow.Context, in ProcessRequest) (Progress, er
 			}
 			defer semaphore.Release(1)
 			child := workflow.WithChildOptions(gctx, workflow.ChildWorkflowOptions{WorkflowID: parentID + "/member/" + strconv.Itoa(i)})
-			request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: i, Member: member, ParentWorkflowID: parentID, ActivityTaskQueue: queue, ContextProductsVersion: in.ContextProductsVersion}
+			request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: i, Member: member, ParentWorkflowID: parentID, ActivityTaskQueue: queue, VaultActivityTaskQueue: in.VaultActivityTaskQueue, ContextProductsVersion: in.ContextProductsVersion}
 			var result MemberUpdate
 			if err := workflow.ExecuteChildWorkflow(child, MemberExtractWorkflowName, request).Get(gctx, &result); err != nil {
 				apply(MemberUpdate{Index: i, Step: StepFailed, Error: failureMessage(err)}, true)
@@ -213,15 +214,16 @@ func packageState(members []MemberProgress) string {
 // A registered member is selected by OccurrenceID and VersionID. A container member that is not registered yet leaves
 // both empty and carries its pins directly: SourceRef, ProviderVersionID (the B2 version) and ByteLength.
 type DetectRequest struct {
-	Subject           string `json:"subject"`
-	MatterID          string `json:"matter_id"`
-	PackageID         string `json:"package_id"`
-	OccurrenceID      string `json:"occurrence_id"`
-	VersionID         string `json:"version_id"`
-	Path              string `json:"path"`
-	SourceRef         string `json:"source_ref,omitempty"`
-	ProviderVersionID string `json:"provider_version_id,omitempty"`
-	ByteLength        int64  `json:"byte_length,omitempty"`
+	Subject           string                   `json:"subject"`
+	MatterID          string                   `json:"matter_id"`
+	PackageID         string                   `json:"package_id"`
+	OccurrenceID      string                   `json:"occurrence_id"`
+	VersionID         string                   `json:"version_id"`
+	Path              string                   `json:"path"`
+	SourceRef         string                   `json:"source_ref,omitempty"`
+	ProviderVersionID string                   `json:"provider_version_id,omitempty"`
+	ByteLength        int64                    `json:"byte_length,omitempty"`
+	VaultMember       *acquisition.VaultMember `json:"vault_member,omitempty"`
 }
 
 // sbvVerifyReceipt is what sbv_verify_context_activity returns.
@@ -269,10 +271,18 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		return update, nil
 	}
 	short := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: shortActivityBudget, RetryPolicy: retry(3, time.Second, 10*time.Second)})
+	var vaultQueue string
+	if in.Member.VaultMember != nil && in.VaultActivityTaskQueue != "" {
+		vaultQueue = in.VaultActivityTaskQueue
+		short = workflow.WithTaskQueue(short, vaultQueue)
+	}
 	report(StepDetecting)
 	var detection Detection
 	detectRequest := DetectRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, OccurrenceID: in.Member.OccurrenceID, VersionID: in.Member.VersionID, Path: in.Member.Path,
 		SourceRef: in.Member.SourceRef, ProviderVersionID: in.Member.B2Version, ByteLength: in.Member.ByteLength}
+	if vaultQueue != "" {
+		detectRequest.VaultMember = in.Member.VaultMember
+	}
 	if in.Pipeline == PipelineReviewsV1 {
 		// E1 path (Claude Code · Opus 5.5 · 2026-11-16): the Activity detects from bytes, resolves the format through
 		// the registry version the parent pinned and derives the source kind; this code only branches on its answer.
@@ -330,12 +340,17 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 		selection.GenerationID = GenerationID(in.PackageID, in.Member.OccurrenceID, in.Member.VersionID, sbvadapter.StreamingParserIdentity(detection.DetectedFormat))
 		update.GenerationID = selection.GenerationID
 		sbvRequest := superindex.NewSBVContextRequest(selection, detection.DetectedFormat)
+		if vaultQueue != "" {
+			sbvRequest.VaultMember = in.Member.VaultMember
+			goLong = workflow.WithTaskQueue(goLong, vaultQueue)
+		}
 		report(StepExtracting)
 		var extracted superindex.SBVContextReceipt
 		if err := workflow.ExecuteActivity(goLong, superindex.SBVExtractContextActivityName, sbvRequest).Get(ctx, &extracted); err != nil {
 			return fail(err)
 		}
 		report(StepVerifying)
+		sbvRequest.VaultMember = nil
 		var verified sbvVerifyReceipt
 		if err := workflow.ExecuteActivity(pythonLong, SBVVerifyActivityName, sbvRequest).Get(ctx, &verified); err != nil {
 			return fail(err)
