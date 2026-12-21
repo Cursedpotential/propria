@@ -7,6 +7,7 @@ import json
 import os
 import re
 from collections.abc import Iterable
+from functools import lru_cache
 
 CACHE_ENV = "CHAT_EXTRACTION_CACHE_URL"
 CONVERSATION_RUN_PREFIX = "chat-conversation-"
@@ -33,6 +34,7 @@ def _cache_key(run_id: str) -> str:
     return f"probata:chat-extraction:v1:{run_id}"
 
 
+@lru_cache(maxsize=1)
 def _client():
     from redis import Redis
 
@@ -55,7 +57,7 @@ def write_snapshot(run_id: str, windows: Iterable[tuple[dict, dict]]) -> None:
         raise ValueError("The pinned chat conversation has no extraction windows")
     cache_key = _cache_key(run_id)
     try:
-        with _client() as client, client.pipeline(transaction=True) as batch:
+        with _client().pipeline(transaction=True) as batch:
             batch.hset(cache_key, mapping=fields)
             batch.expire(cache_key, TTL_SECONDS)
             batch.execute()
@@ -68,8 +70,7 @@ def read_snapshot(run_id: str, citation: dict) -> dict | None:
 
     cache_key = _cache_key(run_id)
     try:
-        with _client() as client:
-            payload = client.hget(cache_key, snapshot_digest(citation))
+        payload = _client().hget(cache_key, snapshot_digest(citation))
     except (RedisError, ValueError):
         raise SnapshotUnavailable("The private extraction cache could not read the conversation") from None
     if payload is None:
@@ -89,7 +90,6 @@ def drop_chat_extraction_snapshot(params: dict) -> dict:
 
     cache_key = _cache_key(params["run_id"])
     try:
-        with _client() as client:
-            return {"removed": client.delete(cache_key)}
+        return {"removed": _client().delete(cache_key)}
     except (RedisError, ValueError):
         raise SnapshotUnavailable("The private extraction cache could not remove the conversation") from None
