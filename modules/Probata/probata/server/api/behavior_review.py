@@ -25,6 +25,8 @@ class HeadReceipt(BaseModel):
     model: str
     revision: str
     calibrated: bool
+    precision: str | None = None
+    artifact_sha256: str | None = None
     scores: dict[str, float] | None = None
     regression: float | None = None
     abstain: str | None = None
@@ -168,7 +170,8 @@ def _run(candidate_id: str, actor: Decider) -> SpecialistReview:
         ]
         receipt = SpecialistReceipt(
             run_id=key([candidate_id, observation["rev"], row["payload"]["message_pins"],
-                        [{name: [m.model, m.revision] for name, m in t.models.items()} for t in receipts]]),
+                        [{name: [m.model, m.revision, m.precision, m.artifact_sha256]
+                          for name, m in t.models.items()} for t in receipts]]),
             observation_revision=observation["rev"], reviewed_description=observation["described_conduct"],
             completed_at=datetime.now(UTC), turns=receipts, gates=gates,
         )
