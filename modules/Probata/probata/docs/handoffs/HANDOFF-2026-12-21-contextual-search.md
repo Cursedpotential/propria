@@ -69,6 +69,16 @@ On 9129cb819, the same question alone in Workbench and the API showed 8 matches,
 
 - [x] Read back native artifacts, full precision baseline and account alias configuration in the serving process.
 - [x] Run the original plain-language search in Workbench without a saved rule and inspect the API receipts.
-- [ ] Verify opening Thread context in the next compiled UI. Opening the nested disclosure on 9129cb819 cleared results. Fix 0de316c65 guards nested events and refreshes the rule menu without resetting search. 04 requested the single combined compile. Do not count a main commit as deployed.
-- [ ] Confirm the worker runtime after the coordinated worker rollout. The existing process returned an empty default model. Workflow-specific pins and earlier receipts are independent.
-- [ ] Evaluate positive wishes, more independent episodes, larger-scope recall and calibrated specialist performance. The two named records and the short candidates do not establish who owns a phone number.
+- [x] Open both thread disclosures in real Workbench 967aff744. Each showed seven messages and retained results.
+- [x] Verify worker 5f5fd5bc4 resolved the same direct OpenRouter Perplexity free route as the API and returned match and excluded for two real controls.
+- [ ] Evaluate independent episodes, direct wishes and calibrated specialist performance. Person attribution still requires independent evidence.
+
+## Task picker continuation
+
+RULINGS. Owner wants fast per-task provider and model choice as availability and prices change. Keep the shared decision default with optional task overrides. No standing paid second opinion was enabled. Selection applies to new requests. Prior workflow pins and mounted native artifacts remain independent.
+
+Evidenced state. Main 7dcca870c implements eight settings using the existing settings revision, d176b5e86 pages lexical retrieval and adds coverage, d0055ee88 distinguishes a report of an earlier act from performing it and labels support scores as uncalibrated. Additional two-route diagnostic on 24 messages held out five ambiguous cases. Both caught four positives. Jev 1.14 made one false match versus four for free Perplexity with one abstention. The selected sample does not establish calibration. Private material remains outside Git. Same question through the existing UI on ten records returned eight candidates including six single-word messages, one unclear and one exclusion. Separate index review covered 54 windows out of 281 screened messages, with 730 incoming among 2419 distinct term hits. Vector recall was unavailable. Coverage remains partial.
+
+UNCOMMITTED. No release branches advanced by this task. Worker candidate cc555193f over 5f5fd5bc4 retains compiled a81346d02. API candidate 8bab28da9 over ae93d8c1d retains all later server changes and uses delivered compiler 0826ae9e3. Archive SHA256 437e7a4374d1d21707c1760884df4a575e8af6763b2a1a6e54a78ba2663614da.
+
+BLOCKED ON OWNER. None. Coordinate with 05 on whole-chat termination before touching service pins. Recheck both latest branches and image inputs. Roll worker first. Verify one free selection, reload, search, exact source spans, counts, inherited SMS provider, and restore original selection. Track TASK-330. No evidence promotion.
