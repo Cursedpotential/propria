@@ -37,3 +37,5 @@ The model supplied 43 interpretations for 29 candidates. Thirty-four attribution
 
 ## Release coordination
 At 11:03 UTC the worker still served 39d419ab6. Messenger controls the next rollout and requested a Coolify hold. Worker branch 8f356a2fa contains the reciprocal link correction on cc992f4a1. The check prompt is on main and prepared locally as da2bc08cc on that worker branch. Confirm the serving pin with Studio before any push. After deployment recheck a fresh owner-selected passage, role flags, the review queue and exact reciprocal links. Keep the historical run receipts unchanged.
+
+Superseding readback at 11:07 UTC. The combined worker 8f356a2fa using compiled 448f969fd finished in Coolify 9okux6fuletpouqqamp1ykld. Loaded the link correction in the running image and reread all 13 reciprocal pairs. Verified the private runtime and compiled digests. Studio still controls subsequent restarts for its selection work. Retain its newer changes when applying 7df38eeed.
