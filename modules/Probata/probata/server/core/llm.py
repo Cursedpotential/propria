@@ -2,7 +2,9 @@
 
 Configuration: ``LITELLM_BASE_URL`` (required) and optional
 ``LITELLM_API_KEY_FILE`` (a file holding the proxy key; read on every call so rotation needs no restart).
-Failures raise ``LLMError`` carrying the proxy's status and body; nothing is retried or swallowed.
+Task settings select a model and either the proxy or the secondary chat
+connection. Credentials stay separate and requests never
+fail over to another provider after an error.
 
 Byline: Claude Code · Opus 5.5 · 2026-10-31 -- replaces the Agno model chain (settings, registry, embedder, reranker).
 """
@@ -47,6 +49,42 @@ def _headers() -> dict[str, str]:
     return headers
 
 
+def _chat_route(provider: str) -> tuple[str, dict[str, str], str]:
+    """Keep credentials bound to their configured endpoint."""
+    if provider == "litellm":
+        return _base_url(), _headers(), "LiteLLM"
+    if provider != "direct":
+        raise LLMError("Unknown chat provider")
+    base = os.getenv("CHAT_DIRECT_BASE_URL", "").strip().rstrip("/")
+    try:
+        url = httpx.URL(base)
+    except httpx.InvalidURL:
+        raise LLMError("Invalid direct chat URL") from None
+    if url.scheme != "https" or not url.host or url.userinfo or url.query or url.fragment:
+        raise LLMError("Configure a direct HTTPS chat base URL without credentials or query")
+    location = os.getenv("CHAT_DIRECT_API_KEY_FILE", "").strip()
+    try:
+        key = (Path(location).read_text(encoding="utf-8") if location
+               else os.getenv("CHAT_DIRECT_API_KEY", "")).strip()
+    except (OSError, UnicodeError):
+        raise LLMError("Direct chat credential file unavailable") from None
+    if not key:
+        raise LLMError("Missing direct chat credential")
+    return base, {"Authorization": f"Bearer {key}"}, "direct"
+
+
+def _chat_params(route: str, params: dict[str, Any]) -> dict[str, Any]:
+    if route != "direct":
+        return params
+    try:
+        options = json.loads(os.getenv("CHAT_DIRECT_OPTIONS", "{}"))
+    except ValueError:
+        raise LLMError("Invalid direct chat options") from None
+    if not isinstance(options, dict) or set(options) - {"chat_template_kwargs", "reasoning", "reasoning_effort"}:
+        raise LLMError("Unsupported direct chat options")
+    return {**options, **params}
+
+
 def _post(path: str, body: dict[str, Any], timeout: float | None) -> dict[str, Any]:
     """POST ``body`` to the proxy and return its JSON object; raise LLMError with status and body on failure."""
     try:
@@ -61,18 +99,24 @@ def _post(path: str, body: dict[str, Any], timeout: float | None) -> dict[str, A
         raise LLMError(f"LiteLLM {path} returned a non-JSON body: {response.text}") from None
 
 
-def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = None, **params: Any) -> str:
+def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = None,
+         route: str = "litellm", **params: Any) -> str:
     """Return the assistant text for a chat completion.
 
-    Inputs: proxy model alias, OpenAI-format messages and extra parameters (temperature, response_format...).
-    Output: the first choice's message content. Side effects: one HTTP call to the proxy.
+    Inputs: model ID, OpenAI-format messages and extra parameters (temperature, response_format...).
+    Output: the first choice's message content. Side effects: one HTTP call to the selected provider.
     Pick this for every text generation; use ``embed`` for vectors.
     """
-    data = _post("/chat/completions", {"model": model, "messages": messages, **params}, timeout)
+    base, headers, provider = _chat_route(route)
     try:
-        return data["choices"][0]["message"]["content"] or ""
-    except (KeyError, IndexError, TypeError):
-        raise LLMError(f"LiteLLM chat response has no message content: {data}") from None
+        response = httpx.post(f"{base}/chat/completions", headers=headers,
+                              json={"model": model, "messages": messages, **_chat_params(route, params)}, timeout=timeout)
+        response.raise_for_status()
+        return response.json()["choices"][0]["message"]["content"] or ""
+    except httpx.HTTPStatusError as error:
+        raise LLMError(f"{provider} chat returned {error.response.status_code}") from None
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as error:
+        raise LLMError(f"{provider} chat failed: {type(error).__name__}") from None
 
 
 def decision_model() -> str:
@@ -161,26 +205,27 @@ async def list_models() -> dict[str, Any]:
     return result
 
 
-async def stream_chat(model: str, messages: list[dict[str, Any]], **params: Any) -> AsyncIterator[dict[str, Any]]:
-    """Stream OpenAI-compatible completion chunks from the configured LiteLLM proxy.
+async def stream_chat(model: str, messages: list[dict[str, Any]], *, route: str = "litellm",
+                      **params: Any) -> AsyncIterator[dict[str, Any]]:
+    """Stream OpenAI-compatible completion chunks from the selected chat route.
 
     Inputs: registered proxy alias, ordered messages and completion parameters.
     Output: JSON chunks, preserving tool call IDs/argument deltas. Effects: one
     async HTTP connection, closed on cancellation. Read rotated key files each call.
     Pick for streaming/tool-aware chat; ``chat`` remains the plain-text sibling.
     """
+    base, headers, provider = _chat_route(route)
     try:
         timeout = httpx.Timeout(connect=15, read=180, write=30, pool=15)
         async with httpx.AsyncClient(timeout=timeout) as client:
             async with client.stream(
                 "POST",
-                f"{_base_url()}/chat/completions",
-                headers=_headers(),
-                json={"model": model, "messages": messages, **params, "stream": True},
+                f"{base}/chat/completions",
+                headers=headers,
+                json={"model": model, "messages": messages, **_chat_params(route, params), "stream": True},
             ) as response:
                 if response.status_code != 200:
-                    body = (await response.aread()).decode("utf-8", errors="replace")
-                    raise LLMError(f"LiteLLM /chat/completions returned {response.status_code}: {body}")
+                    raise LLMError(f"{provider} chat returned {response.status_code}")
                 async for line in response.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -192,12 +237,12 @@ async def stream_chat(model: str, messages: list[dict[str, Any]], **params: Any)
                     try:
                         chunk = json.loads(payload)
                     except ValueError:
-                        raise LLMError("LiteLLM returned an invalid JSON streaming chunk") from None
+                        raise LLMError(f"{provider} returned an invalid JSON streaming chunk") from None
                     if not isinstance(chunk, dict):
-                        raise LLMError("LiteLLM returned a non-object streaming chunk")
+                        raise LLMError(f"{provider} returned a non-object streaming chunk")
                     if chunk.get("error"):
-                        raise LLMError(f"LiteLLM streaming completion failed: {chunk['error']}")
+                        raise LLMError(f"{provider} streaming completion failed")
                     yield chunk
-                raise LLMError("LiteLLM closed the stream before its [DONE] marker; partial response retained")
+                raise LLMError(f"{provider} closed the stream before its [DONE] marker; partial response retained")
     except httpx.HTTPError as error:
-        raise LLMError(f"LiteLLM stream failed: {type(error).__name__}: {error}") from None
+        raise LLMError(f"{provider} stream failed: {type(error).__name__}") from None

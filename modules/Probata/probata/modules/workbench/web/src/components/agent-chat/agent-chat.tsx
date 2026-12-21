@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Bubble, Sender } from "@ant-design/x";
 import XMarkdown from "@ant-design/x-markdown";
 import { ConfigProvider, Select, theme, type ThemeConfig } from "antd";
+import { ChatModelSettingsDialog } from "@/components/chats/chat-model-settings-dialog";
 import { Bot, ChevronRight, Layers3, MessageSquarePlus, Sparkles } from "lucide-react";
 import type { AnyClientTool } from "@tanstack/ai/client";
 import type { UIMessage } from "@tanstack/ai-react";
@@ -296,6 +297,7 @@ function ChatSurface({
         />
       </div>
       <div className="pw-chat-source-row">
+        <ChatModelSettingsDialog />
         <ContextDisclosure
           context={workspace.context}
           onOpenContext={onOpenContext}
