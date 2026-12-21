@@ -243,7 +243,7 @@ async def _hybrid(request: Request, subject: str, q: str, kind: str, limit: int,
         lane_coros["messages"] = _analysis(request, q, kind, limit)
         lane_coros["graph"] = _surreal_graph_expand(q, limit)
         if vectors_on:
-            lane_coros["vector"] = _surreal_vector(q, limit)
+            lane_coros["vector"] = _surreal_vector(q, limit, rerank_model=settings.search_rerank_model.strip())
     results = await asyncio.gather(*lane_coros.values(), return_exceptions=True)
     status = {}
     lane_items = []
@@ -252,7 +252,8 @@ async def _hybrid(request: Request, subject: str, q: str, kind: str, limit: int,
         if isinstance(page, BaseException):
             status[name] = {"available": False, "reason": type(page).__name__}
             continue
-        status[name] = {"available": True, "count": len(page["items"]), "coverage": page.get("coverage")}
+        status[name] = {"available": True, "count": len(page["items"]), "coverage": page.get("coverage"),
+                        **page.get("provenance", {})}
         more |= bool(page.get("has_more"))
         lane_items.append(page["items"])
     if not vectors_on:
