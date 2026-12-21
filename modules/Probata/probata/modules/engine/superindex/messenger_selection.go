@@ -142,7 +142,7 @@ func messengerDB() (*surrealsink.Client, error) {
 	if level == "" {
 		level = "database"
 	}
-	cfg := surrealsink.Config{URL: u.String(), Namespace: "analysis", Database: "main", AuthLevel: level}
+	cfg := surrealsink.Config{URL: u.String(), Namespace: os.Getenv("ANALYSIS_SURREAL_NAMESPACE"), Database: os.Getenv("ANALYSIS_SURREAL_DATABASE"), AuthLevel: level}
 	for _, secret := range []struct {
 		name string
 		dst  *string
@@ -412,6 +412,7 @@ LET $thread = type::record('thread', ['facebook', $conversation]);
 LET $run = type::record('run', $run_id);
 `
 
+// JSON RPC decodes UUID-shaped strings as UUIDs. Person keys and the library field are strings.
 const messengerBegin = "BEGIN TRANSACTION;" + messengerTarget + `
 LET $prior = (SELECT * FROM ONLY review_decision WHERE request_key = $request_key LIMIT 1);
 LET $anchor = {package_id: $package, conversation: $conversation};
@@ -428,8 +429,8 @@ IF $prior != NONE {
 
 };
 IF $binding.verdict = 'select' {
-	LET $owner = type::record('person', $binding.owner_id);
-	LET $peer = type::record('person', $binding.peer_id);
+	LET $owner = type::record('person', <string>$binding.owner_id);
+	LET $peer = type::record('person', <string>$binding.peer_id);
 	IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
 	LET $native_key = string::concat('facebook:', $binding.account_id);
 	LET $existing = SELECT * FROM ONLY $device;
@@ -496,6 +497,7 @@ func writeMessengerFile(ctx context.Context, db *surrealsink.Client, in Messenge
 	vars["envelope"] = envelope
 	field := "embedded_extra." + s.Format + "_envelope" // closed enum in validate()
 	sql := "BEGIN TRANSACTION;" + messengerGuard + `
+LET $file = object::extend($file, {b2_bucket: <string>$file.b2_bucket});
 LET $id = type::record('source_file', $hash);
 LET $old = SELECT * FROM ONLY $id;
 IF $old = NONE {
@@ -549,7 +551,7 @@ func stageMessengerSource(ctx context.Context, backend *sbvadapter.ContextBacken
 	var ordinal, previousEnd int64
 	var bounds messengerBounds
 	after := int64(-1)
-	limit := 32
+	limit := sbvWireMaxRecords
 	for {
 		page, oversized, err := readMessengerPage(ctx, backend, in, s, after, limit)
 		if oversized && limit > 1 {
@@ -652,8 +654,8 @@ FOR $s IN $sources {
 		AND version_id = $s.version AND b2_version_id = $s.provider GROUP ALL);
 	IF $counts[0].n != $s.count { THROW 'incomplete_thread'; };
 };
-LET $owner = type::record('person', $owner_id);
-LET $peer = type::record('person', $peer_id);
+LET $owner = type::record('person', <string>$owner_id);
+LET $peer = type::record('person', <string>$peer_id);
 IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
 UPSERT $thread SET platform = 'facebook', conversation_key = $conversation,
 	device = $device, is_group = false, counterparts = [$peer] RETURN NONE;
@@ -663,7 +665,7 @@ COMMIT TRANSACTION;`, vars)
 	}
 	// Match the existing Context page size. Each chunk is a separate idempotent
 	// transaction so a retry never has to repeat one unbounded write.
-	const normalizeBatch = 500
+	const normalizeBatch = sbvWireMaxRecords
 	for _, source := range in.Sources {
 		vars["occurrence"] = source.OccurrenceID
 		vars["generation"] = source.generation(in.MatterID)
@@ -674,8 +676,8 @@ COMMIT TRANSACTION;`, vars)
 				activity.RecordHeartbeat(ctx, map[string]any{"generation_key": vars["generation"], "normalized_through": after})
 			}
 			_, err = messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
-LET $owner = type::record('person', $owner_id);
-LET $peer = type::record('person', $peer_id);
+LET $owner = type::record('person', <string>$owner_id);
+LET $peer = type::record('person', <string>$peer_id);
 LET $rows = SELECT id, sender_name, date_ms, body FROM facebook_raw WHERE (run = $run_id OR runs CONTAINS $run_id)
 		AND thread = $thread AND occurrence_id = $occurrence AND generation_key = $generation
 		AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE AND context_ordinal > $after AND context_ordinal <= $through;
