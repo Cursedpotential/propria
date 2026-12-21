@@ -29,6 +29,8 @@ Thread keys use the backup's device lines. Process saves those lines with the so
 | GET | `/v1/sms/runs/{run_id}/messages` | `?cursor=0&limit=200` (limit 1 to 1000) | `{items:[{idx, ...SBV messages fields}], next_cursor}`; `next_cursor` is null on the last page. |
 | GET | `/v1/sms/runs/{run_id}/attachments` | none | `{items:[{index, message_index, file_name, mime_type, byte_count, link}]}`. `link` is the row's `bucket_file` pointer. To open a file, use the content route below. |
 | GET | `/v1/sms/runs/{run_id}/attachments/{index}/content` | none | The file, read from the cell bucket through the row's `bucket_file` pointer, with its MIME type. |
+
+When a completed XML run counted more selected attachments than it has stored links, the run reader can reopen the exact placed original. It reconciles the original's native timestamp, direction and address array with a unique RAW parent in the run, then identifies each additional part by its original record and part positions. Stored attachment indexes stay first. Additional entries link directly to the run content route. The original's saved size and digest are checked before returning bytes, and reads leave the first import's rows and attachment paths intact.
 | PUT | `/v1/sms/runs/{run_id}/holder` | `{device_owner, backup_holder}` | Not built. Later. |
 | PUT | `/v1/sms/runs/{run_id}/phone-confirmations` | `{phone, person}` with an international number and existing person record ID | Owner confirmation for a device line or selected thread in a completed run. Returns `{status:"confirmed"}`. Conflicting identities require review. |
 
