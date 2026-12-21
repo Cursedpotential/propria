@@ -431,7 +431,7 @@ async def message_context(anchor: str, radius: int, *, revision: str | None = No
         raise HTTPException(422, "Expected a message anchor and a valid radius")
     predicate = ""
     if revision is not None:
-        from server.analysis.claim_assessment import MESSAGE_PIN
+        from server.analysis.message_revisions import MESSAGE_PIN
 
         predicate = f" WHERE raw.id != NONE AND {MESSAGE_PIN} = $revision"
     query = f"""

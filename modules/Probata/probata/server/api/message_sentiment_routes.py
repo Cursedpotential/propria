@@ -15,8 +15,9 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 from server import temporal_bridge
 from server.analysis.message_discourse import DiscourseReceipt, pin_discourse_run
 from server.analysis.message_sentiment import (
-    RUN_PREFIX, WORKFLOW, Receipt, Selection, SelectionError, read_selection,
+    RUN_PREFIX, WORKFLOW, MessageID, Receipt, Selection, SelectionError, read_selection,
 )
+from server.analysis.message_stretch_review import stage_message_stretch
 from server.decider import Decider, require_decider
 
 Owner = Annotated[Decider, Depends(require_decider)]
@@ -29,6 +30,16 @@ class SentimentRun(BaseModel):
     state: str
     receipt: Annotated[Receipt | DiscourseReceipt, Field(discriminator="recipe")] | None = None
     error: str | None = None
+
+
+class StretchReviewInput(BaseModel):
+    comparison_candidate: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+    source_id: MessageID
+    revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class StretchReviewReceipt(BaseModel):
+    candidate_id: str
 
 
 @router.get("/{run_id}", operation_id="getInitialMessageSentimentRun")
@@ -48,6 +59,22 @@ async def read_run(run_id: RunID, _actor: Owner) -> SentimentRun:
         run_id=run_id, state=state,
         error=None if state == "running" else "The model did not produce a saved result. Retry the same selection.",
     )
+
+
+@router.post("/{run_id}/review", operation_id="stageMessageStretchReview")
+async def stage_review(run_id: RunID, body: StretchReviewInput, actor: Owner) -> StretchReviewReceipt:
+    if actor.is_test:
+        raise HTTPException(403, "The test caller cannot stage reviews of real messages")
+    run = await read_run(run_id, actor)
+    if not isinstance(run.receipt, DiscourseReceipt):
+        raise HTTPException(409, "Complete the initial conversation analysis before staging a stretch")
+    try:
+        candidate_id = await run_in_threadpool(
+            stage_message_stretch, run.receipt, body.comparison_candidate, body.source_id, body.revision,
+        )
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+    return StretchReviewReceipt(candidate_id=candidate_id)
 
 
 @router.post("", status_code=202, operation_id="startInitialMessageSentimentRun")

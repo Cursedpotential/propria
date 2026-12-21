@@ -10,6 +10,8 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from server.analysis.chat_claim_runs import (
     PUBLISH_DECISION, analysis_connection, publication, reopen_source, key,
 )
+from server.analysis.message_revisions import MESSAGE_PIN
+from server.analysis.message_stretch_review import KIND, SOURCE_KIND, message_stretch_publication, verify_message_stretch
 from server.temporal.package_analysis_projection import _checked_query, datetime_value, record_id, ref
 
 ACTION_STATUS = {"accept": "accepted", "edit": "edited", "defer": "deferred", "reject": "rejected"}
@@ -44,9 +46,7 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
     stamped = datetime.fromisoformat(command['time'])
     request_value = body.model_dump(mode="json", exclude={"request_key"}, exclude_none=True)
     with analysis_connection(worker=True) as db:
-        candidate = db.query("SELECT * FROM ONLY $candidate", {"candidate": candidate_ref}).first()
-        if not candidate or candidate["source_kind"] != "ai_conversation":
-            raise ValueError("Claim candidate not found")
+        candidate = _load(db, candidate_id)
         previous = _decision_for_key(db, key)
         status = ACTION_STATUS[body.action]
         verdict, disposition = ACTION_VERDICT[body.action]
@@ -60,12 +60,17 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
                       "decided_by": owner, "decided_at": datetime_value(stamped)}
             target = {"item_table": None, "claim": None, "revision": None, "snapshot": None, "claim_content": None,
                       "snapshot_content": None, "prior_revision": None, "prior_content": None}
+            pins = []
             if body.action in {"accept", "edit"}:
-                target = publication(candidate, candidate_id, stamped, decision, body.edited)
+                if candidate["source_kind"] == SOURCE_KIND:
+                    target = message_stretch_publication(candidate, candidate_id, stamped, decision, body.edited)
+                    pins = candidate["payload"]["message_pins"]
+                else:
+                    target = publication(candidate, candidate_id, stamped, decision, body.edited)
             target.setdefault("related", None)
             target.setdefault("people", [])
             _checked_query(db, PUBLISH_DECISION, {
-                "candidate": candidate_ref, "decision": decision, "action": action, "status": status,
+                "candidate": candidate_ref, "decision": decision, "action": action, "status": status, "message_pins": pins,
                 "edit": {"statement": body.edited} if body.edited is not None else None,
                 "revision_cause": "correction" if body.action == "edit" else "review", **target,
             })
@@ -80,7 +85,9 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
 def _load(db, candidate_id: str):
     cid = record_id("analysis_candidate", candidate_id)
     row = db.query("SELECT * FROM ONLY $id", {"id": cid}).first()
-    if not row or row["source_kind"] != "ai_conversation":
+    if not row or (row["source_kind"] != "ai_conversation" and not (
+        row["source_kind"] == SOURCE_KIND and row["candidate_type"] == KIND
+    )):
         raise ValueError("Review source unavailable")
     return row
 
@@ -97,6 +104,9 @@ def _claim(db, row, rev=None):
 
 
 def _verify(row):
+    if row["source_kind"] == SOURCE_KIND:
+        verify_message_stretch(row, worker=True)
+        return
     opened = reopen_source(row["payload"]["citation"])
     if ([p["text"] for p in opened["pieces"]] != [row["exact_text"]]
             or opened["pieces"][0]["role"] != row["source_role"]
@@ -130,7 +140,6 @@ def verify_claim_source(params: dict) -> dict:
 
 
 RECIPE = "ragflow-message-context/v1"
-MESSAGE_PIN = "crypto::sha256(encoding::json::encode([id, raw, thread, date, body, direction, sender, recipients, attachments]))"
 SCOPE = "Normalized messages only. Up to 64 lexical candidates and eight ranked results. GPS and attachments were not searched."
 CONTEXT = "Shared wording can refer to a different event. These messages have not been assessed for support or contradiction."
 

@@ -11,6 +11,7 @@ from typing import Any
 
 import httpx
 
+from server.analysis.message_revisions import CHECK_MESSAGE_PINS
 from server.analysis.surreal_client import load_analysis_db_config, open_analysis_sdk
 from server.temporal.package_analysis_projection import _checked_query, datetime_value, record_id, ref
 
@@ -181,6 +182,7 @@ SAVE_CANDIDATES = """
 BEGIN TRANSACTION;
 LET $prior = SELECT VALUE id FROM ONLY $run;
 IF $prior = NONE {
+    __CHECK_MESSAGE_PINS__
     CREATE ONLY $run CONTENT $receipt;
     FOR $item IN $candidates {
         LET $target = $item.id;
@@ -190,7 +192,7 @@ IF $prior = NONE {
     };
 };
 COMMIT TRANSACTION;
-"""
+""".replace("__CHECK_MESSAGE_PINS__", CHECK_MESSAGE_PINS)
 
 
 def reopen_source(citation: dict) -> dict:
@@ -234,7 +236,7 @@ def extract_approved_chat_claims(params: dict) -> dict:
         if recipe == RECIPE:
             _registry_mentions(db, candidates)
         _checked_query(db, SAVE_CANDIDATES, {"run": record_id("processing_run", run_id),
-                                            "receipt": receipt, "candidates": candidates})
+                                            "receipt": receipt, "candidates": candidates, "message_pins": []})
         counts = db.query(
             "SELECT count() AS total FROM analysis_candidate WHERE extraction_run_id = $run GROUP ALL",
             {"run": run_id},
@@ -253,6 +255,7 @@ LET $replayed = (SELECT VALUE id FROM review_decision WHERE request_key = $actio
 IF $replayed = NONE {
     LET $current = SELECT VALUE status FROM ONLY $candidate;
     IF $current NOT IN ['pending', 'deferred'] { THROW 'candidate_already_decided'; };
+    __CHECK_MESSAGE_PINS__
     CREATE ONLY $decision CONTENT $action;
     IF $claim != NONE {
         CREATE ONLY $snapshot CONTENT $snapshot_content;
@@ -289,7 +292,7 @@ IF $replayed = NONE {
         published_target = $claim, edited_payload = $edit, payload.review_request = NONE;
 };
 COMMIT TRANSACTION;
-"""
+""".replace("__CHECK_MESSAGE_PINS__", CHECK_MESSAGE_PINS)
 
 
 def _typed_fields(candidate, statement):

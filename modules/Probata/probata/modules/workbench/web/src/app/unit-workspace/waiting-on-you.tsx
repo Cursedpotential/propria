@@ -174,10 +174,12 @@ export function WaitingOnYou() {
           {claimRows.map((claim) => (
             <li key={claim.id}>
               <span className="pw-waiting-what">
-                <strong>Chat claim</strong>
+                <strong>{claim.candidate_type === "behavior_observation" ? "SMS stretch" : "Chat claim"}</strong>
                 <span className="line-clamp-2 break-words">{claim.exact_text}</span>
               </span>
-              <AppLink className="pw-button" href={chatClaimReviewHref(claim.id)}>Review claim</AppLink>
+              <AppLink className="pw-button" href={chatClaimReviewHref(claim.id)}>
+                {claim.candidate_type === "behavior_observation" ? "Review stretch" : "Review claim"}
+              </AppLink>
             </li>
           ))}
         </ul>

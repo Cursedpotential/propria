@@ -22,6 +22,25 @@ function post<T>(path: string, body: object) {
 export type Assessment = Schema["ClaimAssessment"];
 export type SourceMessage = Schema["ContextMessage"];
 
+type MessageStretchCandidate = Pick<Schema["ChatCandidate"],
+  "id" | "extraction_run_id" | "status" | "statement" | "exact_text" | "published_target"> & {
+  candidate_type: "behavior_observation";
+};
+
+type MessageStretchDetail = MessageStretchCandidate & {
+  selected_id: string;
+  turns: Array<Pick<SourceMessage, "source_id" | "raw_id" | "revision" | "date" | "direction" | "speaker" | "body"> & {
+    source_version: string;
+    cp_start: number;
+    cp_end: number;
+  }>;
+  analysis: { polarity: string; tone: string; conversation_type: string; outcome: string };
+  segmentation_model: string;
+  decision_model: string;
+  input_cutoff: string;
+  published_revision: number | null;
+};
+
 const assessmentPath = (id: string) => `/v1/review/candidates/${encodeURIComponent(id)}/assessment`;
 
 export const chatClaimApi = {
@@ -47,9 +66,11 @@ export const chatClaimApi = {
   start: (citation: ClaimCitation) => post<Schema["ExtractionRun"]>("/v1/extraction/runs", { citation }),
   run: (id: string, signal: AbortSignal) =>
     apiFetch<Schema["ExtractionRun"]>(`/v1/extraction/runs/${encodeURIComponent(id)}`, { signal }),
-  queue: (signal: AbortSignal) => apiFetch<Schema["CandidatePage"]>("/v1/review/queue", { signal }),
+  queue: (signal: AbortSignal) => apiFetch<{ items: Array<Schema["ChatCandidate"] | MessageStretchCandidate> }>(
+    "/v1/review/queue", { signal },
+  ),
   detail: (id: string, signal: AbortSignal) =>
-    apiFetch<Schema["CandidateDetail"]>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
+    apiFetch<Schema["CandidateDetail"] | MessageStretchDetail>(`/v1/review/candidates/${encodeURIComponent(id)}`, { signal }),
   decide: (id: string, action: ClaimAction, requestKey: string, edited?: string) =>
     post<Schema["DecisionReceipt"]>(`/v1/review/candidates/${encodeURIComponent(id)}/decision`, {
       action,
