@@ -210,6 +210,15 @@ formats:
     aliases:
       - alias: imessage-txt
         found_in: "modules/Probata/probata/modules/forks/sbv/internal/importer.go:34"
+  - id: textnow_html
+    route: sbv
+    route_note: "TextNow HTML retains each stamped message and its native byte span"
+    adapter: sbv
+    source_type: messaging
+    note: "TextNow exports may omit the filename extension. The parser checks the UTC header."
+    found_in:
+      - modules/Probata/probata/modules/forks/sbv/internal/textnow_html_importer.go
+      - modules/Probata/probata/modules/engine/adapters/sbv/streaming_identity.go
   - id: google_voice_html
     route: sbv
     route_note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"

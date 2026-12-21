@@ -37,6 +37,7 @@ var streamingFormats = map[string]struct{ importer, hintName string }{
 	"imessage_txt":               {parseonly.FormatIMessageTXT, "source.txt"},
 	"imessage_html":              {parseonly.FormatIMessageHTML, "source.html"},
 	"google_voice_html":          {parseonly.FormatGoogleVoice, "source.html"},
+	"textnow_html":               {parseonly.FormatTextNowHTML, "source.html"},
 	"facebook_messenger_json":    {parseonly.FormatFacebookJSON, "message_1.json"},
 	"facebook_messenger_html":    {parseonly.FormatFacebookHTML, "message_1.html"},
 }
@@ -59,7 +60,7 @@ func StreamingParserIdentity(format string) string {
 // StreamingWireVersion keeps existing generations for other SBV importers readable.
 func StreamingWireVersion(format string) string {
 	switch strings.TrimSpace(format) {
-	case "imessage_html", "google_voice_html":
+	case "imessage_html", "google_voice_html", "textnow_html":
 		return StreamingHTMLVersion
 	case "smsbackuprestore_sms_xml":
 		return StreamingSMSVersion

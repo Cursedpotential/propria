@@ -19,6 +19,7 @@ var routeTable = []RouteEntry{
 	{Format: "smsbackuprestore_calls_xml", Route: RouteSBV, Note: "SMS Backup & Restore call log; handled by SBV SMS XML parser (same file format as smses)"},
 	{Format: "imessage_html", Route: RouteSBV, Note: "iMessage HTML export streams through the SBV parser; every element, attribute and text is kept"},
 	{Format: "imessage_txt", Route: RouteSBV, Note: "iMessage TXT export streams through the SBV parser; every source line is kept"},
+	{Format: "textnow_html", Route: RouteSBV, Note: "TextNow HTML retains each stamped message and its native byte span"},
 	{Format: "google_voice_html", Route: RouteSBV, Note: "Google Voice HTML export streams through the SBV parser; every element, attribute and text is kept"},
 	{Format: "google_chat_json", Route: RouteNeedsParser, Note: "the SBV Google Chat importer drops file-level fields outside the messages array (superindex/sbv_completeness_test.go)"},
 	{Format: "chat_chatgpt_md", Route: RouteNeedsParser, Note: "AI created work; the created-works Activity is not built yet"},
