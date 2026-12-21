@@ -72,5 +72,7 @@ def score_page(rows, hypothesis):
                 scores = [{"abstain": "inference unavailable", "error": type(error).__name__}] * len(rows)
             for item, output in zip(results, scores, strict=True):
                 item[head] = {"model": spec["model"], "revision": spec["revision"],
-                              "calibrated": False, **output}
+                              "calibrated": False, "precision": spec.get("precision"),
+                              "onnx_sha256": spec.get("onnx_sha256"),
+                              "weights_sha256": spec.get("weights_sha256"), **output}
     return results
