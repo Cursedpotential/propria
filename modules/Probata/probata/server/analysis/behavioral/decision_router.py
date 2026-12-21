@@ -18,6 +18,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 import httpx
+from server.core.llm import decide as request_decision
 from pydantic import BaseModel, ConfigDict, Field
 
 BULK_FREE = "bulk_free"
@@ -197,7 +198,7 @@ class RouterConfig(BaseModel):
 
     model_config = ConfigDict(extra="forbid", strict=True)
 
-    base_url: str = Field(min_length=1)
+    base_url: str = ""
     api_key: str | None = None
     bulk_free_model: str = Field(min_length=1)
     verify_cheap_model: str | None = None
@@ -289,6 +290,7 @@ class DecisionRouter:
         slot: int,
         question: str,
         choices: list[str],
+        state: str,
     ) -> tuple[str, float]:
         """POST one fixed-choice question to LiteLLM ``/v1/systemone``.
 
@@ -296,7 +298,16 @@ class DecisionRouter:
         and validating the choice against ``choices``.
         """
         start = time.perf_counter()
+        if self._client is None:
+            if not state.strip():
+                raise ValueError("A behavioral decision requires source context")
+            result = request_decision(model, state, {"classification": {
+                "type": "choice", "instructions": question,
+                "criteria": {choice: choice.replace("_", " ") for choice in choices},
+            }}, timeout=self.config.timeout)
+            return result["answers"]["classification"]["choice"], (time.perf_counter() - start) * 1000
         payload = {
+            "state": state,
             "model": model,
             "question": question,
             "choices": choices,
@@ -340,6 +351,7 @@ class DecisionRouter:
         choices: list[str],
         tier: str,
         *,
+        state: str = "",
         escalated_from: str | None = None,
     ) -> DecisionResult:
         """Ask one fixed-choice question through a single tier.
@@ -355,7 +367,7 @@ class DecisionRouter:
         if self.remaining(tier) <= 0:
             raise ValueError(f"paid call budget exhausted for tier {tier}")
         self._call_count[tier] += 1
-        raw, latency_ms = self._post_systemone(model, slot, question, choices)
+        raw, latency_ms = self._post_systemone(model, slot, question, choices, state)
         choice = self._parse_choice(raw, choices)
         return DecisionResult(
             tier=tier,
@@ -375,6 +387,7 @@ class DecisionRouter:
         question: str,
         choices: list[str],
         *,
+        state: str = "",
         allow_tiebreak: bool = False,
     ) -> DecisionResult:
         """Resolve one question through the 3-tier fallback.
@@ -386,13 +399,13 @@ class DecisionRouter:
         bulk runs cannot drain paid credits.
         """
         choices = list(choices)
-        result = self.ask(slot, question, choices, BULK_FREE)
+        result = self.ask(slot, question, choices, BULK_FREE, state=state)
         if self.is_valid_choice(result.choice, choices):
             return result
         # Unclear / invalid from the free tier -> verify_cheap if configured.
         if self.config.verify_cheap_model and self.remaining(VERIFY_CHEAP) > 0:
             result = self.ask(
-                slot, question, choices, VERIFY_CHEAP, escalated_from=BULK_FREE
+                slot, question, choices, VERIFY_CHEAP, state=state, escalated_from=BULK_FREE
             )
             if self.is_valid_choice(result.choice, choices):
                 return result
@@ -400,7 +413,7 @@ class DecisionRouter:
         if allow_tiebreak and self.config.tiebreak_or_model:
             previous = result.choice or ""
             tie_result = self.ask(
-                slot, question, choices, TIEBREAK_OR, escalated_from=VERIFY_CHEAP or BULK_FREE
+                slot, question, choices, TIEBREAK_OR, state=state, escalated_from=VERIFY_CHEAP or BULK_FREE
             )
             if not self.is_valid_choice(tie_result.choice, choices):
                 # Return the last valid answer if any; otherwise the paid attempt.
@@ -420,12 +433,13 @@ def load_router_config(env: dict[str, str] | None = None) -> RouterConfig:
     source = os.environ if env is None else env
 
     base_url = (source.get(LITELLM_BASE_URL_ENV) or "").strip()
-    if not base_url:
+    if not base_url and source.get("DECISION_PROVIDER", "litellm").strip().lower() == "litellm":
         raise RouterConfigError(f"Set {LITELLM_BASE_URL_ENV} (LiteLLM proxy base URL)")
 
     api_key = (source.get(LITELLM_API_KEY_ENV) or "").strip() or None
 
-    bulk_free = (source.get(TIER_ENV_VARS[BULK_FREE]) or "").strip()
+    bulk_free = next((source[k].strip() for k in ("DECISION_MODEL", "SMS_DISCOURSE_DECISION_MODEL",
+                                                   TIER_ENV_VARS[BULK_FREE]) if source.get(k, "").strip()), "")
     if not bulk_free:
         raise RouterConfigError(f"Set {TIER_ENV_VARS[BULK_FREE]}")
 
