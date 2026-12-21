@@ -86,6 +86,12 @@ func platformSteps() []steprunner.Step {
 		{Child: "PACKAGE_ANALYSIS_SURREAL_AUTH_LEVEL"}, {Child: "PACKAGE_ANALYSIS_SURREAL_USER_FILE"},
 		{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
 	}
+	// Only the source read and omission activities need the model connections.
+	chatReadEnv := joinEnv(claimEnv, []steprunner.EnvBinding{
+		{Child: "LITELLM_BASE_URL"}, {Child: "LITELLM_API_KEY_FILE"},
+		{Child: "CHAT_DIRECT_BASE_URL"}, {Child: "CHAT_DIRECT_OPTIONS"},
+		{Child: "CHAT_DIRECT_API_KEY_FILE"}, {Child: "CHAT_DIRECT_API_KEY"},
+	})
 	return []steprunner.Step{
 		// Document context (chunking retained; dead-end embedding step removed until SurrealDB vector index is wired).
 		{Name: "document_context_retain_activity", MemoryMB: 1024, MaxParallel: 2,
@@ -108,8 +114,8 @@ func platformSteps() []steprunner.Step {
 		{Name: planMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: claimEnv},
 		{Name: segmentMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: classifyMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
-		{Name: "read_chat_units", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
-		{Name: "find_chat_omissions", MemoryMB: 1024, MaxParallel: 1, Fixed: neuralThreads, Env: claimEnv},
+		{Name: "read_chat_units", MemoryMB: 512, MaxParallel: 2, Env: chatReadEnv},
+		{Name: "find_chat_omissions", MemoryMB: 1024, MaxParallel: 1, Fixed: neuralThreads, Env: chatReadEnv},
 		{Name: "extract_approved_chat_claims", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "resolve_claim_review", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
 		{Name: "verify_claim_source", MemoryMB: 512, MaxParallel: 2, Env: claimEnv},
