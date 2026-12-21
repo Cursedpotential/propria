@@ -3,6 +3,10 @@ services:
     image: local/propria-contextforge-web-ui:0.4.0-providers-5
     pull_policy: never
     restart: unless-stopped
+    ports:
+      - "${CF_WEB_UI_PRIVATE_BIND:?Set the Tailscale address and port for the private upstream}:3000"
+    extra_hosts:
+      - "${CF_WEB_UI_REDIS_HOST_OVERRIDE:?Set the private Dragonfly host mapping}"
     networks:
       probata:
         aliases:
@@ -22,20 +26,7 @@ services:
     - SSO_OIDC_CLIENT_SECRET
     labels:
     - traefik.enable=false
-    volumes:
-    - type: bind
-      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-providers-5/dist
-      target: /opt/app-root/src/dist
-      read_only: true
-      bind:
-        create_host_path: false
-    - type: bind
-      source: /mnt/HC_Volume_107813685/contextforge/portal/0.4.0-providers-5/public
-      target: /opt/app-root/src/public
-      read_only: true
-      bind:
-        create_host_path: false
 networks:
   probata:
     external: true
-    name: probata
+    name: "${CF_WEB_UI_DOCKER_NETWORK:?Set the destination Docker network}"

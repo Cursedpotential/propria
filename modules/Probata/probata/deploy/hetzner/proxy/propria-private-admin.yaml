@@ -23,4 +23,4 @@ http:
     contextforge-web-ui:
       loadBalancer:
         servers:
-          - url: http://propria-contextforge-ui:3000
+          - url: ${CF_WEB_UI_UPSTREAM}
