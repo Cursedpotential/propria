@@ -8,7 +8,7 @@ _LOCK = Lock()
 _HEADS = ("multilabel", "sentiment", "darvo", "boundary", "nli")
 
 
-def _head(directory, head, rows, hypothesis):
+def _head(directory, head, rows, hypothesis, *, documented_labels=None):
     import numpy as np
     import onnxruntime as ort
     from tokenizers import Tokenizer
@@ -24,6 +24,11 @@ def _head(directory, head, rows, hypothesis):
     session = ort.InferenceSession(str(directory / "cpu.onnx"), sess_options=options,
                                    providers=["CPUExecutionProvider"])
     labels = config.get("id2label", {})
+    if documented_labels is not None:
+        labels = documented_labels["labels"]
+        label_source = documented_labels["source"]
+        if not label_source or not all(isinstance(label, str) and label.strip() for label in labels.values()):
+            raise ValueError("Invalid documented output labels")
     for row in rows:
         pair = hypothesis if head == "nli" else None
         if head == "nli" and not pair:
@@ -52,9 +57,19 @@ def _head(directory, head, rows, hypothesis):
         else:
             exps = np.exp(values - values.max())
             scores = exps / exps.sum()
+        if documented_labels is not None and (
+            set(labels) != {str(i) for i in range(len(scores))} or len(set(labels.values())) != len(scores)
+        ):
+            raise ValueError("Documented output labels do not match the model")
         result = {"scores": {labels.get(str(i), str(i)): float(v) for i, v in enumerate(scores)}}
-        if head in ("multilabel", "boundary"):
+        if documented_labels is not None:
+            result["label_source"] = label_source
+        if head in ("multilabel", "boundary") and documented_labels is None:
             result["abstain"] = "label mapping unverified"
+        elif head == "boundary":
+            result["abstain"] = "boundary applicability and thresholds unverified"
+        elif head == "multilabel":
+            result["abstain"] = "decision thresholds unverified"
         yield result
 
 
@@ -67,7 +82,8 @@ def score_page(rows, hypothesis):
         for head in _HEADS:
             spec = manifest[head]
             try:
-                scores = list(_head(root / spec["directory"], head, rows, hypothesis))
+                scores = list(_head(root / spec["directory"], head, rows, hypothesis,
+                                    documented_labels=spec.get("documented_labels")))
             except Exception as error:
                 scores = [{"abstain": "inference unavailable", "error": type(error).__name__}] * len(rows)
             for item, output in zip(results, scores, strict=True):
