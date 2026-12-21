@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ChatModelSettingsDialog } from "@/components/chats/chat-model-settings-dialog";
 import { apiFetch } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 
@@ -50,6 +51,8 @@ type Results = {
     more: boolean;
     terms_checked: string[];
     terms_skipped: number;
+    page_size?: number;
+    term_counts?: { term: string; index_hits: number; retained: number }[];
     scope_status: Record<string, { available: boolean; count?: number }>;
   };
 };
@@ -149,6 +152,10 @@ export function ContextSearch({ initial }: { initial: string }) {
       <summary className="cursor-pointer font-medium">
         Contextual search · Indexed messages
       </summary>
+      <div className="my-2 flex flex-wrap items-center gap-2">
+        <ChatModelSettingsDialog />
+        <span className="text-pw-text-muted">Choose providers and models for search and SMS.</span>
+      </div>
       <fieldset disabled={busy} className="mt-3 space-y-3">
         <form
           className="flex items-end gap-2"
@@ -262,8 +269,8 @@ export function ContextSearch({ initial }: { initial: string }) {
             </p>
           ))}
           <p>
-            Partial coverage · Starting at {result.coverage.offset + 1} of{" "}
-            {result.coverage.candidate_pool} candidates. Checked{" "}
+            Partial coverage · Indexed SMS · Reviewed {result.coverage.page_size ?? 0} on this page of{" "}
+            {result.coverage.candidate_pool} candidates. Offset {result.coverage.offset}. Checked{" "}
             {result.coverage.terms_checked.length} index queries. Skipped{" "}
             {result.coverage.terms_skipped} terms.
             {result.coverage.offset > 0 && (
@@ -292,7 +299,17 @@ export function ContextSearch({ initial }: { initial: string }) {
           </p>
           <details>
             <summary className="cursor-pointer">Review index queries</summary>
-            <p>{result.coverage.terms_checked.join(", ")}</p>
+            {result.coverage.term_counts ? (
+              <table className="w-full text-left">
+                <thead><tr><th>Index query</th><th>Hits</th><th>After spelling check</th></tr></thead>
+                <tbody>
+                  {result.coverage.term_counts.map(({ term, index_hits, retained }) => (
+                    <tr key={term}><td>{term}</td><td>{index_hits}</td><td>{retained}</td></tr>
+                  ))}
+                </tbody>
+              </table>
+            ) : <p>{result.coverage.terms_checked.join(", ")}</p>}
+            <p>One message can occur under multiple terms. Only this page was classified. Chat and claim results are separate.</p>
           </details>
           {(["matched_items", "unclear_items", "excluded_items"] as const).map(
             (group) => (

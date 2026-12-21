@@ -142,11 +142,11 @@ def decision_provider() -> str:
 
 
 def decide(
-    model: str, state: str, questions: dict[str, Any], *, timeout: float | None = None,
+    model: str, state: str, questions: dict[str, Any], *, timeout: float | None = None, route: str | None = None,
 ) -> dict[str, Any]:
     """Use one provider for every decision consumer, preserving workflow model pins."""
-    provider = decision_provider()
-    if provider == "openrouter":
+    provider = route or decision_provider()
+    if provider in {"openrouter", "openrouter_decisions"}:
         from server.core.openrouter_decisions import request_decisions
         return request_decisions(model, state, questions, timeout)
     if provider != "litellm":
