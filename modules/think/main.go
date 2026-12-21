@@ -83,19 +83,37 @@ type searchInput struct {
 }
 
 type reasoningInput struct {
-	Graph          string   `json:"graph,omitempty" jsonschema:"Run graph ID for an existing run; optional source graph ID for a start"`
-	Title          string   `json:"title"`
-	Text           string   `json:"text"`
-	Source         string   `json:"source,omitempty"`
-	Evidence       []string `json:"evidence,omitempty"`
-	Mode           string   `json:"mode,omitempty" jsonschema:"For start only: graph-of-thoughts, tree-of-thoughts, sequential-thinking, or react"`
-	Kind           string   `json:"kind" jsonschema:"start, thought, branch, action, observation, critique, revision, merge or conclusion"`
-	Parents        []string `json:"parents,omitempty" jsonschema:"Prior reasoning steps in the same graph"`
-	Method         string   `json:"method,omitempty" jsonschema:"Exact selected method returned by think_methods"`
-	Depth          string   `json:"depth,omitempty" jsonschema:"micro, focused, or full"`
-	EstimatedSteps int      `json:"estimated_steps,omitempty"`
-	Branch         string   `json:"branch,omitempty"`
-	Todos          []struct {
+	Graph                   string   `json:"graph,omitempty" jsonschema:"Run graph ID for an existing run; optional source graph ID for a start"`
+	Title                   string   `json:"title"`
+	Text                    string   `json:"text"`
+	Source                  string   `json:"source,omitempty"`
+	Evidence                []string `json:"evidence,omitempty"`
+	Mode                    string   `json:"mode,omitempty" jsonschema:"For start only: graph-of-thoughts, tree-of-thoughts, sequential-thinking, or react"`
+	Kind                    string   `json:"kind" jsonschema:"start, thought, branch, action, observation, critique, revision, merge or conclusion"`
+	Parents                 []string `json:"parents,omitempty" jsonschema:"Prior reasoning steps in the same graph"`
+	Method                  string   `json:"method,omitempty" jsonschema:"Exact selected method returned by think_methods"`
+	Depth                   string   `json:"depth,omitempty" jsonschema:"adaptive, micro, focused, or full"`
+	EstimatedSteps          int      `json:"estimated_steps,omitempty"`
+	Branch                  string   `json:"branch,omitempty"`
+	Structure               string   `json:"structure,omitempty" jsonschema:"Run topology: chain, sequential, tree, forest, dag, network, or cognitive_orchestration"`
+	ThinkingModes           []string `json:"thinking_modes,omitempty"`
+	Techniques              []string `json:"techniques,omitempty"`
+	ReactEnabled            *bool    `json:"react_enabled,omitempty"`
+	SequentialOrchestration *bool    `json:"sequential_orchestration,omitempty"`
+	ManualLock              *bool    `json:"manual_lock,omitempty"`
+	Objective               string   `json:"objective,omitempty"`
+	Deliverable             string   `json:"deliverable,omitempty"`
+	Constraints             []string `json:"constraints,omitempty"`
+	SuccessCriteria         []string `json:"success_criteria,omitempty"`
+	Subtasks                []struct {
+		ID           string   `json:"id,omitempty"`
+		Title        string   `json:"title"`
+		Status       string   `json:"status,omitempty"`
+		Dependencies []string `json:"dependencies,omitempty"`
+		Revision     int      `json:"revision,omitempty"`
+		Verification string   `json:"verification,omitempty"`
+	} `json:"subtasks,omitempty"`
+	Todos []struct {
 		ID     string `json:"id" jsonschema:"Stable item ID within the run"`
 		Title  string `json:"title,omitempty" jsonschema:"Required for new items"`
 		Status string `json:"status" jsonschema:"open, done, or cancelled"`
