@@ -129,7 +129,8 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
     setSequentialOrchestration(chosen.sequential_orchestration);
     setDepth(chosen.depth);
   }, [preset]);
-  const choices = methods.filter(item => item.group === "core" || item.id === method);
+  const selectedMethod = method || preferredMethod(modeForStructure[structure], methods);
+  const choices = methods.filter(item => item.group === "core" || item.id === selectedMethod);
   const [startSource, setStartSource] = useState("");
   const isStart = editor.type === "create" && mode === "reasoning";
   const availableSteps: readonly string[] = process ? process.allowed : stepKinds.filter((step) => step !== "thought");
@@ -253,13 +254,13 @@ export function GraphEditor({ editor, mode, entries, graphs, methods, sourceGrap
         <label>Depth<select name="depth" value={depth} onChange={(event) => setDepth(event.target.value as Depth)}>
           <option>adaptive</option><option>micro</option><option>focused</option><option>full</option></select></label>
         <label>Thinking method
-          <select name="method" required value={method || preferredMethod(modeForStructure[structure], choices)} onChange={(event) => setMethod(event.target.value)}>
+          <select name="method" required value={selectedMethod} onChange={(event) => setMethod(event.target.value)}>
             {!choices.length && <option value="">No methods available</option>}
             {choices.map((entry) => <option key={entry.id} value={entry.id}>{label(entry.id)}</option>)}
           </select>
         </label>
-        {methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description &&
-          <p className="muted compact">{methods.find((entry) => entry.id === (method || preferredMethod(modeForStructure[structure], choices)))?.description}</p>}
+        {methods.find((entry) => entry.id === selectedMethod)?.description &&
+          <p className="muted compact">{methods.find((entry) => entry.id === selectedMethod)?.description}</p>}
         <label>Depth<select name="depth" defaultValue="focused"><option>micro</option><option>focused</option><option>full</option></select></label>
         {structure === "sequential" && <label>Estimated steps (optional)<input name="estimated_steps" type="number" min="1" /></label>}
         <label>Source graph<select name="graph" value={startSource} onChange={(event) => setStartSource(event.target.value)}><option value="">No source graph</option>

@@ -369,7 +369,8 @@ function ThinkGraph() {
           } catch (error) { setError(errorText(error)); }
         }
         setMode("reasoning");
-        setEditor({ type: "create", initial: target.args });
+        const initial = typeof target.args === "string" ? JSON.parse(target.args) as ToolArguments : target.args;
+        setEditor({ type: "create", initial });
         setNotice("");
         return;
       }
@@ -564,7 +565,7 @@ function ThinkGraph() {
       </section>
       <aside ref={inspector} className="inspector" aria-label="Graph inspector">
         {!editor && <button className="close-detail" onClick={clearSelection}>Close details</button>}
-        {editor ? <GraphEditor key={`${mode}/${editor.type}/${editor.type === "create" ? editor.method : ""}`} editor={editor} mode={mode} entries={entries} graphs={graphs}
+        {editor ? <GraphEditor key={`${mode}/${editor.type}/${editor.type === "create" ? JSON.stringify([editor.method, editor.preset, editor.initial]) : ""}`} editor={editor} mode={mode} entries={entries} graphs={graphs}
           methods={methods} sourceGraph={graph?.source_graph} process={process} frontier={resume?.frontier.map((entry) => entry.id) ?? (currentStep ? [currentStep.id] : [])}
           busy={saving} onSave={(operation, arguments_) => void save(operation, arguments_)} onCancel={() => setEditor(undefined)}/>
           : loadingEntry ? <p className="muted" role="status">Reading node…</p>

@@ -51,8 +51,8 @@ export const techniques = {
 
 export const reasoningMethodDefaults: Record<ReasoningMode, string> = {
   "graph-of-thoughts": "graph-thinking",
-  "tree-of-thoughts": "graph-thinking",
-  "sequential-thinking": "thinking-second-order",
+  "tree-of-thoughts": "evaluate",
+  "sequential-thinking": "plan",
   react: "thinking-scientific-method",
 };
 
@@ -60,8 +60,8 @@ export const stepKinds = ["thought", "branch", "action", "observation", "critiqu
 export const relations = ["supports", "contradicts", "relates_to", "revises"] as const;
 export const structureMethodDefaults: Record<Structure, string> = {
   chain: "graph-thinking",
-  sequential: "thinking-second-order",
-  tree: "graph-thinking",
+  sequential: "plan",
+  tree: "evaluate",
   forest: "graph-thinking",
   dag: "graph-thinking",
   network: "graph-thinking",
@@ -337,7 +337,7 @@ export const WORKFLOW_PRESETS: WorkflowPreset[] = [
 export interface CommandTarget {
   kind: "operation" | "preset" | "action";
   name: string;
-  args?: ToolArguments;
+  args?: ToolArguments | string;
 }
 
 export interface Command {
