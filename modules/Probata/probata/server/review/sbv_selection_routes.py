@@ -90,6 +90,30 @@ def _messenger_catalog_pin(member: dict) -> tuple[str, str, str | None]:
     return algorithm, digest, indexed.get("file_id")
 
 
+async def _approved_device(journal: PostgresDecisionJournal, workflow_id: str, member: dict) -> str:
+    # The existing P1 device proposal is blank until the owner supplies a correction.
+    for decision_id in reversed(member.get("decisions") or []):
+        row = await journal.get(decision_id)
+        if (
+            not row
+            or row["workflow_id"] != workflow_id
+            or row["pause"] != "metadata"
+            or row["target_key"] != member.get("file_key")
+            or row["delivery_state"] != "applied"
+            or row["is_test"]
+        ):
+            continue
+        approved = {
+            correction["value"]
+            for correction in row["payload"].get("corrections", [])
+            if correction.get("field") == "device_id" and isinstance(correction.get("value"), str)
+        }
+        if len(approved) == 1 and (device := approved.pop().strip()):
+            return device.removeprefix("device:")
+        break
+    raise HTTPException(409, "This Intake member needs an approved P1 device before its conversation can be sent")
+
+
 async def _messenger_submission(
     context: Request, body: SBVSelection, workflow_id: str, progress: dict, subject: str, env: dict
 ) -> dict:
