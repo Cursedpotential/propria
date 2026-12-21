@@ -3,10 +3,12 @@ package main
 import (
 	"crypto/sha256"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"runtime"
+	"sync"
 	"time"
 	"unsafe"
 
@@ -23,8 +25,29 @@ func runLocalWorker(kind string) {
 		log.Fatal("invalid Holdings local worker")
 	}
 	expected := requiredFingerprint(fingerprint)
+	// Keep one read-only descriptor for fresh mount snapshots after confinement.
+	mountinfo, err := os.Open("/proc/self/mountinfo")
+	if err != nil {
+		log.Fatal("Holdings local worker could not open its mount table")
+	}
+	defer mountinfo.Close()
+	var mountinfoLock sync.Mutex
+	readMounts := func() ([]byte, error) {
+		mountinfoLock.Lock()
+		defer mountinfoLock.Unlock()
+		if _, err := mountinfo.Seek(0, io.SeekStart); err != nil {
+			return nil, err
+		}
+		return io.ReadAll(mountinfo)
+	}
+	checkMount := func(fd uintptr) (mountedIdentity, bool) {
+		return approvedMount(root, fd, expected, index == 0, readMounts)
+	}
 	anchor, err := os.Open(root)
-	if err != nil || !approvedMountPresent(root, anchor.Fd(), expected, index == 0) {
+	if err != nil {
+		log.Fatal("Holdings local worker could not open its mount")
+	}
+	if _, ok := checkMount(anchor.Fd()); !ok {
 		log.Fatal("Holdings local worker could not verify its mount")
 	}
 	defer anchor.Close()
@@ -49,7 +72,7 @@ func runLocalWorker(kind string) {
 		stage.Close()
 	}
 	go func() {
-		reader := &http.Server{Addr: discovery, Handler: localDAV(root, expected, index == 0, "", nil, nil),
+		reader := &http.Server{Addr: discovery, Handler: localDAV(root, index == 0, "", nil, nil, checkMount),
 			ReadHeaderTimeout: 10 * time.Second, IdleTimeout: 90 * time.Second}
 		if err := reader.ListenAndServe(); err != nil {
 			log.Fatal("Holdings local discovery listener stopped: ", err)
@@ -57,7 +80,7 @@ func runLocalWorker(kind string) {
 	}()
 	deny := http.HandlerFunc(http.NotFound)
 	routes := [2]http.Handler{deny, deny}
-	routes[index] = localDAV(root, expected, index == 0, "/"+labels[index], &webdav.MemLockSystem{}, stageFingerprint)
+	routes[index] = localDAV(root, index == 0, "/"+labels[index], &webdav.MemLockSystem{}, stageFingerprint, checkMount)
 	server := &http.Server{
 		Addr: addr,
 		Handler: routeOwnerDAV(deny, labels, routes,
@@ -98,17 +121,6 @@ func restrictLocalAccess(root uintptr, desktop bool) error {
 	}
 	defer unix.Close(int(fd))
 	if err := addLocalRule(fd, root, allowed); err != nil {
-		return err
-	}
-	// The opened directory supplies its mount ID directly. Only mountinfo
-	// is needed outside the root to compare that ID with the approved mount.
-	mountinfo, err := os.Open("/proc/self/mountinfo")
-	if err != nil {
-		return err
-	}
-	err = addLocalRule(fd, mountinfo.Fd(), unix.LANDLOCK_ACCESS_FS_READ_FILE)
-	mountinfo.Close()
-	if err != nil {
 		return err
 	}
 	if desktop {

@@ -114,7 +114,7 @@ func requiredFingerprint(variable string) [sha256.Size]byte {
 	return [sha256.Size]byte(encoded)
 }
 
-func localDAV(root string, expected [sha256.Size]byte, requireSMB bool, prefix string, locks webdav.LockSystem, stageFingerprint *[sha256.Size]byte) http.Handler {
+func localDAV(root string, requireSMB bool, prefix string, locks webdav.LockSystem, stageFingerprint *[sha256.Size]byte, checkMount func(uintptr) (mountedIdentity, bool)) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if locks == nil && !readOnlyMethod(r.Method) {
 			http.Error(w, "This Holdings discovery route is read-only", http.StatusMethodNotAllowed)
@@ -126,7 +126,7 @@ func localDAV(root string, expected [sha256.Size]byte, requireSMB bool, prefix s
 			return
 		}
 		defer anchor.Close()
-		mount, ok := approvedMount(root, anchor.Fd(), expected, requireSMB)
+		mount, ok := checkMount(anchor.Fd())
 		if !ok {
 			http.Error(w, "This Holdings folder is unavailable", http.StatusServiceUnavailable)
 			return
@@ -143,23 +143,18 @@ func localDAV(root string, expected [sha256.Size]byte, requireSMB bool, prefix s
 	})
 }
 
-func approvedMountPresent(root string, fd uintptr, expected [sha256.Size]byte, requireSMB bool) bool {
-	_, ok := approvedMount(root, fd, expected, requireSMB)
-	return ok
-}
-
 type mountedIdentity struct {
 	smbSource, smbUser, smbDomain string
 }
 
-func approvedMount(root string, fd uintptr, expected [sha256.Size]byte, requireSMB bool) (mountedIdentity, bool) {
+func approvedMount(root string, fd uintptr, expected [sha256.Size]byte, requireSMB bool, readMounts func() ([]byte, error)) (mountedIdentity, bool) {
 	var result mountedIdentity
 	var stat unix.Statx_t
 	if err := unix.Statx(int(fd), "", unix.AT_EMPTY_PATH|unix.AT_STATX_DONT_SYNC, unix.STATX_MNT_ID, &stat); err != nil || stat.Mask&unix.STATX_MNT_ID == 0 {
 		return result, false
 	}
 	mountID := strconv.FormatUint(stat.Mnt_id, 10)
-	contents, err := os.ReadFile("/proc/self/mountinfo")
+	contents, err := readMounts()
 	if err != nil {
 		return result, false
 	}
