@@ -60,14 +60,16 @@ def table_assets(client, connection, scope):
         for name, description in zip(names, descriptions, strict=True):
             fields = {field["name"]: str(field.get("kind") or "any") for field in description["fields"]}
             qualified = f"{namespace}.{database}.{name}"
-            yield {
+            asset = {
                 "mrn": f"mrn://asset/table/surrealdb@{zone}/{qualified}",
                 "name": qualified,
                 "type": "table",
                 "providers": ["surrealdb"],
-                "schema": fields,
                 "metadata": {"namespace": namespace, "database": database, "table": name},
             }
+            if fields:
+                asset["schema"] = fields
+            yield asset
 
 
 def sync(config):
@@ -90,6 +92,9 @@ def sync(config):
                 details.raise_for_status()
                 existing = details.json()
                 asset["name"] = existing.get("name") or asset["name"]
+                asset["metadata"] = {**(existing.get("metadata") or {}), **asset["metadata"]}
+                if all(existing.get(key) == value for key, value in asset.items()):
+                    continue
             response = client.put(base + "/api/v1/assets/by-mrn", headers=headers, json=asset)
             response.raise_for_status()
         return len(assets)
