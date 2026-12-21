@@ -70,9 +70,8 @@ LET $owners = array::distinct(SELECT VALUE in FROM holder_of
     WHERE out.third_party_device = false AND in.retired != true);
 `+trackedSMS+`
 LET $known = array::distinct(array::flatten($tracked.counterparts));
-LET $identifier = fn::sbr_identifier($key);
 LET $thread = type::record('thread', [$platform, $key]);
-IF array::len($owners) = 1 AND array::len($known) = 1 {
+IF array::len($owners) = 1 {
     LET $owner = $owners[0];
     FOR $row IN (SELECT id, date, raw_timestamp, direction, body FROM %[5]s
         WHERE runs CONTAINS $runID AND thread_key = $key AND platform = $platform
@@ -82,9 +81,8 @@ IF array::len($owners) = 1 AND array::len($known) = 1 {
         AND (time_status IN ['source_offset', 'source_epoch']
             OR (time_status = 'local_zone_confirmed' AND string::matches(raw_timestamp, /[0-9]:[0-9]{2}/)))) {
         LET $date = time::from_millis(<int>$row.date);
-        LET $match = fn::resolve_identifier($identifier, $date);
-        LET $person = $match.persons[0];
-        IF $match.status = 'resolved' AND $person != $owner AND $person IN $known {
+        LET $person = fn::sbr_who($key, [], $owner, $date);
+        IF $person != $owner AND ($key IN $tracked.conversation_key OR $person IN $known) {
             UPSERT ONLY $thread MERGE { conversation_key: $key, platform: $platform,
                 is_group: false, counterparts: [$person] } RETURN NONE;
             LET $id = type::record('message', [$platform, record::id($row.id)]);
