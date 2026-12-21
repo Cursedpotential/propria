@@ -74,6 +74,20 @@ def unified_remotes(config, secrets_dir):
         (label, f"holdings{index}", remote_config(root, secrets_dir))
         for index, (label, root) in enumerate(configured_mounts(config))
     ]
+    for index, mount in enumerate(unified.get("s3", ())):
+        grant = json.loads(credential_path(secrets_dir, mount).read_bytes())
+        remotes.append((mount["label"], f"holdingss3{index}", {
+            "type": "s3",
+            "provider": mount["provider"],
+            "access_key_id": grant["access_key_id"],
+            "secret_access_key": grant["secret_access_key"],
+            "region": grant["region"],
+            "endpoint": grant["endpoint_url"],
+            "force_path_style": "true",
+            "no_check_bucket": "true",
+            "directory_markers": "true",
+            "_root": "/".join((mount["bucket"], mount["prefix"])),
+        }))
     for index, mount in enumerate(unified.get("onedrive", ())):
         login = json.loads(credential_path(secrets_dir, mount).read_bytes())
         options = {key: login[key] for key in (
