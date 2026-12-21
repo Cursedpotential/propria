@@ -94,3 +94,30 @@ Owner clarified on Dec 21 that AI chats supply abstract claims. Search human mes
 - Tested 36 real incoming messages from seven versions. The first source-aligned pass with direct Nemotron generated 59 candidates. Separate assistant review produced 64 candidates with 142 exact role spans. No population estimate. Local CSV, HTML, JSON, graph and DKPro CAS files only. Stanford CoreNLP 4.6.0, NLTK, Microsoft Recognizers-Text and LangExtract 1.7.2 checked independently. Some tools missed generic destinations or confused pronouns with names. DKPro Cassis round-trip recovered all role spans, ddot 0.1.1 round-trip recovered all 348 projected links. Sentiment shortcuts disagreed on polarity for 548 of 1899 nonempty texts. No new production dependencies. The revised extractor on the configured LiteLLM utility with JSON schema recognized cancellation but missed a shift. Treat empty arrays and uncertain roles as needing review. Do not rely on a second tool to fill facts automatically.
 - Search review now includes 281 checked seven-message windows from 17 versions. One further direct candidate recovered. Main 31e78630d improves ordering, 6c94405bf preserves relative turn positions. All 281 windows round-tripped. Free decisions still overstated one ambiguous fragment. Keep one-word candidates separate during review.
 - UNCOMMITTED release state supersedes the prior release references. Local bdf1c203d descends from 1f57e93bc and includes native ZIP, Studio XML media, ordered search review, the task picker and the new event module. Only Python changes differ from the 0826ae9e3 compiler. Worker cc555193f descends from 5f5fd5bc4. Check exact branch ancestry again after 05 releases its hold. Worker first, then API and UI. Save, reload and verify a free selection on real requests. No owner decision required for that rollout.
+
+## P5-02-694d94298 continuation
+
+2026-12-21 · Codex · TASK-330 and TASK-315
+
+Read the [assignment](../../../../../docs/handoffs/HANDOFF-2026-12-21-continuation-02-search.md) at 694d94298 alongside the [shared contract](../contracts/intermediate-work-products.md). Retain all ten recipes, seven views and IC01–16. Reference owns work identity, Analysis owns typed dependencies, and 05 assembles the editable products. Keep evidence_promoted=false. Advocatio retains legal authority.
+
+1. Freeze the eligible inventory from 01, then reconcile source version, message and context order, offsets and attempt outcomes. The selected pilot has 36 distinct source IDs and 36 represented in the derivative. Reopened the missed shift and cancellation through the live message reader and context endpoint. Both matched original text, date, direction and version, each centered in seven turns. The second model omitted the shift. Reopening is not automatic recovery.
+2. CAP-021 event candidates and CAP-027 temporal uncertainty come first. Preserve multiple activities and separate role spans, alternatives, quoted words and reports. Review of b719261b7 found no durable per-message ledger for empty, skipped, timed-out, rejected, malformed or incomplete results. Repeated text can lack a unique offset. The selected reader imports the API from analysis and should move to the outer layer. Keep the identity of the speaker separate from the actor.
+3. CAP-041 episodes, CAP-042 requests and outcomes, CAP-043 parenting exchanges, CAP-046 themes, CAP-047 conduct, CAP-048 commitments and CAP-049 gaps need surrounding turns, full attribution and contrary examples. Preserve the ambiguous fragment as a regression case. Treat ontology terms as hints only.
+4. Prepare inputs for CAP-022 identity, CAP-023 reconstruction, CAP-024 chronology, CAP-025 issue chronology, CAP-026 order periods, CAP-028 sequence, CAP-029 revisions, CAP-030 critical periods, CAP-044 changing accounts and CAP-045 consistency. Comparison, GPS and substantive conclusions remain deferred. Automatic staging timing remains unresolved.
+5. CAP-107 compares lexical, vector, combined and reranked retrieval against one frozen question and independent labels. Include misses outside the shortlist and measure abstention, cost and review time. Verify actual model use separately for package and global results. Preserve the historical 15/34 baseline independently from the active whole-chat run.
+
+### Contributions to shared records and products
+
+- Conversation Analysis Packet for 03. Supply input scope, source revisions, errors, model, prompt, route and retained decisions.
+- Event Reconciliation Record for 05. Supply role spans, source accounts, alternatives and unresolved dates.
+- Evidence Assessment Card for 04. Supply the exact question, independent sources, limitations and opposing results.
+- Issue Analysis Card belongs to 04. Supply source and adverse references only.
+- Investigation Gap Ticket for 04 and 01. Supply missing windows, what could resolve each gap and exact return paths.
+- Change Impact Record for 05. Identify affected revisions and stale derivatives whenever sources, settings or labels change.
+
+WP02 is the direct chronology and dossier contribution with 05. Supply WP01 with attributed excerpts and gaps, WP03 with unresolved mentions and roles, WP04 with schedule and exchange changes, WP05 with alternate accounts, WP06 with missing evidence, WP07 with limitations and counterexamples, and WP08 with source returns for later assembly. No legal publication or owner acceptance is implied.
+
+### Release checkpoint
+
+Source b719261b7, 31e78630d and 6c94405bf and the [community register](../registers/COMMUNITY-TOOLS.md) at ec621c62f reached main. Do not roll the older bdf1c203d over current main. Reconcile 03 contact grouping 2702a35b7, native fixes, reranking 90b00e4ff and f2f138951 and the then-current branches. Check compiler inputs again. Hold for explicit 05 clearance. Verify the worker, then API and UI. Check a free route through save, reload, real inference, source reopening and restoration. Keep private receipts outside Git. Use the selected private event review's message ID at GET /v1/search/context with radius 3 and compare the target and its version to the reader before advancing.
