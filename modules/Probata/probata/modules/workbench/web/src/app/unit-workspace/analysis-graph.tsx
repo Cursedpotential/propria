@@ -11,8 +11,10 @@ import { readTimelinePage } from "@/lib/analysis-timeline-client";
 import { typeLabel } from "@/lib/labels";
 import {
   readTimelineState,
+  TIMELINE_AXIS_LABEL,
   type ConflictDetails,
   type LinkedRef,
+  type TimelineAxis,
   type TimelineClaim,
   type TimelineEvent,
 } from "@/lib/analysis-timeline";
@@ -29,7 +31,7 @@ function readGraphPage(
   view: "events" | "claims",
   containerId: string,
   packageId: string,
-  window: { from: string; to: string; axis: "said" | "occurred" }
+  window: { from: string; to: string; axis: TimelineAxis }
 ) {
   return async ({ signal }: { signal: AbortSignal }) => {
     const query = new URLSearchParams({ view, limit: "200" });
@@ -47,8 +49,12 @@ const name = (ref: LinkedRef | null | undefined) => ref?.name || ref?.ref || "Un
 const eventLabel = (event: TimelineEvent) => event.description || typeLabel(event.label);
 const claimLabel = (claim: TimelineClaim) =>
   (claim.quote || claim.proposition || claim.kind_label || "Statement").slice(0, 60);
-const when = (item: TimelineEvent | TimelineClaim) =>
-  item.time.occurred_start || item.time.occurred?.start || item.time.said_at || null;
+const when = (item: TimelineEvent) => item.time.occurred_start || item.time.occurred?.start || null;
+const claimDate = (item: TimelineClaim, axis: TimelineAxis) => {
+  if (axis === "said") return item.time.said_at ?? null;
+  if (axis === "discovered") return item.time.discovered_at ?? null;
+  return item.time.occurred_start || item.time.occurred?.start || null;
+};
 const day = (value: string | null) =>
   value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
 
@@ -285,7 +291,7 @@ function AnalysisGraphBody({
                 <p>{selectedClaim.quote || selectedClaim.proposition}</p>
                 <p className="pw-summary-description">
                   {selectedClaim.speakers.map((s) => name(s.who)).join(", ") || selectedClaim.attribution_note || "Unknown speaker"} ·{" "}
-                  {day(when(selectedClaim))}
+                  {TIMELINE_AXIS_LABEL[axis]} · {day(claimDate(selectedClaim, axis))}
                 </p>
                 <AnchorLinks anchors={selectedClaim.anchors} params={params} />
               </>
