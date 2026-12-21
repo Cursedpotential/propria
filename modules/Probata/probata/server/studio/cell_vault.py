@@ -19,11 +19,12 @@ class CellVault:
 
     def __init__(self, workspace, cell, *, head=None):
         self.cell = cell
-        store = MembershipStore(workspace)
-        self.head = head if head is not None else store._head(cell)
+        self._membership = MembershipStore(workspace)
+        self.head = head if head is not None else self._membership._head(cell)
         self.home = home_of(cell, stored_home_folder(self.head, cell))
         self.revision = self.head["membership_revision"]
-        _, entries, _ = store.snapshot(cell, self.revision)
+        _, entries, packages = self._membership.snapshot(cell, self.revision)
+        self._snapshots = {self.revision: (entries, packages)}
         self.included_associations = [m for m in entries if m["decision"] == "include"]
         self.members = {m["association_id"]: m.get("package_id") for m in self.included_associations}
         self.copies = {}
@@ -62,9 +63,14 @@ class CellVault:
         return receipt
 
     def _check_move(self, receipt, expected):
-        if (receipt["contract"] != "studio.vault-move/v1" or receipt["membership_revision"] != self.revision
+        if (receipt["contract"] != "studio.vault-move/v1"
                 or not all(receipt[k] for k in ("library", "operation", "actor", "time", "commit"))):
-            raise ValueError("Incomplete or obsolete move")
+            raise ValueError("Incomplete move")
+        revision = receipt["membership_revision"]
+        if type(revision) is not int or not 0 < revision <= self.revision:
+            raise ValueError("Invalid move revision")
+        if revision != self.revision:
+            self._check_package_continuity(receipt["package"], revision, expected)
         manifest = receipt["manifest"]
         parts = manifest["path"].split("/")
         if (len(parts) != 5 or parts[:2] != ["", self.home["folder"]]
@@ -102,6 +108,22 @@ class CellVault:
             raise ValueError("Package membership or metadata incomplete")
         if set(manifest["inventory_operations"]) != operations - {manifest["operation"]}:
             raise ValueError("Inventory mismatch")
+
+    def _check_package_continuity(self, package, revision, expected):
+        if revision not in self._snapshots:
+            _, entries, packages = self._membership.snapshot(self.cell, revision)
+            self._snapshots[revision] = (entries, packages)
+        old_entries, old_packages = self._snapshots[revision]
+        current_entries, current_packages = self._snapshots[self.revision]
+        if old_packages[package] != current_packages[package]:
+            raise ValueError("Package definition changed after move")
+
+        old_members = {entry["association_id"]: entry for entry in old_entries
+                       if entry.get("package_id") == package and entry["decision"] == "include"}
+        current_members = {entry["association_id"]: entry for entry in current_entries
+                           if entry.get("package_id") == package and entry["decision"] == "include"}
+        if old_members.keys() != expected or old_members != current_members:
+            raise ValueError("Package associations changed after move")
 
     @staticmethod
     def identity(source):

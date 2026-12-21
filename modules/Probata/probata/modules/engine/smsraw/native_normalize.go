@@ -20,6 +20,8 @@ func (s *Service) projectNative(ctx context.Context, table, runID, thread string
 		platform, kind = "imessage", "chat"
 	case "google_voice_raw":
 		platform, kind = "google_voice", "sms"
+	case "textnow_raw":
+		platform, kind = "textnow", "sms"
 	default:
 		return 0, errors.New("unsupported native normalization table")
 	}
