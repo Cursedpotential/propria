@@ -11,7 +11,7 @@ from pathlib import PurePosixPath
 from urllib.parse import quote, unquote, urlsplit
 
 from fastapi import HTTPException
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 
@@ -41,8 +41,17 @@ def companion_mime(member: str) -> str:
     return mimetypes.guess_type(member)[0] or "application/octet-stream"
 
 
-async def native_zip_attachment(placement, row: dict, member: str, range_header: str | None) -> StreamingResponse:
+async def native_zip_attachment(placement, row: dict, member: str, range_header: str | None) -> StreamingResponse | RedirectResponse:
     """Find the matching Studio publication, then open its verified provider version."""
+    if row["source_location"].startswith("seafile:"):
+        from server.studio.sms_source import resolve
+        from server.studio.vault_delivery import redirect, worker_info
+
+        key = row["source_location"].partition("/")[2]
+        pin = await run_in_threadpool(resolve, placement.workspace, row["cell_id"], key=key)
+        if pin.address != row["source_location"] or pin.version != row["source_version"]:
+            raise HTTPException(409, "The conversation ZIP revision changed")
+        return redirect(await worker_info("attachment", pin.proof, relative="zip/" + member))
     after = ""
     while True:
         status = await placement.placement_status(container_id=row["cell_id"], after=after)

@@ -53,6 +53,8 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		table = "imessage_raw"
 	case parseonly.FormatGoogleVoice:
 		table = "google_voice_raw"
+	case parseonly.FormatTextNowHTML:
+		table = "textnow_raw"
 	default:
 		return nil, errors.New("unsupported native SMS source format")
 	}
@@ -67,7 +69,7 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	key := string(keyBytes)
 	ext := strings.ToLower(path.Ext(key))
 	if err != nil || key == "." || path.IsAbs(key) || path.Clean(key) != key || strings.HasPrefix(key, "../") ||
-		strings.ContainsAny(key, "\\\x00") || (ext != ".html" && ext != ".zip") || (r.ReadKey != "" && r.ReadKey != key) {
+		strings.ContainsAny(key, "\\\x00") || (ext != ".html" && ext != ".zip" && !(n.Format == parseonly.FormatTextNowHTML && ext == "")) || (r.ReadKey != "" && r.ReadKey != key) {
 		return nil, ErrNotFound
 	}
 	var zone *time.Location
@@ -318,7 +320,7 @@ func nativeRow(n NativeInput, r ProcessRequest, source, member string, zone *tim
 func nativeTime(rec parseonly.Record, zone *time.Location) (stamp, wall time.Time, status string) {
 	raw, _ := rec.Metadata["raw_timestamp"].(string)
 	raw = strings.TrimSpace(raw)
-	for _, layout := range []string{time.RFC3339Nano, "2006-01-02T15:04:05-0700", "2006-01-02 15:04:05 -0700"} {
+	for _, layout := range []string{time.RFC3339Nano, "2006-01-02 15:04 UTC", "2006-01-02T15:04:05-0700", "2006-01-02 15:04:05 -0700"} {
 		if t, err := time.Parse(layout, raw); err == nil {
 			return t, time.Time{}, "source_offset"
 		}

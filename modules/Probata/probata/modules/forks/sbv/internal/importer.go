@@ -35,6 +35,7 @@ const (
 	FormatIMessageHTML = "imessage-html"
 	FormatFacebookHTML = "facebook-messenger-html"
 	FormatGoogleVoice  = "google-voice-html"
+	FormatTextNowHTML  = "textnow-html"
 	FormatEML          = "email-eml"
 	FormatMBOX         = "email-mbox"
 	FormatGoogleChat   = "google-chat-json"

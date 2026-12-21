@@ -40,7 +40,7 @@ class PinnedBackup(NamedTuple):
         return "seafile:" + self.proof["library"] + "/" + self.key
 
 
-def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None):
+def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None, revision=None):
     """Use the approved membership and one exact receipt. Never probe an old provider."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
@@ -55,7 +55,11 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=N
         parts = attachment.split("/")
         if len(parts) < 3 or parts[1] != "attachments" or any(p in ("", ".", "..") for p in parts):
             raise HTTPException(404, "Invalid attachment path")
-        folder = "/" + vault.home["folder"] + "/" + parts[0] + "/"
+        package_folder = parts[0]
+    elif key and not package:
+        package_folder = PurePosixPath(key).parent.name
+    if attachment or (key and not package):
+        folder = "/" + vault.home["folder"] + "/" + package_folder + "/"
         matches = [pid for pid, move in vault.moves.items()
                    if move.get("manifest", {}).get("path") == folder + ".PACK/manifest.json"]
         if len(matches) != 1:
@@ -68,6 +72,8 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=N
     sources = [m for m in move["members"] if m.get("role") == "original" and m.get("association_ids")]
     if key:
         sources = [m for m in sources if vault.home["prefix"] + m["path"].split("/", 2)[2] == key]
+    if revision is not None:
+        sources = [m for m in sources if (m["commit"], m["sha256"]) == revision]
     if len(sources) != 1:
         raise HTTPException(409, "No unique original in this Package")
     source, = sources

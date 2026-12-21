@@ -31,6 +31,7 @@ const (
 	FormatIMessageHTML = "imessage_html"
 	FormatFacebookHTML = "facebook_messenger_html"
 	FormatGoogleVoice  = "google_voice_html"
+	FormatTextNowHTML  = "textnow_html"
 	FormatEML          = "email_eml"
 	FormatMBOX         = "email_mbox"
 	FormatGoogleChat   = "google_chat_json"
@@ -52,6 +53,7 @@ var formatMappings = []formatMapping{
 	{FormatIMessageHTML, internal.FormatIMessageHTML},
 	{FormatFacebookHTML, internal.FormatFacebookHTML},
 	{FormatGoogleVoice, internal.FormatGoogleVoice},
+	{FormatTextNowHTML, internal.FormatTextNowHTML},
 	{FormatEML, internal.FormatEML},
 	{FormatMBOX, internal.FormatMBOX},
 	{FormatGoogleChat, internal.FormatGoogleChat},
