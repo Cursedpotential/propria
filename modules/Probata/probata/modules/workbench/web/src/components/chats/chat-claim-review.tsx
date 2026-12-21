@@ -105,17 +105,17 @@ export function ExtractChatClaims({ citation }: { citation: ClaimCitation }) {
       {!!receipt?.passes?.length && (
         <details className="basis-full">
           <summary>
-            Model passes{receipt.mode_id && ` � ${receipt.mode_id}`}
-            {receipt.settings_revision != null && ` � Settings revision ${receipt.settings_revision}`}
+            Model passes{receipt.mode_id && ` · ${receipt.mode_id}`}
+            {receipt.settings_revision != null && ` · Settings revision ${receipt.settings_revision}`}
           </summary>
           <ul className="space-y-2">
             {receipt.passes.map((pass) => (
               <li key={pass.id}>
                 <p>
-                  {typeLabel(pass.kind)} � {typeLabel(pass.task)} � {pass.provider} � {pass.model}
+                  {typeLabel(pass.kind)} · {typeLabel(pass.task)} · {pass.provider} · {pass.model}
                 </p>
                 <p>
-                  {pass.calls} calls � {pass.outputs} outputs
+                  {pass.calls} calls · {pass.outputs} outputs
                 </p>
                 {!!pass.issues?.length && (
                   <ul>
@@ -276,14 +276,14 @@ export function ChatClaimReview({ id }: { id: string }) {
                 {row.sentiment.map((reading, index) => (
                   <li key={index}>
                     <p>
-                      {typeLabel(reading.label)} � {typeLabel(reading.intensity)}
-                      {reading.target && ` � ${reading.target}`}
+                      {typeLabel(reading.label)} · {typeLabel(reading.intensity)}
+                      {reading.target && ` · ${reading.target}`}
                     </p>
                     <p>
-                      <q>{reading.cue}</q> � Turn {reading.turn_id} � [{reading.start}, {reading.end})
+                      <q>{reading.cue}</q> · Turn {reading.turn_id} · [{reading.start}, {reading.end})
                     </p>
                     <p>
-                      {reading.model} � {reading.pass_id}
+                      {reading.model} · {reading.pass_id}
                     </p>
                   </li>
                 ))}
@@ -313,18 +313,18 @@ export function ChatClaimReview({ id }: { id: string }) {
                     {(pass_id || pass_number != null || model) && (
                       <h3>
                         {pass_id ?? (pass_number != null ? `Pass ${pass_number}` : "Model pass")}
-                        {model && ` � ${model}`}
+                        {model && ` · ${model}`}
                       </h3>
                     )}
                     {!checks?.length && classification_check && (
-                      <p>Classification check � {typeLabel(classification_check)}</p>
+                      <p>Classification check · {typeLabel(classification_check)}</p>
                     )}
-                    {!checks?.length && attribution_check && <p>Attribution check � {typeLabel(attribution_check)}</p>}
+                    {!checks?.length && attribution_check && <p>Attribution check · {typeLabel(attribution_check)}</p>}
                     {!!checks?.length && (
                       <ul>
                         {checks.map((check, index) => (
                           <li key={index}>
-                            {typeLabel(check.kind)} � {typeLabel(check.status)} � {check.model} � {check.pass_id}
+                            {typeLabel(check.kind)} · {typeLabel(check.status)} · {check.model} · {check.pass_id}
                           </li>
                         ))}
                       </ul>
@@ -341,7 +341,7 @@ export function ChatClaimReview({ id }: { id: string }) {
                           <div key={key} className="contents">
                             <dt className="text-pw-text-muted">{typeLabel(key)}</dt>
                             <dd className="break-words">
-                              {Array.isArray(value) ? sourceSpan(value) : typeLabel(value)}
+                              {Array.isArray(value) ? sourceSpan(value) : typeof value === "number" ? value : typeLabel(value)}
                             </dd>
                           </div>
                         ))}
