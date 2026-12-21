@@ -11,6 +11,12 @@ from typing import Any
 from fastapi import APIRouter, HTTPException
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
 
+from server.analysis.chat_claim_snapshot import (
+    CONVERSATION_RUN_PREFIX,
+    SnapshotUnavailable,
+    cache_enabled,
+    read_snapshot,
+)
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
 
 
@@ -68,6 +74,11 @@ class ChatSearchRequest(_Request):
 class ChatOpenRequest(_Request):
     citation: PassageCitation
     scope: KnowledgeScope = Field(default_factory=KnowledgeScope)
+
+
+class ExtractionSnapshotRequest(ChatOpenRequest):
+    run_id: str = Field(pattern=rf"^{CONVERSATION_RUN_PREFIX}[0-9a-f]{{64}}$")
+    binding: str | None = Field(default=None, pattern=r"^[0-9a-f]{64}$")
 
 
 class ChatQuestion(_Request):
@@ -180,6 +191,27 @@ class OpenedChatPassage(BaseModel):
 
 _read_slots = asyncio.Semaphore(4)
 _agent_slots = asyncio.Semaphore(2)
+_snapshot_recovery = asyncio.Lock()
+
+
+async def _saved_extraction_windows(run_id: str) -> list[dict]:
+    from server.temporal_bridge import connect
+    from temporalio.service import RPCError, RPCStatusCode
+
+    client = await connect()
+    history = client.get_workflow_handle(run_id).fetch_history_events(page_size=1, rpc_timeout=timedelta(seconds=15))
+    try:
+        event = await anext(history, None)
+    except RPCError as exc:
+        if exc.status == RPCStatusCode.NOT_FOUND:
+            raise HTTPException(404, "The authorized conversation extraction is unavailable") from None
+        raise
+    if event is None or not event.HasField("workflow_execution_started_event_attributes"):
+        raise HTTPException(409, "The authorized conversation extraction has no saved source selection")
+    started = event.workflow_execution_started_event_attributes
+    if started.workflow_type.name != "ExtractWholeChatClaims":
+        raise HTTPException(409, "The selected workflow does not own a chat extraction snapshot")
+    return [item["citation"] for item in json.loads(started.input.payloads[0].data)["windows"]]
 
 
 async def _go(op: str, pin: dict, **fields) -> Any:
@@ -283,12 +315,13 @@ def passage_router(studio) -> APIRouter:
                     contributions=contributions, matched_windows=hit.get("matched_windows", [])))
         return ChatSearchResponse(coverage=coverage, hits=hits)
 
-    async def checked(package_id: str, body: ChatOpenRequest):
+    async def checked(package_id: str, body: ChatOpenRequest, *, prepare_delivery: bool = True):
         citation = body.citation
         if package_id != citation.package_id or body.scope != citation.scope:
             raise HTTPException(409, "The citation belongs to a different Package or knowledge view")
         pin = citation.model_dump(include=set(ChatPlanPin.model_fields))
-        approved = await sources.approved(package_id, expected_pin=pin, reopening=True)
+        approved = await sources.approved(package_id, expected_pin=pin, reopening=True,
+                                          prepare_delivery=prepare_delivery)
         if citation.chunk_id not in approved.chunks or citation.chunk_id in approved.exclusions:
             raise HTTPException(404, "The chunk is outside this approved selection")
         selectors = [span.model_dump() for span in citation.spans]
@@ -307,6 +340,45 @@ def passage_router(studio) -> APIRouter:
             export_sha256=export_hash.hexdigest(), matter_id=approved.registered.matter_id,
             container_id=approved.registered.metadata["container_id"],
         )
+
+    @router.post("/{package_id}/passages/extraction-snapshot", status_code=204, include_in_schema=False)
+    async def extraction_snapshot(package_id: str, body: ExtractionSnapshotRequest) -> None:
+        if not cache_enabled():
+            raise HTTPException(503, "The private extraction cache is unavailable")
+        if _scope(body.scope) or _scope(body.citation.scope) or len(body.citation.spans) > 32:
+            raise HTTPException(422, "Use a window from the current approved extraction")
+        if body.binding is not None:
+            approved, _ = await checked(package_id, body, prepare_delivery=False)
+            if approved.extraction_binding != body.binding:
+                raise HTTPException(409, "The chat source changed before extraction publication")
+            return
+
+        citation = body.citation.model_dump(mode="json", exclude_none=True)
+        try:
+            async with _snapshot_recovery:
+                if await asyncio.to_thread(read_snapshot, body.run_id, citation) is not None:
+                    return
+                saved = await _saved_extraction_windows(body.run_id)
+                if citation not in saved:
+                    raise HTTPException(409, "The window is outside the saved conversation extraction")
+                approved, _ = await checked(package_id, body)
+                conversation_id = approved.chunks[citation["chunk_id"]]["conversation_id"]
+                chunk_ids = dict.fromkeys(window["chunk_id"] for window in saved)
+                chunks = []
+                for chunk_id in chunk_ids:
+                    chunk = approved.chunks.get(chunk_id)
+                    if not chunk or chunk_id in approved.exclusions or chunk["conversation_id"] != conversation_id:
+                        raise HTTPException(409, "The saved conversation differs from this approved selection")
+                    chunks.append(chunk)
+                for window in saved:
+                    if (window.get("scope") or any(window.get(k) != value for k, value in approved.pin.items())
+                            or any(span["conversation_id"] != conversation_id for span in window["spans"])):
+                        raise HTTPException(409, "The saved window differs from this approved selection")
+                export_hash = hashlib.sha256()
+                rows, native = await sources._materialize(approved, chunks, export_hash=export_hash)
+                await sources.cache_extraction_windows(approved, body.run_id, saved, rows, native, export_hash.hexdigest())
+        except SnapshotUnavailable as exc:
+            raise HTTPException(503, str(exc)) from None
 
     @router.post("/{package_id}/passages/conversation", operation_id="openAiChatPassageConversation",
                  summary="Read the full pinned original outside the historical evidence view",

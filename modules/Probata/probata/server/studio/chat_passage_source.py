@@ -16,6 +16,7 @@ from urllib.parse import unquote, urlsplit
 from fastapi import HTTPException
 from propria_containerkit.locations import accepted_storage_schemes
 
+from server.analysis.chat_claim_snapshot import snapshot_digest, write_snapshot
 from server.context_chunks import package_plan as pp
 from server.context_chunks.brain_handoff import BrainPlanPin, HandoffInputError, submitted_layout
 from server.review.journal import PostgresDecisionJournal
@@ -38,6 +39,11 @@ class ApprovedChatSource:
     member: dict
     registered: Any
     revision_link: str | None = field(default=None, repr=False)
+
+    @property
+    def extraction_binding(self) -> str:
+        return snapshot_digest([self.pin, self.decision_id, self.member["source_ref"], self.member["b2_version"],
+                                self.registered.matter_id, self.registered.metadata["container_id"]])
 
     @property
     def chunk_ids(self) -> list[str]:
@@ -408,7 +414,7 @@ class ChatPassageSource:
             return transfer_redirect(await self.studio.revisions.path(move, item))
         return await member_redirect(move, item["operation"])
 
-    async def _reopening_placement(self, package_id):
+    async def _reopening_placement(self, package_id, *, prepare_delivery):
 
         workspace = self.studio.workspace
         vault = await asyncio.to_thread(_package_vault, workspace, package_id)
@@ -418,7 +424,7 @@ class ChatPassageSource:
         originals = [m for m in (move or {}).get("members", [])
                      if m.get("association_ids") and m.get("role") == "original"]
         lookup = asyncio.to_thread(_recovered_placement, workspace, package_id, vault=vault)
-        if len(originals) != 1:
+        if not prepare_delivery or len(originals) != 1:
             return await lookup, None
         # Verify the live head alongside the relocation for one unambiguous original.
         # No bytes are fetched until approval, registration and citation checks pass.
@@ -427,7 +433,7 @@ class ChatPassageSource:
         return recovered, (item, link.headers["location"])
 
     async def approved(self, package_id: str, *, expected_pin: dict | None = None,
-                       reopening: bool = False) -> ApprovedChatSource:
+                       reopening: bool = False, prepare_delivery: bool = True) -> ApprovedChatSource:
         from contextlib import aclosing
         from casebible_index.platform_connection import configured_platform_store
 
@@ -445,7 +451,7 @@ class ChatPassageSource:
                 if not self.studio.workspace.documents_ready:
                     raise HTTPException(503, "Studio is connecting to its workspace", headers={"Retry-After": "2"})
             if reopening and expected_pin and self.studio.workspace is not None:
-                recovered, delivery = await self._reopening_placement(package_id)
+                recovered, delivery = await self._reopening_placement(package_id, prepare_delivery=prepare_delivery)
                 if recovered is not None:
                     return recovered, delivery
             return await self.placements.read(package_id), None
@@ -646,7 +652,11 @@ class ChatPassageSource:
         if chunk is None or chunk_id in approved.exclusions:
             raise HTTPException(404, "The selected chunk is outside the approved passage set")
         rows, native = await self._materialize(approved, [chunk], export_hash=export_hash)
-        original = rows[0]
+        return self._reopen_materialized(approved, rows[0], native, exact_pieces, include_neighbors)
+
+    @staticmethod
+    def _reopen_materialized(approved, original, native, exact_pieces, include_neighbors):
+        chunk_id = original["chunk_id"]
         selected = original["pieces"] if exact_pieces is None else exact_pieces
         if not selected:
             return {"plan_pin": approved.pin, "chunk_id": chunk_id, "pieces": [], "neighbors": []}
@@ -671,7 +681,7 @@ class ChatPassageSource:
                            "text": original["text"][begin:end], "turn": turn.position})
         neighbors = []
         if include_neighbors:
-            cid = chunk["conversation_id"]
+            cid = approved.chunks[chunk_id]["conversation_id"]
             by_key = native[cid]
             matched = [by_key[p["turn_id"]] for p in pieces]
             first, last = matched[0], matched[-1]
@@ -686,6 +696,22 @@ class ChatPassageSource:
                     neighbors.append({"side": side, "conversation_id": cid, "turn_id": t.key, "turn": t.position,
                                       "author": t.author, "role": t.role, "at": t.at, "text": t.text})
         return {"plan_pin": approved.pin, "chunk_id": chunk_id, "pieces": pieces, "neighbors": neighbors}
+
+    async def cache_extraction_windows(self, approved: ApprovedChatSource, run_id: str, citations: list[dict],
+                                       rows: list[dict], native: dict, export_sha256: str) -> None:
+        originals = {row["chunk_id"]: row for row in rows}
+        metadata = {"source": approved.pin, "binding": approved.extraction_binding,
+                    "export_sha256": export_sha256, "matter_id": approved.registered.matter_id,
+                    "container_id": approved.registered.metadata["container_id"]}
+
+        def windows():
+            for citation in citations:
+                row = originals[citation["chunk_id"]]
+                yield citation, {**metadata, **self._reopen_materialized(
+                    approved, row, native, citation["spans"], include_neighbors=True,
+                )}
+
+        await asyncio.to_thread(write_snapshot, run_id, windows())
 
     async def conversation(self, approved: ApprovedChatSource, chunk_id: str, pieces: list[dict]) -> dict:
         """Open the complete native conversation containing a resolved passage."""

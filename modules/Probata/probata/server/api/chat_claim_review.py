@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 import re
 from collections import defaultdict
@@ -16,6 +17,7 @@ from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
 from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, key, run_key
+from server.analysis.chat_claim_snapshot import CONVERSATION_RUN_PREFIX, SnapshotUnavailable, cache_enabled
 from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
 from server.analysis.message_discourse import Stretch
 from server.analysis.message_stretch_review import KIND, verify_message_stretch
@@ -26,7 +28,6 @@ from server.temporal.package_analysis_projection import record_id
 
 Owner = Annotated[Decider, Depends(require_decider)]
 CONVERSATION_WORKFLOW = "ExtractWholeChatClaims"
-CONVERSATION_RUN_PREFIX = "chat-conversation-"
 
 
 CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -548,11 +549,17 @@ def chat_claim_router(studio) -> APIRouter:
         settings = await _extraction_settings(body.mode_id, fresh=True)
         chunks = [chunk for chunk_id, chunk in source.chunks.items()
                   if chunk["conversation_id"] == conversation_id and chunk_id not in source.exclusions]
-        rows, _ = await sources._materialize(source, chunks)
+        export_hash = hashlib.sha256() if cache_enabled() else None
+        rows, native = await sources._materialize(source, chunks, export_hash=export_hash)
         selections = _conversation_windows(rows, pin)
         if not selections:
             raise HTTPException(409, "The approved conversation has no human passages to extract")
         run_id = CONVERSATION_RUN_PREFIX + key([conversation_id, selections, settings])
+        if export_hash is not None:
+            try:
+                await sources.cache_extraction_windows(source, run_id, selections, rows, native, export_hash.hexdigest())
+            except SnapshotUnavailable as exc:
+                raise HTTPException(503, str(exc)) from None
         settings = {**settings, "conversation_run": run_id}
         child_timeout = 15 + 4 * len(settings["passes"])
         windows = [{
