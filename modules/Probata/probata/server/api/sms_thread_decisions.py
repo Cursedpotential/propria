@@ -2,7 +2,7 @@
 
 import json
 from collections.abc import Awaitable, Callable
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException, Request
 from pydantic import BaseModel, Field
@@ -62,7 +62,8 @@ def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[l
         return {"status": "confirmed"}
 
     @app.put("/v1/sms/thread-decisions", tags=["sms"], summary="Load Matt's reviewed SMS decisions")
-    async def load_thread_decisions(body: ReviewedThreads, request: Request, append: bool = False) -> dict[str, int]:
+    async def load_thread_decisions(body: ReviewedThreads, request: Request, append: bool = False,
+                                    expected_decision: Literal["keep", "always_remove"] | None = None) -> dict[str, int]:
         owner(request)
         decisions = [{"thread_key": row.thread_key, "decision": disposition}
                      for disposition, rows in (("keep", body.keep), ("always_remove", body.always_remove))
@@ -71,15 +72,19 @@ def register_sms_thread_decisions(app: FastAPI, sql: Callable[[str], Awaitable[l
             raise HTTPException(422, "Provide reviewed decisions and a Keep list for a full import")
         if len({row["thread_key"] for row in decisions}) != len(decisions):
             raise HTTPException(422, "Each exact SMS thread key must have one reviewed decision")
+        if expected_decision is not None and (not append or len(decisions) != 1):
+            raise HTTPException(422, "Change one reviewed thread at a time with append enabled.")
+        previous = ([dict(decisions[0], decision=expected_decision)] if expected_decision else [])
         # One atomic block through the same JSON-encoding SDK as the other SMS routes.
         result, = await sql(
             "{ "
             f"LET $decisions = {json.dumps(decisions, ensure_ascii=False)}; "
             f"LET $append = {json.dumps(append)}; "
+            f"LET $previous = {json.dumps(previous)}; "
             "LET $existing = SELECT thread_key, decision FROM sms_thread_decision; "
             "LET $conflicts = $existing.filter(|$row| $row NOTINSIDE $decisions AND "
             "(!$append OR $row.thread_key IN $decisions.thread_key)); "
-            "IF array::len($conflicts) > 0 { {conflict:true} } ELSE { "
+            "IF $conflicts != $previous { {conflict:true} } ELSE { "
             "FOR $row IN $decisions { UPSERT type::record('sms_thread_decision', $row.thread_key) CONTENT $row; }; "
             "{ keep: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'keep')), "
             "always_remove: count((SELECT VALUE id FROM sms_thread_decision WHERE decision = 'always_remove')) } } }"
