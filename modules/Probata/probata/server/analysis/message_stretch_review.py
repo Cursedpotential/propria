@@ -46,33 +46,37 @@ def _turn_pin(turn: dict) -> dict:
             "actor": turn["actor"], "actor_revision": turn.get("actor_revision")}
 
 
-def stage_message_stretch(receipt: DiscourseReceipt, claim_id: str, anchor_id: str, revision: str) -> str:
+def stage_message_stretch(
+    receipt: DiscourseReceipt, claim_id: str, anchor_id: str, revision: str, *, stretch_start: int | None = None,
+) -> str:
     """Use a vetted comparison anchor to scope one existing workflow result to the same matter."""
     from server.analysis.claim_assessment import read_assessment
 
     if receipt.recipe != DISCOURSE_RECIPE:
         raise ValueError("Start current conversation analysis to stage a review")
     ids = [source.message_id for source in receipt.inputs]
-    if anchor_id not in ids:
+    if stretch_start is None and anchor_id not in ids:
         raise ValueError("The cited message is outside this run")
     selected = read_selection(Selection(message_ids=ids))
     if pin_discourse_run(selected, receipt.model, receipt.decision_model)["run_id"] != receipt.run_id:
         raise ValueError("The completed run no longer matches its source")
-    position = ids.index(anchor_id) + 1
+    position = ids.index(anchor_id) + 1 if stretch_start is None else stretch_start
     stretches = [stretch for chunk in receipt.chunks for stretch in chunk.stretches
-                 if stretch.start <= position <= stretch.end]
+                 if (stretch.start == position if stretch_start is not None else stretch.start <= position <= stretch.end)]
     if len(stretches) != 1:
         raise ValueError("This run does not contain one matching stretch")
     stretch = stretches[0]
     stretch_ids = ids[stretch.start - 1:stretch.end]
+    selected_id = anchor_id if stretch_start is None else stretch_ids[0]
     stage_key = key([receipt.run_id, stretch.start, stretch.end, claim_id])
     run = record_id("processing_run", stage_key)
     stamp = datetime_value(datetime.now(UTC))
     with analysis_connection() as db:
         assessment = read_assessment(db, claim_id)
         if not assessment or not any(message["source_id"] == anchor_id and message["revision"] == revision
+                                     and message["thread_id"] == receipt.thread_id
                                      for message in assessment["messages"]):
-            raise ValueError("This message revision is not linked to the reviewed comparison")
+            raise ValueError("The source conversation does not match a pinned message in this comparison")
         matter = db.query("SELECT VALUE matter_ref FROM ONLY $record",
                           {"record": record_id("analysis_candidate", claim_id)}).first()
         turns = _read_turns(db, stretch_ids)
@@ -84,7 +88,8 @@ def stage_message_stretch(receipt: DiscourseReceipt, claim_id: str, anchor_id: s
                        or turn["raw_id"] != original[turn["source_id"]]["raw_id"]
                        or turn.get("source_version") != original[turn["source_id"]].get("source_version")
                        for turn in turns)
-                or not any(turn["source_id"] == anchor_id and turn["revision"] == revision for turn in turns)):
+                or (stretch_start is None and not any(turn["source_id"] == anchor_id and turn["revision"] == revision
+                                                      for turn in turns))):
             raise ValueError("The saved stretch changed while reopening its input turns")
         pins = [_turn_pin(turn) for turn in turns]
         anchors = [{"source": turn["id"], "conversation_id": receipt.thread_id,
@@ -102,9 +107,9 @@ def stage_message_stretch(receipt: DiscourseReceipt, claim_id: str, anchor_id: s
         content = {
             "extraction_run_id": receipt.run_id, "processing_run": run, "matter_ref": matter,
             "source_kind": SOURCE_KIND, "source_role": "human", "candidate_type": KIND,
-            "statement": stretch.description, "exact_text": turns[stretch_ids.index(anchor_id)]["body"],
+            "statement": stretch.description, "exact_text": turns[stretch_ids.index(selected_id)]["body"],
             "status": "pending", "anchors": anchors,
-            "payload": {"message_pins": pins, "thread_id": receipt.thread_id, "selected_id": anchor_id,
+            "payload": {"message_pins": pins, "thread_id": receipt.thread_id, "selected_id": selected_id,
                         "analysis": stretch.model_dump(), "comparison_candidate": claim_id,
                         "recipe": receipt.recipe, "segmentation_model": receipt.model,
                         "decision_model": receipt.decision_model, "input_cutoff": receipt.cutoff},
