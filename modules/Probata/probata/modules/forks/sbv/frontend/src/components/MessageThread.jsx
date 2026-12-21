@@ -140,6 +140,8 @@ function NormalizedAnnotation({ message }) {
   )
 }
 
+const LOAD_SIZES = [75, 150, 250]
+
 function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal }) {
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
@@ -163,7 +165,28 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   const scrollContainerRef = useRef(null)
   const suppressAutoScrollRef = useRef(false)
   const scrollToItemIdRef = useRef(null)
+  const [batchSize, setBatchSize] = useState(LOAD_SIZES[0])
+  const [page, setPage] = useState({ offset: 0 })
   const [timelineOffset, setTimelineOffset] = useState(0)
+  const endOffset = timelineOffset + items.length
+  const anchor = useRef(null)
+  const jump = offset => setPage({ offset })
+  const loadMore = event => {
+    const view = event.currentTarget
+    if (loading || readError || !items.length || endOffset >= timelineCount) return
+    if (view.scrollHeight - view.scrollTop - view.clientHeight <= view.clientHeight / 2) {
+      setPage({ offset: endOffset, append: true })
+    }
+  }
+
+  useLayoutEffect(() => {
+    const view = scrollContainerRef.current
+    if (!view || !anchor.current) return
+    const { element, top } = anchor.current
+    anchor.current = null
+    if (element?.isConnected) view.scrollTop += element.getBoundingClientRect().top - top
+    else view.scrollTop = 0
+  }, [items])
   const [timelineCount, setTimelineCount] = useState(timelineTotal || 0)
   const [draftFrom, setDraftFrom] = useState('')
   const [draftTo, setDraftTo] = useState('')
@@ -178,29 +201,38 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     setReadError('')
     axios.get(timelineUrl || messagesUrl, {
       params: {
-        limit: messageLimit, offset: timelineOffset,
+        limit: batchSize, offset: page.offset,
         from: easternMidnight(filter.from), to: easternMidnight(nextCalendarDate(filter.to)), q: filter.q || undefined,
         ...(messagesUrl && conversation ? { address: conversation.address, type: conversation.type } : {}),
       },
       signal: controller.signal,
     }).then(({ data }) => {
-      setItems(timelineUrl ? data.items.map(message => ({ type: 'message', message })) : data.items)
+      if (controller.signal.aborted) return
+      const rows = timelineUrl ? data.items.map(message => ({ type: 'message', message })) : data.items
+      const append = page.append && page.offset === endOffset
+      // Bound mounted media while retaining the preceding batch as a scroll anchor.
+      const kept = append ? items.slice(-batchSize) : []
+      const element = messageRefs.current[kept.at(-1)?.message?.id]
+      anchor.current = { element, top: element?.getBoundingClientRect().top }
+      setTimelineOffset(page.offset - kept.length)
+      setItems([...kept, ...rows])
       setTimelineCount(data.total ?? timelineTotal ?? 0)
-      if (messagesUrl) setOffset(timelineOffset)
-      if (scrollContainerRef.current) scrollContainerRef.current.scrollTop = 0
+      if (messagesUrl) setOffset(page.offset)
     }).catch(error => {
       if (!axios.isCancel(error)) {
         setReadError('Couldn’t load this page of messages. Reload to retry.')
-        setItems([])
-        setTimelineCount(0)
+        if (!page.append) {
+          setItems([])
+          setTimelineCount(0)
+        }
       }
     }).finally(() => {
       if (!controller.signal.aborted) setLoading(false)
     })
     return () => controller.abort()
-  }, [pagedReader, timelineUrl, messagesUrl, conversation, timelineOffset, messageLimit, filter, timelineTotal])
+  }, [pagedReader, timelineUrl, messagesUrl, conversation, page, batchSize, filter, timelineTotal])
 
-  useEffect(() => { setTimelineOffset(0) }, [timelineUrl, filter, conversation])
+  useEffect(() => { setPage(current => current.offset ? { offset: 0 } : current) }, [timelineUrl, filter, conversation])
 
   useEffect(() => {
     if (pagedReader) return
@@ -725,12 +757,12 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             <h2 className="thread-header-title fw-bold mb-1">
               {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
             </h2>
-            {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); setTimelineOffset(0) }}>
+            {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); jump(0) }}>
               <label className="sbv-table-search">Search<input className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
               <label className="small">From (Eastern)<input className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
               <label className="small">To (Eastern)<input className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
               <button className="btn btn-sm btn-primary">Apply</button>
-              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setDraftTo(''); setDraftQuery(''); setFilter({ from: '', to: '', q: '' }); setTimelineOffset(0) }}>Clear</button>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setDraftTo(''); setDraftQuery(''); setFilter({ from: '', to: '', q: '' }); jump(0) }}>Clear</button>
             </form>}
             {/* Display phone numbers for conversations with addresses */}
             {!timelineUrl && !isCallLog && items.length > 0 && (() => {
@@ -753,10 +785,14 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             {pagedReader ? (
               <nav className="sbv-table-pagination" aria-label="Message pages">
                 <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages total · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(0)}>First</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset === 0} onClick={() => setTimelineOffset(Math.max(0, timelineOffset - messageLimit))}>Previous</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset + items.length >= timelineCount} onClick={() => setTimelineOffset(timelineOffset + messageLimit)}>Next</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || timelineOffset + items.length >= timelineCount} onClick={() => setTimelineOffset(Math.floor(Math.max(0, timelineCount - 1) / messageLimit) * messageLimit)}>Last</button>
+                <select className="form-select form-select-sm w-auto" aria-label="Messages per load"
+                  value={batchSize} onChange={event => { setBatchSize(Number(event.target.value)); jump(timelineOffset) }}>
+                  {LOAD_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(0)}>First</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(Math.max(0, timelineOffset - batchSize))}>Previous</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(endOffset)}>Next</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(Math.floor(Math.max(0, timelineCount - 1) / batchSize) * batchSize)}>Last</button>
               </nav>
             ) : <div className="d-flex align-items-center gap-2">
               <span className="badge bg-primary" style={{fontSize: '0.7rem'}}>
@@ -812,9 +848,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
       </div>
 
       {/* Content */}
-      <div ref={scrollContainerRef} className={pagedReader ? "sbv-table-content flex-fill overflow-auto" : "flex-fill overflow-auto p-2 p-md-4 bg-body-secondary"} aria-busy={pagedReader ? loading : undefined}>
+      <div ref={scrollContainerRef} onScroll={pagedReader ? loadMore : undefined} className={pagedReader ? "sbv-table-content flex-fill overflow-auto" : "flex-fill overflow-auto p-2 p-md-4 bg-body-secondary"} aria-busy={pagedReader ? loading : undefined}>
         {readError && <p role="alert" className="alert alert-danger">{readError}</p>}
-        {pagedReader && loading && <p role="status" className="text-muted">Loading messages…</p>}
+        {pagedReader && loading && !page.append && <p role="status" className="text-muted">Loading messages…</p>}
         {pagedReader && !loading && !readError && items.length === 0 && <p>No matching messages.</p>}
         {!timelineUrl && !messagesUrl && intakePins && copy === 'analysis' ? (
           // The Analysis copy of the same conversation, matched by the same pins
@@ -936,7 +972,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                       </div>
                     )}
                     <div
-                      ref={(el) => (messageRefs.current[message.id] = el)}
+                      ref={el => { if (el) messageRefs.current[message.id] = el; else delete messageRefs.current[message.id] }}
                       className={`card ${pagedReader ? "sbv-table-bubble" : "shadow-sm"} ${
                         isSent
                           ? 'bg-primary text-white'
@@ -1043,6 +1079,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             )}
           </div>
         )}
+        {pagedReader && loading && page.append && <p role="status">Loading more messages…</p>}
       </div>
     </div>
   )
