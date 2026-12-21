@@ -52,6 +52,7 @@ NORMALIZED_MESSAGE_TABLE = "message"
 EXPORT_MESSAGE_TABLES = {
     "imessage_raw": "iMessage",
     "google_voice_raw": "Google Voice",
+    "textnow_raw": "TextNow",
     "facebook_raw": "Facebook Messenger",
 }
 MESSAGE_TABLES = {
@@ -114,7 +115,7 @@ class NativeExportRequest(BaseModel):
     """Bind a reviewed direct conversation to one original Studio Package."""
 
     model_config = ConfigDict(extra="forbid")
-    format: Literal["imessage_html", "google_voice_html"]
+    format: Literal["imessage_html", "google_voice_html", "textnow_html"]
     thread_key: str = Field(pattern=r"^\+[1-9][0-9]{6,14}$")
     zone: str = ""
     expected_count: int = Field(gt=0)
@@ -862,21 +863,18 @@ def register_sms_routes(app: FastAPI) -> None:
         actor = owner(request).subject
         placement = _placement_service(app)
         status = await placement.placement_status(package_id=package_id)
-        files = status.get("files", [])
-        if len(files) != 1 or status.get("next_cursor") or not files[0]["placed"]:
-            raise HTTPException(409, "Select one placed native conversation export")
         if not any(p["package_id"] == package_id and p.get("processing_ready") is True
                    for p in status["packages"]):
             raise HTTPException(409, "Cell move incomplete")
-        entry = files[0]
         cell_id = status["container_id"]
         head = await run_in_threadpool(placement.workspace.get_created_container, cell_id)
         holder = HOLDER_BY_CELL.get(head["label"]) if head else None
         if holder != "matt":
             raise HTTPException(409, "This review applies only to the owner's SMS Cell")
-        location = entry["location"]
         pin = await run_in_threadpool(resolve_sms, placement.workspace, cell_id,
-                                      package=package_id, key=location["key"])
+                                      package=package_id, revision=(body.version, body.sha256))
+        location = {"key": pin.key, "storage_scheme": pin.store["scheme"],
+                    "bucket": pin.store["bucket"], "size": pin.size}
         if pin.version != body.version or pin.proof["sha256"] != body.sha256:
             raise HTTPException(409, "The original does not match the reviewed revision")
         filename = PurePosixPath(location["key"]).name

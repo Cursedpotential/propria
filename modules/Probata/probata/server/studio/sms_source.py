@@ -40,7 +40,7 @@ class PinnedBackup(NamedTuple):
         return "seafile:" + self.proof["library"] + "/" + self.key
 
 
-def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None):
+def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None, revision=None):
     """Use the approved membership and one exact receipt. Never probe an old provider."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
@@ -68,6 +68,8 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=N
     sources = [m for m in move["members"] if m.get("role") == "original" and m.get("association_ids")]
     if key:
         sources = [m for m in sources if vault.home["prefix"] + m["path"].split("/", 2)[2] == key]
+    if revision is not None:
+        sources = [m for m in sources if (m["commit"], m["sha256"]) == revision]
     if len(sources) != 1:
         raise HTTPException(409, "No unique original in this Package")
     source, = sources

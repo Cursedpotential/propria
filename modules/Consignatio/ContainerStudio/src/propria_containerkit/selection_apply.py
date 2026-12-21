@@ -14,9 +14,10 @@ from .membership import (
 from .membership_enumeration import MembershipEnumeration
 from .naming import safe_folder_name, segment
 from .package_types import sniffed_format
-from .pins import b2_key, is_pinned, pinned_source
+from .pins import b2_key, is_pinned, pinned_source, primary_uri
+from .storage_config import configured_source_roots
 from .quality import CopyQualityUnavailable
-from .selection import expand
+from .selection import _common_folder, expand
 
 
 def _member(row: dict) -> dict:
@@ -36,8 +37,22 @@ def _member(row: dict) -> dict:
 
 
 def _manual(enumeration_id: str, items: list[dict], roots, resolver, hide, expected=None) -> tuple[dict, list[tuple[str, dict]]]:
-    """Expand once, check each exact B2 object, and build its immutable Studio observation."""
-    selection = expand(roots, items, list_limit=None, hide=hide)
+    """Use the server's Filestash listing or expand a local selection, then pin every object."""
+    if expected is None:
+        selection = expand(roots, items, list_limit=None, hide=hide)
+    else:
+        root_id = items[0]["root_id"]
+        if root_id not in roots or any(item["root_id"] != root_id for item in items):
+            raise MembershipError("invalid_selection", "Select one linked storage location", 422)
+        folder = _common_folder([item["path"] for item in items])
+        gone, _ = hide(root_id, list(expected)) if hide else (set(), None)
+        files = []
+        for path, size in expected.items():
+            if (relative_path(path) != path or path in gone or
+                    not any(path == i["path"] or path.startswith(i["path"] + "/") for i in items)):
+                raise MembershipError("selection_changed", "Refresh the storage selection.", 409)
+            files.append({"path": PurePosixPath(path).relative_to(folder).as_posix(), "size": size})
+        selection = {"root_id": root_id, "folder": folder, "files": files, "items": items}
     root_id, folder = selection["root_id"], selection["folder"]
     if not selection["files"]:
         raise MembershipError("empty_selection", "The selection contains no available whole files", 422)
@@ -53,12 +68,15 @@ def _manual(enumeration_id: str, items: list[dict], roots, resolver, hide, expec
                                   path=item["path"])
 
     base = roots[root_id] / folder
+    remote = configured_source_roots().get(root_id) if expected is not None else None
     entries = []
     for file in selection["files"]:
         path = file["path"]
         metadata = {"root_id": root_id, "original_path": (PurePosixPath(folder) / path).as_posix(),
                     "apply_relative_path": path}
-        entries.append(MembershipEnumeration.entry(enumeration_id, path, (base / path).as_uri(), "file",
+        uri = (primary_uri(remote.bucket, remote.key_prefix + metadata["original_path"], scheme=remote.scheme)
+               if remote else (base / path).as_uri())
+        entries.append(MembershipEnumeration.entry(enumeration_id, path, uri, "file",
                                                     file["size"], metadata=metadata))
     _pin_entries(entries, resolver)
     members = sorted((_member(row) for _, row in entries), key=lambda item: item["path"])
