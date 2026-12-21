@@ -68,6 +68,8 @@ def _head(directory, head, rows, hypothesis, *, documented_labels=None):
             result["abstain"] = "label mapping unverified"
         elif head == "boundary":
             result["abstain"] = "boundary applicability and thresholds unverified"
+        elif head == "multilabel":
+            result["abstain"] = "decision thresholds unverified"
         yield result
 
 
