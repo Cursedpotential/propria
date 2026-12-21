@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AssessmentCard } from "./claim-assessment-card";
+import { AccountComparisonDraft } from "./account-comparison-draft";
 import { ChatConversationCoverage } from "./chat-conversation-coverage";
 import { ChatModelSettingsDialog } from "./chat-model-settings-dialog";
 import { useRef, useState } from "react";
@@ -111,7 +112,12 @@ export function ChatClaimReview({ id }: { id: string }) {
     },
   });
   if (candidate.isError || !candidate.data)
-    return <p role={candidate.isError ? "alert" : "status"}>{candidate.error?.message ?? "Opening exact source…"}</p>;
+    return (
+      <>
+        <p role={candidate.isError ? "alert" : "status"}>{candidate.error?.message ?? "Opening exact source…"}</p>
+        {candidate.isError && <AccountComparisonDraft id={id} standalone />}
+      </>
+    );
   const row = candidate.data;
   const status = decide.data?.status ?? row.status;
   const published = status === "accepted" || status === "edited";
@@ -234,6 +240,12 @@ export function ChatClaimReview({ id }: { id: string }) {
         </details>
       )}
       <ChatConversationCoverage key={id} id={id} />
+      {editable && (
+        <AccountComparisonDraft
+          id={id}
+          accountHref={chatReaderHref(row.package_id, new URLSearchParams({ citation: JSON.stringify(row.citation) }))}
+        />
+      )}
         </>
       )}
       {editable && (
