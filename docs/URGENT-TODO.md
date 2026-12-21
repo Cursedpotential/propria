@@ -163,3 +163,4 @@ These are installation tasks. Repeated gateway names refer to the same installat
 - [x] Reparse the matching original. Check and remove both legacy databases after isolated recovery and verify the new account has no legacy binding.
 - [ ] Replace the retired Propria API source and report bindings as part of application work. Both old routes return 500 after the approved retirement.
 - [ ] Verify Dawarich with approved API authentication. Confirm execution in Claude after the connector's OAuth and tool discovery pass.
+- [ ] TASK-315. Use one configurable LiteLLM decision route for contextual search and SMS discourse. Verify the upstream credential and both workloads on the same provider. Check NIM availability.
