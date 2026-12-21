@@ -373,9 +373,12 @@ _BASE_FIELDS = {"class_id", "name", "description", "kind", "domain", "references
 
 
 async def _classes(class_id: str | None = None) -> list[dict]:
+    where = "search_rule != NONE AND search_rule.hidden != true"
+    if class_id is not None:
+        where += " AND class_id = $key"
     rows, = await _sql(
-        "SELECT * OMIT id FROM ontology_class WHERE search_rule != NONE AND search_rule.hidden != true "
-        "AND ($key = NULL OR class_id = $key) ORDER BY class_id", key=class_id,
+        f"SELECT * OMIT id FROM ontology_class WHERE {where} ORDER BY class_id",
+        **({"key": class_id} if class_id is not None else {}),
     )
     return [{**{k: v for k, v in row.items() if k in _BASE_FIELDS},
              **{k: v for k, v in row["search_rule"].items() if k in OntologyClassRequest.model_fields.keys() - _BASE_FIELDS}}
