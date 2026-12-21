@@ -18,6 +18,15 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]a
 		StartToCloseTimeout: 4 * time.Minute,
 		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
 	})
+	if workflow.GetVersion(ctx, "typed-chat-passes", workflow.DefaultVersion, 1) != workflow.DefaultVersion && selection["recipe"] != nil {
+		for _, name := range []string{"read_chat_units", "find_chat_omissions"} {
+			var refs map[string]any
+			if err := workflow.ExecuteActivity(ctx, name, selection).Get(ctx, &refs); err != nil {
+				return nil, err
+			}
+			selection[name] = refs
+		}
+	}
 	var receipt map[string]any
 	err := workflow.ExecuteActivity(ctx, "extract_approved_chat_claims", selection).Get(ctx, &receipt)
 	if err != nil {
@@ -80,6 +89,8 @@ func ReviewClaim(ctx workflow.Context, id string) (map[string]any, error) {
 				return nil, workflow.NewContinueAsNewError(ctx, ClaimReviewName, id)
 			}
 			continue
+		case "published":
+			return map[string]any{"status": "published"}, nil
 		case "rejected":
 			return map[string]any{"status": "rejected"}, nil
 		case "accepted", "edited":
