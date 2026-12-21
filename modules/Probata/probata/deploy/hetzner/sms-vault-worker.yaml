@@ -16,6 +16,7 @@ services:
       TMPDIR: /state/tmp
       SMSRAW_CACHE_ROOT: /state/cache
       SMSRAW_IO_SECONDS: "${SMSRAW_IO_SECONDS:-1740}"
+      SBV_CONTEXT_BATCH_RECORDS: "${SBV_CONTEXT_BATCH_RECORDS:?Set shared SBV batch size}"
       SEAFILE_METADATA_ROOT: /metadata
       PROPRIA_VAULT_JOURNAL: /state/journal
       PROPRIA_FILESTASH_PROFILES: /run/sms-vault/filestash/connections.json

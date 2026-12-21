@@ -7,6 +7,8 @@ RUN --mount=type=cache,id=propria-worker-gomod,target=/go/pkg/mod --mount=type=c
 FROM python:3.12-slim-bookworm
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
 WORKDIR /app
+COPY modules/Probata/probata/registry/formats.yaml /app/registry/formats.yaml
+ENV FORMAT_REGISTRY_FILE=/app/registry/formats.yaml
 COPY modules/Probata/probata/requirements.txt /tmp/requirements.txt
 RUN grep -E '^(httpx|starlette|lxml|cryptography|[Pp][Yy][Yy][Aa][Mm][Ll])==' /tmp/requirements.txt > /tmp/file-worker.txt && pip install --no-cache-dir -r /tmp/file-worker.txt
 COPY modules/Probata/probata/server/studio/seafile_client.py modules/Probata/probata/server/studio/sms_vault.py server/studio/
