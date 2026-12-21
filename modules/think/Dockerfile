@@ -11,7 +11,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 COPY *.go ./
 COPY skills ./skills
-RUN CGO_ENABLED=0 go build -trimpath -o /out/think .
+RUN --mount=type=cache,target=/root/.cache/go-build CGO_ENABLED=0 go build -trimpath -o /out/think .
 
 # Extract the exact files consumed by the shared Ubuntu runtime bind mount.
 FROM scratch AS runtime-artifacts
