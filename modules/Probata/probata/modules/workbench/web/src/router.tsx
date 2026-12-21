@@ -13,6 +13,7 @@ import {
 } from "@tanstack/react-router";
 
 import { AppShell } from "@/app-shell";
+import { WorkspaceSearchProvider } from "@/app/search/workspace-search";
 import { parseGeoSearch } from "@/app/unit-workspace/geo/geo-view-state";
 import { canonicalWorkflowHref } from "@/lib/workflow-links";
 import { MobileShell } from "@/components/mobile/mobile-shell";
@@ -31,7 +32,11 @@ function NotFound() {
 }
 
 const rootRoute = createRootRoute({
-  component: Outlet,
+  component: () => (
+    <WorkspaceSearchProvider>
+      <Outlet />
+    </WorkspaceSearchProvider>
+  ),
   notFoundComponent: NotFound,
 });
 
