@@ -94,6 +94,10 @@ async def one(data):
     yield data
 
 
+def derivative_operation(move, relative, digest):
+    return hashlib.sha256(json.dumps([move["operation"], relative, digest]).encode()).hexdigest()
+
+
 async def publish(vault, move, relative, source, size, digest):
     manifest = move["manifest"]
     root = PurePosixPath(manifest["path"]).parent.parent
@@ -103,7 +107,7 @@ async def publish(vault, move, relative, source, size, digest):
                  or relative.startswith("attachments/")), "Output outside approved Package paths")
     require(all(m["path"] != str(target) or m["role"] in ("metadata", "derivative")
                 for m in move["members"]), "Original and dependency files are immutable")
-    op = hashlib.sha256(json.dumps([move["operation"], relative, digest]).encode()).hexdigest()
+    op = derivative_operation(move, relative, digest)
     entry = dict(operation=op, move=move["operation"], actor="sms-vault-worker",
                  library=vault.library, package=move["package"], cell=move["cell"],
                  path=str(target), size=size, sha256=digest)
@@ -246,6 +250,36 @@ async def studio_members(vault, move, req):
     return await signed_member(vault, item)
 
 
+async def zip_attachment(vault, move, pin, member):
+    """Materialize a referenced companion once, from the exact processed archive."""
+    import stat
+    import tempfile
+    import zipfile
+
+    from propria_containerkit.preview import MAX_ZIP_ENTRY
+
+    parts = member.split("/")
+    require(pin["path"].lower().endswith(".zip") and "attachments" in parts[:-1]
+            and all(p not in ("", ".", "..") for p in parts)
+            and not any(c in member for c in ("\\", ":", "\x00")), "Invalid ZIP reference")
+    relative = member if parts[0] == "attachments" else "attachments/" + member
+    path = str(PurePosixPath(move["manifest"]["path"]).parent.parent / relative)
+    item = (await inventory(vault, move, use_move_members=True)).get(path)
+    if item:
+        require(item["role"] == "derivative" and item["operation"] == derivative_operation(
+            move, relative, item["sha256"]), "Unrelated companion")
+        return await signed_member(vault, item)
+    with tempfile.TemporaryFile() as source:
+        await read_source(vault, pin, source)
+        with zipfile.ZipFile(source) as archive:
+            info, = [i for i in archive.infolist() if i.filename == member]
+            require(0 < info.file_size <= MAX_ZIP_ENTRY and not info.is_dir()
+                    and stat.S_IFMT(info.external_attr >> 16) in (0, stat.S_IFREG), "Invalid companion")
+            data = archive.read(info)
+    commit = await publish(vault, move, relative, one(data), len(data), hashlib.sha256(data).hexdigest())
+    return await signed_member(vault, {"path": path, "commit": commit})
+
+
 async def attachment(vault, move, req):
     rel = req["relative"]
     root = PurePosixPath(move["manifest"]["path"]).parent.parent
@@ -284,6 +318,8 @@ async def main():
         if action == "verify":
             return True
         if action == "attachment":
+            if req['relative'].startswith('zip/'):
+                return await zip_attachment(vault, move, pin, req['relative'][4:])
             return await attachment(vault, move, req)
         if action == "read":
             await read_source(vault, pin, sys.stdout.buffer)
