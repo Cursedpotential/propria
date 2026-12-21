@@ -39,8 +39,6 @@ const (
 	UpsertConversationActivity     = "upsert_conversation_to_surreal_activity"
 	UpsertExtractionsActivity      = "upsert_extractions_to_surreal_activity"
 	VerifySurrealSendActivity      = "verify_surreal_send_activity"
-	SemanticaExtractActivity       = "extract_entities_events_semantica_activity"
-	RetainedSemanticaActivity      = "extract_retained_semantica_activity"
 	LangExtractExtractActivity     = "extract_entities_events_langextract_activity"
 	AutoExtractionWorkflowIDPrefix = "auto-extraction:"
 
@@ -100,14 +98,6 @@ var Registry = []ExtractorSpec{
 		Default:      true,
 		RunExtractor: "probata.extract.model", Version: "1",
 		RunExtractors: []string{entities.RulesExtractor, "probata.extract.model", entities.ReconcileExtractor},
-	},
-	{
-		ID: "semantica", Label: "Semantica (patterns)",
-		Description:  "The vendored Semantica pattern extractors (names, organizations, places, dated events). No model call; fast and literal.",
-		Kind:         KindExternal,
-		RunExtractor: "semantica", Version: "1", RunExtractors: []string{"semantica"},
-		Activity: SemanticaExtractActivity, CompareOnly: true,
-		RetainedActivity: RetainedSemanticaActivity,
 	},
 	{
 		ID: "langextract", Label: "LangExtract (kimi-k3)",

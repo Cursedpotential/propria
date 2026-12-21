@@ -11,6 +11,8 @@ import (
 )
 
 func TestR2SourceCoordinatesBlockBeforeFetchAndPreserveHistory(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	for _, self := range []bool{false, true} {
 		for _, field := range []string{"storage_ref", "source_locator", "source", "primary_url"} {
 			s, repo, _ := serviceFixture(t)
@@ -104,6 +106,6 @@ func TestRetiredArtifactCannotBeReadOrUsedAsTrustedCurrencyEvidence(t *testing.T
 		{"storage": json.RawMessage(`{"provider":"r2"}`)},
 		{"source": json.RawMessage(`{"storage":{"endpoint":"https://account.r2.cloudflarestorage.com"}}`)},
 	} {
-		require.True(t, activeR2Source(fields))
+		require.True(t, retiredSource(fields))
 	}
 }

@@ -66,8 +66,7 @@ IF $run.backup_holder != 'matt' OR $run.selected_threads != [$key]
 %[7]s
 LET $owners = array::distinct(SELECT VALUE in FROM holder_of
     WHERE out.third_party_device = false AND in.retired != true);
-LET $tracked = SELECT conversation_key, counterparts FROM thread
-    WHERE platform = 'sms' AND is_group = false;
+`+trackedSMS+`
 LET $known = array::distinct(array::flatten($tracked.counterparts));
 LET $identifier = fn::sbr_identifier($key);
 LET $thread = type::record('thread', [$platform, $key]);

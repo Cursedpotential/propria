@@ -29,6 +29,10 @@ import (
 
 // MessengerSelectionInput is assembled from the signed-in owner's decision and adopted Studio membership.
 type MessengerSelectionInput struct {
+	OwnerSender        string                     `json:"owner_sender"`
+	PeerSender         string                     `json:"peer_sender"`
+	OwnerID            string                     `json:"owner_id"`
+	PeerID             string                     `json:"peer_id"`
 	RequestKey         string                     `json:"request_key"`
 	Subject            string                     `json:"subject"`
 	MatterID           string                     `json:"matter_id"`
@@ -92,6 +96,10 @@ func (s MessengerSelectionSource) generation(matter string) string {
 }
 
 func (in MessengerSelectionInput) validate() error {
+	if in.Verdict == "select" && (in.OwnerSender == "" || in.PeerSender == "" || in.OwnerSender == in.PeerSender ||
+		in.OwnerID == "" || in.PeerID == "" || in.OwnerID == in.PeerID) {
+		return errors.New("Messenger selection needs two approved sender identities")
+	}
 	for _, v := range []string{in.RequestKey, in.Subject, in.MatterID, in.PackageID, in.ContainerID, in.DeviceID, in.ThreadPath, in.AccountID} {
 		if strings.TrimSpace(v) == "" || strings.ContainsAny(v, "\x00\r\n") {
 			return errors.New("Messenger selection lacks a required identity")
@@ -106,7 +114,7 @@ func (in MessengerSelectionInput) validate() error {
 		u, err := url.Parse(s.SourceRef)
 		digest, hashErr := hex.DecodeString(s.CatalogHash)
 		key := s.generation(in.MatterID)
-		if err != nil || !objectstores.IsSupportedPrimaryScheme(u.Scheme) || u.Host == "" || len(u.Path) <= 1 || u.User != nil || u.Fragment != "" || u.RawQuery != "" ||
+		if err != nil || (u.Scheme != "seafile" && !objectstores.IsSupportedPrimaryScheme(u.Scheme)) || u.Host == "" || len(u.Path) <= 1 || u.User != nil || u.Fragment != "" || u.RawQuery != "" ||
 			s.Path == "" || s.B2Version == "" || s.CommitDecision == "" || s.OccurrenceID == "" || s.VersionID == "" || s.GenerationID == "" ||
 			s.ByteLength <= 0 || s.RecordCount <= 0 || hashErr != nil || s.CatalogHash != strings.ToLower(s.CatalogHash) ||
 			!((s.CatalogHashAlgo == "sha1" && len(digest) == 20) || (s.CatalogHashAlgo == "sha256" && len(digest) == 32)) ||
@@ -173,11 +181,19 @@ type messengerRecord struct {
 	} `json:"locator"`
 	Native struct {
 		Record struct {
-			SourcePos string
-			Kind      string
-			Status    string
-			Raw       []byte
-			Metadata  struct {
+			SourcePos            string
+			Kind                 string
+			Status               string
+			Sender               string
+			Content              string
+			OccurredAt           *time.Time
+			AttachmentReferences []struct {
+				Kind         string `json:"kind"`
+				URIOriginal  string `json:"uri_original"`
+				SafeRelative bool   `json:"safe_relative"`
+			}
+			Raw      []byte
+			Metadata struct {
 				MessengerSource struct {
 					Start    *int64          `json:"byte_start"`
 					End      *int64          `json:"byte_end"`
@@ -346,8 +362,40 @@ func (r messengerRecord) row(in MessengerSelectionInput, s MessengerSelectionSou
 		"generation": s.GenerationID, "generation_key": key, "context_ordinal": ordinal,
 		"context_record_id": "context_record:" + messengerKey("record", key, ordinal), "source_pos": pos,
 		"source_ref": s.SourceRef, "b2_version_id": s.B2Version, "byte_start": *loc.Start, "byte_end": *loc.End,
-		"record_sha256": hex.EncodeToString(sum[:]), "record_kind": kind, "record_status": rec.Status,
+		"source_b2_address": s.SourceRef, "source_b2_version_id": s.B2Version, "source_position": pos,
+		"archive_member": s.Path,
+		"record_sha256":  hex.EncodeToString(sum[:]), "record_kind": kind, "record_status": rec.Status,
 		"source_raw_base64": base64.StdEncoding.EncodeToString(rec.Raw),
+	}
+	if rec.Status == "parsed" && rec.OccurredAt != nil && rec.Sender != "" {
+		row["sender_name"] = rec.Sender
+		row["date_ms"] = rec.OccurredAt.UnixMilli()
+		row["date"] = rec.OccurredAt.UnixMilli()
+		row["date_sort"] = rec.OccurredAt.UnixMilli()
+		row["thread_key"] = in.ConversationKey
+		row["contact_name"] = in.PeerSender
+		row["element"] = kind
+		switch rec.Sender {
+		case in.OwnerSender:
+			row["type"] = "2"
+		case in.PeerSender:
+			row["type"] = "1"
+		}
+		if rec.Content != "" {
+			row["body"] = rec.Content
+		}
+	}
+	references := make([]map[string]any, 0, len(rec.AttachmentReferences))
+	for _, ref := range rec.AttachmentReferences {
+		if ref.SafeRelative && ref.URIOriginal != "" {
+			references = append(references, map[string]any{
+				"kind": ref.Kind, "uri_original": ref.URIOriginal, "safe_relative": true,
+				"resolution_status": "unresolved",
+			})
+		}
+	}
+	if len(references) > 0 {
+		row["attachment_references"] = references
 	}
 	if s.Format == messengerJSON && utf8.Valid(rec.Raw) && json.Valid(rec.Raw) && bytes.HasPrefix(bytes.TrimSpace(rec.Raw), []byte("{")) {
 		row["source_row"] = json.RawMessage(rec.Raw)
@@ -360,8 +408,8 @@ func (r messengerRecord) row(in MessengerSelectionInput, s MessengerSelectionSou
 
 const messengerTarget = `
 LET $device = type::record('device', $device_id);
-LET $thread = type::record('thread', [$device, 'facebook_messenger', $conversation]);
-IF (SELECT VALUE kind FROM ONLY $device) != 'account_export' { THROW 'invalid_device'; };
+LET $thread = type::record('thread', ['facebook', $conversation]);
+LET $run = type::record('run', $run_id);
 `
 
 const messengerBegin = "BEGIN TRANSACTION;" + messengerTarget + `
@@ -377,32 +425,39 @@ IF $prior != NONE {
 	CREATE $decision SET target = $thread, target_field = 'selection', verdict = $binding.verdict,
 		decided_value = {v: $binding}, anchor = $anchor, surface = 'sbv_preview',
 		request_key = $request_key, decided_by = 'matt', decided_at = $at RETURN NONE;
-	LET $old = SELECT device, platform, conversation_key, selection FROM ONLY $thread;
-	IF $old != NONE AND ($old.device != $device OR $old.platform != 'facebook_messenger'
-		OR $old.conversation_key != $conversation OR $old.selection.decided_at >= $at) { THROW 'thread_conflict'; };
-	IF $binding.verdict = 'select' {
-		UPSERT $thread SET device = $device, platform = 'facebook_messenger', conversation_key = $conversation,
-			selected = false, selection = $decision RETURN NONE;
-	} ELSE IF $old != NONE {
-		UPDATE $thread SET selected = false, selection = $decision RETURN NONE;
+
+};
+IF $binding.verdict = 'select' {
+	LET $owner = type::record('person', $binding.owner_id);
+	LET $peer = type::record('person', $binding.peer_id);
+	IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
+	LET $native_key = string::concat('facebook:', $binding.account_id);
+	LET $existing = SELECT * FROM ONLY $device;
+	IF $existing = NONE {
+		CREATE $device SET kind = 'account_export', native_key = $native_key RETURN NONE;
+	} ELSE IF $existing.kind != 'account_export' OR $existing.native_key != $native_key OR $existing.third_party_device {
+		THROW 'invalid_device';
 	};
+	LET $holders = SELECT VALUE in FROM holder_of WHERE out = $device AND valid_to = NONE;
+	IF array::len($holders) = 0 {
+		RELATE $owner->holder_of->$device SET basis = 'approved_messenger_selection' RETURN NONE;
+	} ELSE IF $holders != [$owner] { THROW 'device_holder_conflict'; };
 };
 COMMIT TRANSACTION;
 `
 
 const messengerCurrent = messengerTarget + `
-LET $state = SELECT selected, selection FROM ONLY $thread;
+LET $state = (SELECT VALUE status FROM ONLY $run);
 LET $latest = (SELECT id, request_key, verdict, decided_at FROM review_decision
 	WHERE target = $thread AND target_field = 'selection' ORDER BY decided_at DESC LIMIT 1)[0];
 `
 
 const messengerGuard = messengerCurrent + `
-IF $latest = NONE OR $latest.request_key != $request_key OR $latest.verdict != 'select'
-	OR $state.selection != $latest.id { THROW 'selection_changed'; };
+IF $latest = NONE OR $latest.request_key != $request_key OR $latest.verdict != 'select' { THROW 'selection_changed'; };
 `
 
 func messengerVars(in MessengerSelectionInput) map[string]any {
-	return map[string]any{"device_id": in.DeviceID, "conversation": in.ConversationKey, "package": in.PackageID, "request_key": in.RequestKey}
+	return map[string]any{"device_id": in.DeviceID, "conversation": in.ConversationKey, "package": in.PackageID, "request_key": in.RequestKey, "cell": in.ContainerID, "run_id": "run_" + messengerKey("facebook", in.PackageID, in.RequestKey)[:12]}
 }
 
 func messengerQuery(ctx context.Context, db *surrealsink.Client, sql string, vars map[string]any) ([]json.RawMessage, error) {
@@ -439,7 +494,7 @@ func writeMessengerFile(ctx context.Context, db *surrealsink.Client, in Messenge
 	}
 	vars["file"] = file
 	vars["envelope"] = envelope
-	field := s.Format + "_envelope" // closed enum in validate()
+	field := "embedded_extra." + s.Format + "_envelope" // closed enum in validate()
 	sql := "BEGIN TRANSACTION;" + messengerGuard + `
 LET $id = type::record('source_file', $hash);
 LET $old = SELECT * FROM ONLY $id;
@@ -466,7 +521,7 @@ COMMIT TRANSACTION;`
 
 func writeMessengerRows(ctx context.Context, db *surrealsink.Client, in MessengerSelectionInput, s MessengerSelectionSource, rows []map[string]any) error {
 	vars := messengerVars(in)
-	vars["table"] = s.Format
+	vars["table"] = "facebook_raw"
 	vars["hash"] = s.CatalogHash
 	vars["rows"] = rows
 	_, err := messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
@@ -474,7 +529,8 @@ LET $file = type::record('source_file', $hash);
 FOR $row IN $rows {
 	LET $id = type::record($table, [$row.generation_key, $row.context_ordinal]);
 	LET $fields = object::extend($row, {thread: $thread, source_file: $file});
-	IF !record::exists($id) { CREATE $id CONTENT $fields RETURN NONE; };
+	IF !record::exists($id) { CREATE $id CONTENT object::extend($fields, {run: $run_id, runs: [$run_id]}) RETURN NONE; };
+	UPDATE $id SET runs = array::union(runs, [$run_id]) RETURN NONE;
 	LET $stored = SELECT * FROM ONLY $id;
 	FOR $k IN object::keys($fields) {
 		IF $stored[$k] != $fields[$k] { THROW 'raw_conflict'; };
@@ -578,12 +634,16 @@ func finishMessenger(ctx context.Context, db *surrealsink.Client, in MessengerSe
 	expected := make([]map[string]any, 0, len(in.Sources))
 	for _, s := range in.Sources {
 		expected = append(expected, map[string]any{
-			"table": s.Format, "generation": s.generation(in.MatterID), "occurrence": s.OccurrenceID,
+			"table": "facebook_raw", "generation": s.generation(in.MatterID), "occurrence": s.OccurrenceID,
 			"version": s.VersionID, "provider": s.B2Version, "count": s.RecordCount,
 		})
 	}
 	vars := messengerVars(in)
 	vars["sources"] = expected
+	vars["owner_sender"] = in.OwnerSender
+	vars["peer_sender"] = in.PeerSender
+	vars["owner_id"] = in.OwnerID
+	vars["peer_id"] = in.PeerID
 	_, err := messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
 FOR $s IN $sources {
 	LET $table = type::table($s.table);
@@ -592,7 +652,60 @@ FOR $s IN $sources {
 		AND version_id = $s.version AND b2_version_id = $s.provider GROUP ALL);
 	IF $counts[0].n != $s.count { THROW 'incomplete_thread'; };
 };
-UPDATE $thread SET selected = true, selection = $latest.id RETURN NONE;
+LET $owner = type::record('person', $owner_id);
+LET $peer = type::record('person', $peer_id);
+IF !record::exists($owner) OR !record::exists($peer) OR $owner = $peer { THROW 'unknown_messenger_participant'; };
+UPSERT $thread SET platform = 'facebook', conversation_key = $conversation,
+	device = $device, is_group = false, counterparts = [$peer] RETURN NONE;
+COMMIT TRANSACTION;`, vars)
+	if err != nil {
+		return err
+	}
+	// Match the existing Context page size. Each chunk is a separate idempotent
+	// transaction so a retry never has to repeat one unbounded write.
+	const normalizeBatch = 500
+	for _, source := range in.Sources {
+		vars["occurrence"] = source.OccurrenceID
+		vars["generation"] = source.generation(in.MatterID)
+		for after := int64(0); after < source.RecordCount; after += normalizeBatch {
+			vars["after"] = after
+			vars["through"] = min(after+normalizeBatch, source.RecordCount)
+			if activity.IsActivity(ctx) {
+				activity.RecordHeartbeat(ctx, map[string]any{"generation_key": vars["generation"], "normalized_through": after})
+			}
+			_, err = messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
+LET $owner = type::record('person', $owner_id);
+LET $peer = type::record('person', $peer_id);
+LET $rows = SELECT id, sender_name, date_ms, body FROM facebook_raw WHERE (run = $run_id OR runs CONTAINS $run_id)
+		AND thread = $thread AND occurrence_id = $occurrence AND generation_key = $generation
+		AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE AND context_ordinal > $after AND context_ordinal <= $through;
+	FOR $row IN $rows {
+		LET $sent = $row.sender_name = $owner_sender;
+		IF !$sent AND $row.sender_name != $peer_sender { THROW 'unmapped_messenger_sender'; };
+		LET $id = type::record('message', ['facebook', record::id($row.id)]);
+		INSERT IGNORE INTO message {
+			id: $id, kind: 'chat', platform: 'facebook', thread: $thread, device: $device, raw: $row.id,
+			date: time::from_millis(<int>$row.date_ms), date_raw: <string>$row.date_ms,
+			direction: IF $sent { 'sent' } ELSE { 'received' },
+			sender: IF $sent { $owner } ELSE { $peer },
+			recipients: IF $sent { [$peer] } ELSE { [$owner] },
+			body: $row.body, attachments: []
+		} RETURN NONE;
+	};
+COMMIT TRANSACTION;`, vars)
+			if err != nil {
+				return err
+			}
+		}
+	}
+	_, err = messengerQuery(ctx, db, "BEGIN TRANSACTION;"+messengerGuard+`
+LET $expected = (SELECT VALUE count() FROM facebook_raw WHERE runs CONTAINS $run_id
+	AND record_status = 'parsed' AND record_kind = 'message' AND date_ms != NONE GROUP ALL)[0] ?? 0;
+LET $actual = (SELECT VALUE count() FROM message WHERE thread = $thread
+	AND raw.runs CONTAINS $run_id GROUP ALL)[0] ?? 0;
+IF $actual != $expected { THROW 'incomplete_normalized_thread'; };
+UPSERT $run SET run_id = $run_id, status = 'completed', cell_id = $cell,
+	package_id = $package, selection_request_key = $request_key, tables = ['facebook_raw'], created_at = time::now() RETURN NONE;
 COMMIT TRANSACTION;`, vars)
 	return err
 }
@@ -601,11 +714,9 @@ func messengerState(ctx context.Context, db *surrealsink.Client, in MessengerSel
 	results, err := messengerQuery(ctx, db, messengerCurrent+`
 RETURN IF $latest = NONE { 'inconsistent' }
 	ELSE IF $latest.request_key != $request_key { 'superseded' }
-	ELSE IF $state = NONE AND $latest.verdict = 'noise' { 'noise' }
-	ELSE IF $state.selection != $latest.id { 'inconsistent' }
-	ELSE IF $latest.verdict = 'noise' AND $state.selected = false { 'noise' }
-	ELSE IF $latest.verdict = 'select' AND $state.selected = true { 'published' }
-	ELSE IF $latest.verdict = 'select' AND $state.selected = false { 'pending' }
+	ELSE IF $latest.verdict = 'noise' { 'noise' }
+	ELSE IF $latest.verdict = 'select' AND $state = 'completed' { 'published' }
+	ELSE IF $latest.verdict = 'select' { 'pending' }
 	ELSE { 'inconsistent' };`, messengerVars(in))
 	if err != nil {
 		return "", err
@@ -658,5 +769,22 @@ func PublishSelectedMessenger(ctx context.Context, backendURL string, in Messeng
 			return nil, errors.New("Analysis has not published the complete Messenger thread")
 		}
 	}
-	return map[string]any{"status": state, "request_key": in.RequestKey, "verdict": in.Verdict}, nil
+	receipt := map[string]any{"status": state, "request_key": in.RequestKey, "verdict": in.Verdict}
+	if state == "published" {
+		results, err := messengerQuery(ctx, db, `
+RETURN {
+	raw: (SELECT VALUE count() FROM facebook_raw WHERE runs CONTAINS $run_id GROUP ALL)[0] ?? 0,
+	normalized: (SELECT VALUE count() FROM message WHERE platform = 'facebook' AND raw.runs CONTAINS $run_id GROUP ALL)[0] ?? 0
+};`, vars)
+		if err != nil {
+			return nil, err
+		}
+		var counts map[string]int
+		if err := json.Unmarshal(results[len(results)-1], &counts); err != nil {
+			return nil, errors.New("Analysis did not confirm Messenger row counts")
+		}
+		receipt["counts"] = counts
+		receipt["run_id"] = vars["run_id"]
+	}
+	return receipt, nil
 }

@@ -69,7 +69,7 @@ func TestStandaloneEntityModelRetryPreservesRulesAndReconcile(t *testing.T) {
 }
 
 // TestStandaloneExternalRetryAndExhaustion verifies the external Activity's actual bounded attempts and no duplicate staging.
-// Inputs: standalone Semantica workflow and transient or exhausted failure. Output: two attempts, actual failure and one-or-zero staging writes.
+// Inputs: standalone LangExtract workflow and transient or exhausted failure. Output: two attempts, actual failure and one-or-zero staging writes.
 // Effects: SDK environment only; choose for independent external retry regression.
 func TestStandaloneExternalRetryAndExhaustion(t *testing.T) {
 	for _, exhausted := range []bool{false, true} {
@@ -77,7 +77,7 @@ func TestStandaloneExternalRetryAndExhaustion(t *testing.T) {
 			env, _ := requestEnv()
 			attempts, stages := 0, 0
 			env.OnActivity(BeginExternalRunActivity, mock.Anything, mock.Anything).Return(func(_ context.Context, in ExternalRunStart) (ExternalRunStart, error) { return in, nil })
-			env.OnActivity(SemanticaExtractActivity, mock.Anything, mock.Anything).Return(func(_ context.Context, in ExternalPageRequest) (json.RawMessage, error) {
+			env.OnActivity(LangExtractExtractActivity, mock.Anything, mock.Anything).Return(func(_ context.Context, in ExternalPageRequest) (json.RawMessage, error) {
 				attempts++
 				if in.SourceVersionID != "actual-version" || in.GenerationID != "actual-generation" {
 					t.Fatal("retry lost source pin")
@@ -92,7 +92,7 @@ func TestStandaloneExternalRetryAndExhaustion(t *testing.T) {
 				return StagePageResult{Done: true}, nil
 			})
 			env.OnActivity(FinishExternalRunActivity, mock.Anything, mock.Anything).Return(nil)
-			env.ExecuteWorkflow(ExternalWorkflowName, ExternalRunInput{ExtractionID: "existing-click", Run: RunRef{MatterMode: "LIVE", PreviewHandle: "actual-handle", SourceVersionID: "actual-version", GenerationID: "actual-generation"}, Extractor: "semantica"})
+			env.ExecuteWorkflow(ExternalWorkflowName, ExternalRunInput{ExtractionID: "existing-click", Run: RunRef{MatterMode: "LIVE", PreviewHandle: "actual-handle", SourceVersionID: "actual-version", GenerationID: "actual-generation"}, Extractor: "langextract"})
 			var out Progress
 			if exhausted {
 				if env.GetWorkflowError() == nil {
@@ -157,7 +157,7 @@ func TestStandaloneBindingFailureRetainsProgress(t *testing.T) {
 	for _, external := range []bool{false, true} {
 		env := extractionEnv(t)
 		if external {
-			env.ExecuteWorkflow(ExternalExtractionWorkflow, ExternalRunInput{Extractor: "semantica"})
+			env.ExecuteWorkflow(ExternalExtractionWorkflow, ExternalRunInput{Extractor: "langextract"})
 		} else {
 			env.ExecuteWorkflow(ExtractionWorkflowName, ExtractionRequest{})
 		}

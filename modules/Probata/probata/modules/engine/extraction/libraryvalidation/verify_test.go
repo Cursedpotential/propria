@@ -33,7 +33,7 @@ func signedCurrency(t *testing.T, c Citation, sha string) *CurrencyEvidence {
 	e := CurrencyEvidence{SourceID: c.SourceID, SourceVersion: c.SourceVersion, SnapshotSHA256: sha, PrimaryURL: fixtureURL, ReleaseURL: "https://www.courts.michigan.gov/current-releases", ReleaseVersion: "release-20261004-reviewed", ReleaseSHA256: strings.Repeat("c", 64), ReviewID: "trusted-review-20261004", EffectiveAt: fixtureNow.Add(-time.Hour), CheckedAt: fixtureNow.Add(-time.Minute), ExpiresAt: fixtureNow.Add(time.Hour), Status: Cleared}
 	e.ReviewerID, e.DecisionID, e.ReviewedThrough = "fixture-authorized-reviewer", "fixture-decision", e.CheckedAt
 	e.ReleasePinpoint, e.ReleaseQuoteSHA256 = "page:1", strings.Repeat("b", 64)
-	e.ApprovalRef = ArtifactRef{URI: "b2://fixture/approval?versionId=v1", VersionID: "v1", SHA256: "sha256:" + strings.Repeat("c", 64), Bytes: 100}
+	e.ApprovalRef = ArtifactRef{URI: "gdrive://derivatives/approval?versionId=v1", VersionID: "v1", SHA256: "sha256:" + strings.Repeat("c", 64), Bytes: 100}
 	e.SourceSnapshotRef, e.ReleaseSnapshotRef = e.ApprovalRef, e.ApprovalRef
 	sig, err := signJSON(e, fixtureCurrencyKey)
 	require.NoError(t, err)
@@ -61,9 +61,11 @@ func fixtureModel(t *testing.T, result verdict) *model.Client {
 }
 
 func TestExactQuoteAndPinpointOverrideModelAgreement(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	c := Citation{SourceID: "source:mcr3215", SourceVersion: "sha256:" + strings.Repeat("a", 64), Pinpoint: "MCR 3.215(E)(4)", Claim: fixtureQuote}
 	sha := strings.Repeat("b", 64)
-	snapshot := Snapshot{Citation: c, Index: 0, PrimaryURL: fixtureURL, FinalURL: fixtureURL, Raw: ArtifactRef{URI: "b2://fixtures/validation/snapshot", SHA256: "sha256:" + sha, VersionID: "v1"}, FetchedAt: fixtureNow, Status: Fetched, Currency: signedCurrency(t, c, sha)}
+	snapshot := Snapshot{Citation: c, Index: 0, PrimaryURL: fixtureURL, FinalURL: fixtureURL, Raw: ArtifactRef{URI: "gdrive://derivatives/validation/snapshot", SHA256: "sha256:" + sha, VersionID: "v1"}, FetchedAt: fixtureNow, Status: Fetched, Currency: signedCurrency(t, c, sha)}
 	for _, test := range []struct {
 		name, quote, pin, status string
 		clear                    bool
@@ -110,6 +112,8 @@ func TestPinpointPagesAndMissingLocations(t *testing.T) {
 }
 
 func TestCurrencyCannotBeClearedByFlagsOldEvidenceOrDifferentSnapshot(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	c := Citation{SourceID: "source:mcr3215", SourceVersion: "sha256:" + strings.Repeat("a", 64)}
 	sha := strings.Repeat("b", 64)
 	s := Snapshot{Citation: c, PrimaryURL: fixtureURL, Raw: ArtifactRef{SHA256: "sha256:" + sha}, Currency: signedCurrency(t, c, sha)}

@@ -27,14 +27,14 @@ func (f *admissionFixture) Admit(_ context.Context, in placement.AdmissionReques
 	if f.failure != nil {
 		return placement.Admission{}, f.failure
 	}
-	return placement.Admission{Receipt: placement.Receipt{OperationID: "op-synthetic"}, Members: []placement.MemberResult{{MemberID: in.MemberIDs[0], Verified: true, Location: placement.Location{Provider: "b2", Bucket: "bucket", Key: "SourceCorpus/documents/unit/a b.txt", VersionID: "version +/2"}}}}, nil
+	return placement.Admission{Receipt: placement.Receipt{OperationID: "op-synthetic"}, Members: []placement.MemberResult{{MemberID: in.MemberIDs[0], Verified: true, Location: placement.Location{Provider: "gdrive", Bucket: "derivatives", Key: "SourceCorpus/documents/unit/a b.txt", VersionID: "version +/2"}}}}, nil
 }
 
 // placedInput builds an exact one-member ordinary processing selection.
 // Inputs: none; outputs: fixture WorkflowInput. Effects: none; choose instead of an unverified upload URI in new-history tests.
 func placedInput() WorkflowInput {
 	in := testInput()
-	in.SourceRef = "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2"
+	in.SourceRef = "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2"
 	in.PlacementProof = &placement.AdmissionRequest{UnitID: "catalog-unit", ContentVersion: "received-v1", MemberRevision: 1, ReceiptID: "receipt:synthetic", MemberIDs: []string{"member-1"}}
 	return in
 }
@@ -42,7 +42,9 @@ func placedInput() WorkflowInput {
 // TestRequirePlacedSourceBindsExactSelectedProviderVersion rejects member/URI bypasses while accepting equivalent URL escaping.
 // Inputs: valid receipt selection and malformed/foreign locators; outputs: specific blockers and preserved outage classification. Effects: synthetic backend reads only.
 func TestRequirePlacedSourceBindsExactSelectedProviderVersion(t *testing.T) {
-	for _, ref := range []string{string(placedInput().SourceRef), "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version%20%2B%2F2"} {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
+	for _, ref := range []string{string(placedInput().SourceRef), "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version%20%2B%2F2"} {
 		gate := &admissionFixture{}
 		in := placedInput()
 		in.SourceRef = Ref(ref)
@@ -53,7 +55,7 @@ func TestRequirePlacedSourceBindsExactSelectedProviderVersion(t *testing.T) {
 			t.Fatal("backend proof was not independently checked")
 		}
 	}
-	for _, ref := range []string{"upload://received", "b2://bucket/SourceCorpus/documents/unit/a%20b.txt", "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=wrong", "b2://foreign/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2", "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2&latest=true", "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2&versionId=version+%2B%2F2", "b2://user@bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2", "b2://bucket/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2#other"} {
+	for _, ref := range []string{"upload://received", "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt", "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=wrong", "gdrive://foreign/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2", "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2&latest=true", "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2&versionId=version+%2B%2F2", "gdrive://user@derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2", "gdrive://derivatives/SourceCorpus/documents/unit/a%20b.txt?versionId=version+%2B%2F2#other"} {
 		in := placedInput()
 		in.SourceRef = Ref(ref)
 		var b *placement.Blocker
@@ -78,6 +80,8 @@ func TestRequirePlacedSourceBindsExactSelectedProviderVersion(t *testing.T) {
 // TestNewWorkflowAdmissionPrecedesEveryProcessingStage checks that ordinary processing remains context-first while explicit placement proofs are gated before any processing stage.
 // Inputs: ordinary/no-proof, invalid service, and valid proof starts; outputs: registration or exact admission blocker. Effects: SDK test environment only.
 func TestNewWorkflowAdmissionPrecedesEveryProcessingStage(t *testing.T) {
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_SCHEME", "gdrive")
+	t.Setenv("PROPRIA_PRIMARY_STORAGE_BUCKET", "derivatives")
 	for _, tc := range []struct {
 		name      string
 		proof     bool

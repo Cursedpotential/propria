@@ -313,18 +313,6 @@
   },
   {
     "kind": "activity",
-    "name": "repair_preview_admission_activity"
-  },
-  {
-    "kind": "activity",
-    "name": "repair_record_step_receipt_activity"
-  },
-  {
-    "kind": "activity",
-    "name": "repair_validate_plan_activity"
-  },
-  {
-    "kind": "activity",
     "name": "repair.find_other_version"
   },
   {
@@ -334,6 +322,18 @@
   {
     "kind": "activity",
     "name": "repair.salvage_truncated_xml"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_preview_admission_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_record_step_receipt_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "repair_validate_plan_activity"
   },
   {
     "kind": "activity",
@@ -354,6 +354,10 @@
   {
     "kind": "activity",
     "name": "retain_original_activity"
+  },
+  {
+    "kind": "activity",
+    "name": "retrieve_claim_messages"
   },
   {
     "kind": "activity",
@@ -565,10 +569,6 @@
   },
   {
     "kind": "workflow",
-    "name": "AIContentResumeWorkflow"
-  },
-  {
-    "kind": "workflow",
     "name": "AIWorkproductCatalogWorkflow"
   },
   {
@@ -577,47 +577,7 @@
   },
   {
     "kind": "workflow",
-    "name": "approved_ai_context_graph_projection_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "approved_context_graph_projection_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "approved_context_graph_query_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "contacts_import_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "context_graph_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "document_context_resume_workflow_v1"
-  },
-  {
-    "kind": "workflow",
-    "name": "entity_extraction_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "external_extraction_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "extraction_commit_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "extraction_request_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "message_dedupe_workflow"
+    "name": "AnalyzeInitialMessageSentiment"
   },
   {
     "kind": "workflow",
@@ -625,15 +585,7 @@
   },
   {
     "kind": "workflow",
-    "name": "proffer_batch_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "proffer_call_log_backfill_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "proffer_source_integrity_workflow"
+    "name": "PreviewClaimContext"
   },
   {
     "kind": "workflow",
@@ -645,11 +597,7 @@
   },
   {
     "kind": "workflow",
-    "name": "send_to_surreal_workflow"
-  },
-  {
-    "kind": "workflow",
-    "name": "source_pinned_atomic_tool_workflow"
+    "name": "ReviewClaimAndAssess"
   },
   {
     "kind": "workflow",
@@ -705,10 +653,74 @@
   },
   {
     "kind": "workflow",
+    "name": "approved_ai_context_graph_projection_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_context_graph_projection_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "approved_context_graph_query_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "contacts_import_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "context_graph_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "document_context_resume_workflow_v1"
+  },
+  {
+    "kind": "workflow",
+    "name": "entity_extraction_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "external_extraction_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "extraction_commit_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "extraction_request_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "message_dedupe_workflow"
+  },
+  {
+    "kind": "workflow",
     "name": "package_analysis_publish_workflow"
   },
   {
     "kind": "workflow",
     "name": "package_selected_messages_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_batch_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_call_log_backfill_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "proffer_source_integrity_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "send_to_surreal_workflow"
+  },
+  {
+    "kind": "workflow",
+    "name": "source_pinned_atomic_tool_workflow"
   }
 ]

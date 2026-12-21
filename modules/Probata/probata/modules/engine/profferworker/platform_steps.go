@@ -87,21 +87,7 @@ func platformSteps() []steprunner.Step {
 		{Child: "PACKAGE_ANALYSIS_SURREAL_PASSWORD_FILE"},
 	}
 	return []steprunner.Step{
-		// AI content (historical ai-content-v1 requests; prepare cuts Neural topic chunks).
-		{Name: "ai_prepare_content_activity", MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
-			Env: joinEnv(platformDatabaseEnv, modelEnv, aiContentEnv)},
-		{Name: "ai_extract_work_products_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, aiContentEnv)},
-		{Name: "ai_extract_candidates_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv, aiContentEnv)},
-		{Name: "ai_embed_content_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv, aiContentEnv)},
-		// AI context (ai-context-v1): decode, Neural topic chunks, work products, optional candidates, embeddings.
-		{Name: "ai_context_decode_activity", MemoryMB: 1536, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, aiContextEnv)},
-		{Name: "ai_context_prepare_activity", MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
-			Env: joinEnv(platformDatabaseEnv, modelEnv, aiContextEnv)},
-		{Name: "ai_context_extract_work_products_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, aiContextEnv)},
-		{Name: "ai_context_extract_candidates_activity", MemoryMB: 1024, MaxParallel: 2,
-			Env: joinEnv(platformDatabaseEnv, modelEnv, aiContextEnv)},
-		{Name: "ai_context_embed_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv, aiContextEnv)},
-		// Document context.
+		// Document context (chunking retained; dead-end embedding step removed until SurrealDB vector index is wired).
 		{Name: "document_context_retain_activity", MemoryMB: 1024, MaxParallel: 2,
 			Env: joinEnv(platformDatabaseEnv, aiContextEnv, documentContextEnv)},
 		{Name: "document_context_decode_activity", MemoryMB: 1024, MaxParallel: 2,
@@ -112,16 +98,12 @@ func platformSteps() []steprunner.Step {
 			Env: joinEnv(platformDatabaseEnv, aiContextEnv, documentContextEnv)},
 		{Name: "document_context_chunk_activity", MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
 			Env: joinEnv(platformDatabaseEnv, aiContextEnv, documentContextEnv)},
-		{Name: "document_context_embed_activity", MemoryMB: 1024, MaxParallel: 2,
-			Env: joinEnv(platformDatabaseEnv, modelEnv, aiContextEnv, documentContextEnv)},
 		// Portable AI (scan/tag, split, Chonkie sentence chunks).
 		{Name: "portable_ai_scan_tag_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv, aiContextEnv)},
 		{Name: "portable_ai_split_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, aiContextEnv)},
 		{Name: "portable_ai_chunk_activity", MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads, Env: joinEnv(platformDatabaseEnv, aiContextEnv)},
 		// Entity and event extraction (compare-only external extractors) and the timeline projection.
-		{Name: "extract_entities_events_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv)},
 		{Name: "extract_entities_events_langextract_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, modelEnv)},
-		{Name: "extract_retained_semantica_activity", MemoryMB: 1024, MaxParallel: 2, Env: joinEnv(platformDatabaseEnv, retainedEnv)},
 		{Name: initialMessageSentimentActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: planMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: claimEnv},
 		{Name: segmentMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
@@ -139,14 +121,13 @@ func platformSteps() []steprunner.Step {
 	}
 }
 
-// platformInternalSteps are the two steps a Go Activity of this worker calls through the shared runner, so that the
+// platformInternalSteps holds the step a Go Activity of this worker calls through the shared runner, so that the
 // Activity can send its own Temporal identity (the child has no Temporal context): the human chunk receipt records
-// the attempt, start time and activity ID, and the graph preparation receipt names the workflow and run.
+// the attempt, start time and activity ID. (ai_prepare_context_graph_step was retired with ai_context_graph_activities.py.)
 func platformInternalSteps() []steprunner.Step {
 	return []steprunner.Step{
 		{Name: chunkContextHumanSourceStep, MemoryMB: 1536, MaxParallel: 2, Fixed: neuralThreads,
 			Env: joinEnv(platformDatabaseEnv, humanContextEnv)},
-		{Name: prepareContextGraphStep, MemoryMB: 1024, MaxParallel: 1, Env: joinEnv(platformDatabaseEnv, contextGraphEnv)},
 	}
 }
 
@@ -192,9 +173,13 @@ func (a identityActivities) ChunkContextHumanSource(ctx context.Context, in json
 	return a.run(ctx, chunkContextHumanSourceStep, in)
 }
 
-// PrepareContextGraph is the Activity contextgraphflow.PrepareActivityName.
+// PrepareContextGraph is the retired Activity contextgraphflow.PrepareActivityName.
 func (a identityActivities) PrepareContextGraph(ctx context.Context, in json.RawMessage) (json.RawMessage, error) {
-	return a.run(ctx, prepareContextGraphStep, in)
+	return nil, temporal.NewNonRetryableApplicationError(
+		"ai_prepare_context_graph_step is retired (removed with ai_context_graph_activities.py)",
+		steprunner.ErrTypeUnconfigured,
+		nil,
+	)
 }
 
 // registerIdentitySteps registers the two identity-bound Activities. Inputs: the registrar. Effects: registry only.

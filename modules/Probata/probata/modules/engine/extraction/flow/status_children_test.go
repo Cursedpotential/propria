@@ -115,9 +115,10 @@ func childEvents(id, run, name string, input any, eventID int64) []*historypb.Hi
 // Effects: client fixtures only; choose for the sequential future Get regression.
 func TestStarterOverlaysClosedSiblingsWhileParentWaitsForFirst(t *testing.T) {
 	pin := RunRef{PreviewHandle: "handle", SourceVersionID: "version", GenerationID: "generation", MatterMode: "LIVE"}
+	pinOther := RunRef{PreviewHandle: "handle-2", SourceVersionID: "version-2", GenerationID: "generation-2", MatterMode: "LIVE"}
 	c := &childStatusClient{t: t, snapshots: map[string]*workflowservice.DescribeWorkflowExecutionResponse{}, results: map[string]Progress{}, failures: map[string]error{}, reads: map[string]int{}}
 	c.snapshots["parent"] = childSnapshot("parent", "parent-run", RequestWorkflowName, enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING)
-	c.results["parent"] = Progress{Outcome: OutcomeRunning, Steps: []StepResult{{Step: "opaque-row-go", Conversation: "display only", Extractor: DefaultExtractorID, Status: StepRunning, WorkflowID: "recorded-go", RunID: "recorded-go-run"}, {Step: "opaque-row-sem", Conversation: "display only", Extractor: "semantica", Status: StepRunning}, {Step: "opaque-row-lang", Conversation: "display only", Extractor: "langextract", Status: StepRunning}}}
+	c.results["parent"] = Progress{Outcome: OutcomeRunning, Steps: []StepResult{{Step: "opaque-row-go", Conversation: "display only", Extractor: DefaultExtractorID, Status: StepRunning, WorkflowID: "recorded-go", RunID: "recorded-go-run"}, {Step: "opaque-row-sem", Conversation: "display only", Extractor: "langextract", Status: StepRunning}, {Step: "opaque-row-lang", Conversation: "display only", Extractor: "langextract", Status: StepRunning}}}
 	c.snapshots["recorded-go"] = childSnapshot("recorded-go", "recorded-go-run", ExtractionWorkflowName, enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING)
 	c.snapshots["recorded-go"].PendingActivities = []*workflowpb.PendingActivityInfo{{ActivityId: "13", ActivityType: &commonpb.ActivityType{Name: ExtractModelActivity}, Attempt: 2, LastFailure: &failurepb.Failure{Message: "actual timeout"}}}
 	c.results["recorded-go"] = Progress{Outcome: OutcomeRunning, Steps: []StepResult{{Step: "rules", Status: StepCompleted}, {Step: "model", Status: StepRunning}}}
@@ -127,8 +128,10 @@ func TestStarterOverlaysClosedSiblingsWhileParentWaitsForFirst(t *testing.T) {
 	failed := Progress{Outcome: OutcomeFailed, Steps: []StepResult{{Step: "extract", Status: StepFailed, Detail: "actual exhausted failure"}}}
 	c.failures["recorded-lang"] = temporal.NewNonRetryableApplicationError("exhausted", "StandaloneExtractionFailed", nil, failed)
 	c.events = append(c.events, childEvents("recorded-go", "recorded-go-run", ExtractionWorkflowName, ExtractionRequest{Run: pin}, 10)...)
-	c.events = append(c.events, childEvents("recorded-sem", "recorded-sem-run", ExternalWorkflowName, ExternalRunInput{Run: pin, Extractor: "semantica"}, 20)...)
-	c.events = append(c.events, childEvents("recorded-lang", "recorded-lang-run", ExternalWorkflowName, ExternalRunInput{Run: pin, Extractor: "langextract"}, 30)...)
+	c.events = append(c.events, childEvents("recorded-sem", "recorded-sem-run", ExternalWorkflowName, ExternalRunInput{Run: pin, Extractor: "langextract"}, 20)...)
+	c.events = append(c.events, childEvents("recorded-lang", "recorded-lang-run", ExternalWorkflowName, ExternalRunInput{Run: pinOther, Extractor: "langextract"}, 30)...)
+	c.results["parent"].Steps[1].WorkflowID = "recorded-sem"
+	c.results["parent"].Steps[2].WorkflowID = "recorded-lang"
 	starter, _ := NewStarter(c, "unused-read-only")
 	out, err := starter.Status(context.Background(), "parent")
 	require.NoError(t, err)

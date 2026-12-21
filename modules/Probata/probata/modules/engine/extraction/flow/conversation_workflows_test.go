@@ -64,7 +64,6 @@ func requestEnv() (*testsuite.TestWorkflowEnvironment, *activityLog) {
 	reg(unmocked[ExtractionRequest, ProposeResult], ProposeRulesActivity)
 	reg(unmocked[ExtractionRequest, ProposeResult], ExtractModelActivity)
 	reg(unmocked[ReconcileRequest, ReconcileResult], ReconcileActivity)
-	reg(unmocked[ExternalPageRequest, json.RawMessage], SemanticaExtractActivity)
 	reg(unmocked[ExternalPageRequest, json.RawMessage], LangExtractExtractActivity)
 	reg(unmocked[SendTarget, SendPlan], PlanSurrealSendActivity)
 	reg(unmocked[SendTarget, SendWritten], UpsertConversationActivity)
@@ -147,10 +146,10 @@ func TestConversationFanoutCarriesVerifiedModeToEveryChild(t *testing.T) {
 	env.OnActivity(BeginExternalRunActivity, mock.Anything, mock.MatchedBy(func(r ExternalRunStart) bool {
 		return r.Input.Run.MatterMode == "LIVE" && r.Input.Run.SourceVersionID == "s1" && r.Input.Run.GenerationID == "g1"
 	})).Return(func(_ context.Context, r ExternalRunStart) (ExternalRunStart, error) { return r, nil })
-	env.OnActivity(SemanticaExtractActivity, mock.Anything, mock.Anything).Return(json.RawMessage(`{"done":true}`), nil)
+	env.OnActivity(LangExtractExtractActivity, mock.Anything, mock.Anything).Return(json.RawMessage(`{"done":true}`), nil)
 	env.OnActivity(StageExternalPageActivity, mock.Anything, mock.Anything).Return(StagePageResult{Done: true}, nil)
 	env.OnActivity(FinishExternalRunActivity, mock.Anything, mock.Anything).Return(nil)
-	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "semantica"))
+	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "langextract"))
 	var progress Progress
 	if err := env.GetWorkflowResult(&progress); err != nil || progress.Outcome != OutcomeCompleted {
 		t.Fatalf("progress=%+v err=%v", progress, err)
@@ -159,7 +158,7 @@ func TestConversationFanoutCarriesVerifiedModeToEveryChild(t *testing.T) {
 }
 
 // TestConversationAllChildrenFailedReturnsFailedBusinessOutcome prevents resolve success masking extraction failure.
-// Inputs: one resolved run and three permanently failing extractors. Output: failed aggregate with three errors.
+// Inputs: one resolved run and two permanently failing extractors. Output: failed aggregate with two errors.
 // Effects: in-memory Temporal execution only. Pick for the owner's reported all-child failure.
 func TestConversationAllChildrenFailedReturnsFailedBusinessOutcome(t *testing.T) {
 	env, _ := requestEnv()
@@ -169,7 +168,7 @@ func TestConversationAllChildrenFailedReturnsFailedBusinessOutcome(t *testing.T)
 	failure := temporal.NewNonRetryableApplicationError("the operation has no verified operating_mode; canonical writes are unavailable", "OperatingModeUnknown", nil)
 	env.OnActivity(ProposeRulesActivity, mock.Anything, mock.Anything).Return(ProposeResult{}, failure)
 	env.OnActivity(BeginExternalRunActivity, mock.Anything, mock.Anything).Return(ExternalRunStart{}, failure)
-	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "semantica", "langextract"))
+	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "langextract"))
 
 	progress, ok := extractionFailureProgress(env.GetWorkflowError())
 	if !ok || progress.Outcome != OutcomeFailed {
@@ -181,7 +180,7 @@ func TestConversationAllChildrenFailedReturnsFailedBusinessOutcome(t *testing.T)
 			failed++
 		}
 	}
-	if failed != 3 {
+	if failed != 2 {
 		t.Fatalf("failed children=%d progress=%+v", failed, progress)
 	}
 }
@@ -193,9 +192,9 @@ func TestRequestWorkflowRunsEveryChosenExtractorOnEveryRun(t *testing.T) {
 	env, log := requestEnv()
 	env.OnActivity(ResolveConversationsActivity, mock.Anything, mock.Anything).Return(twoRuns(), nil).Once()
 	mockDefaultExtractorSucceeds(env)
-	mockExternalRunsOnePage(env, SemanticaExtractActivity)
+	mockExternalRunsOnePage(env, LangExtractExtractActivity)
 
-	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "semantica"))
+	env.ExecuteWorkflow(RequestWorkflowName, request(DefaultExtractorID, "langextract"))
 	if !env.IsWorkflowCompleted() || env.GetWorkflowError() != nil {
 		t.Fatalf("workflow error: %v", env.GetWorkflowError())
 	}
@@ -219,11 +218,11 @@ func TestRequestWorkflowRunsEveryChosenExtractorOnEveryRun(t *testing.T) {
 	if lines != 4 {
 		t.Fatalf("progress lines = %d, want 2 runs x 2 extractors", lines)
 	}
-	if log.count(ProposeRulesActivity) != 2 || log.count(SemanticaExtractActivity) != 2 || log.count(StageExternalPageActivity) != 2 {
+	if log.count(ProposeRulesActivity) != 2 || log.count(LangExtractExtractActivity) != 2 || log.count(StageExternalPageActivity) != 2 {
 		t.Fatalf("activity starts = %v", log.starts)
 	}
-	if log.queues[SemanticaExtractActivity] == "evidence-pipeline" {
-		t.Fatalf("semantica was scheduled on the retired Python queue %q", log.queues[SemanticaExtractActivity])
+	if log.queues[LangExtractExtractActivity] == "evidence-pipeline" {
+		t.Fatalf("langextract was scheduled on the retired Python queue %q", log.queues[LangExtractExtractActivity])
 	}
 }
 
@@ -302,7 +301,7 @@ func TestExternalWorkflowReadsWindowsUntilTheRunIsDone(t *testing.T) {
 	var afters []int64
 	env.OnActivity(BeginExternalRunActivity, mock.Anything, mock.Anything).Return(
 		func(_ context.Context, start ExternalRunStart) (ExternalRunStart, error) { return start, nil })
-	env.OnActivity(SemanticaExtractActivity, mock.Anything, mock.Anything).Return(
+	env.OnActivity(LangExtractExtractActivity, mock.Anything, mock.Anything).Return(
 		func(_ context.Context, request ExternalPageRequest) (json.RawMessage, error) {
 			mu.Lock()
 			afters = append(afters, request.AfterOrdinal)
@@ -321,7 +320,7 @@ func TestExternalWorkflowReadsWindowsUntilTheRunIsDone(t *testing.T) {
 	env.OnActivity(FinishExternalRunActivity, mock.Anything, mock.Anything).Return(
 		func(_ context.Context, request FinishExternalRun) error { finish = request; return nil })
 
-	env.ExecuteWorkflow(ExternalWorkflowName, ExternalRunInput{ExtractionID: "e1", Run: RunRef{MatterMode: "LIVE", PreviewHandle: "h", GenerationID: "g", SourceVersionID: "s"}, Extractor: "semantica"})
+	env.ExecuteWorkflow(ExternalWorkflowName, ExternalRunInput{ExtractionID: "e1", Run: RunRef{MatterMode: "LIVE", PreviewHandle: "h", GenerationID: "g", SourceVersionID: "s"}, Extractor: "langextract"})
 	if env.GetWorkflowError() != nil {
 		t.Fatalf("workflow error: %v", env.GetWorkflowError())
 	}
@@ -432,8 +431,8 @@ func TestExtractorRegistryNormalizesASelection(t *testing.T) {
 	if err != nil || len(specs) != 1 || specs[0].ID != DefaultExtractorID {
 		t.Fatalf("empty selection = %v, %v", specs, err)
 	}
-	specs, err = NormalizeExtractors([]string{"langextract", "semantica", "semantica"})
-	if err != nil || len(specs) != 2 || specs[0].ID != "semantica" || specs[1].ID != "langextract" {
+	specs, err = NormalizeExtractors([]string{"langextract", DefaultExtractorID, "langextract"})
+	if err != nil || len(specs) != 2 || specs[0].ID != DefaultExtractorID || specs[1].ID != "langextract" {
 		t.Fatalf("selection = %v, %v", specs, err)
 	}
 	if _, err := NormalizeExtractors([]string{"nope"}); err == nil {

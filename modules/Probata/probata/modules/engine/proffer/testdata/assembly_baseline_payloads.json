@@ -1,34 +1,4 @@
 {
-  "AIContentRequest": {
-    "court_case_id": "",
-    "matter_id": "",
-    "native_source_only": true,
-    "normalized_generation_id": "fixture-generation",
-    "operating_mode": "LIVE",
-    "original_ref": "b2://fixture/native",
-    "request_id": "fixture-request",
-    "source_version_id": "fixture-version",
-    "verification_id": "fixture-verification"
-  },
-  "AIContentResult": {
-    "bundle_ref": "file:///fixture/bundle",
-    "candidates": 0,
-    "chunks": 2,
-    "conversations": 0,
-    "court_case_id": "",
-    "matter_id": "",
-    "method": "",
-    "model_calls": 0,
-    "model_id": "",
-    "normalized_generation_id": "",
-    "operating_mode": "",
-    "records": 3,
-    "request_id": "fixture-request",
-    "source_version_id": "fixture-version",
-    "stage": "embedded",
-    "verification_id": "",
-    "work_products": 0
-  },
   "ContextPackageRequest": {
     "prepared_ref": "file:///fixture/prepared",
     "registration_receipt_ref": "",

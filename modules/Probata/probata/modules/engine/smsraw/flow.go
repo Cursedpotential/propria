@@ -31,6 +31,8 @@ type NameSet struct {
 	StartWorkflow    string            `json:"start_workflow"`
 	CopyWorkflow     string            `json:"copy_workflow"`
 	ProcessWorkflow  string            `json:"process_workflow"`
+	RetainedWorkflow string            `json:"retained_workflow"`
+	RetainedActivity string            `json:"retained_activity"`
 	ProcessActivity  string            `json:"process_activity"`
 	ProcessSeconds   int               `json:"process_seconds"`
 	PrepareActivity  string            `json:"prepare_activity"`
@@ -53,8 +55,9 @@ var Names = func() NameSet {
 
 // SourceStore identifies the store from an exact Studio placement receipt.
 type SourceStore struct {
-	Scheme string `json:"scheme"`
-	Bucket string `json:"bucket"`
+	Scheme string    `json:"scheme"`
+	Bucket string    `json:"bucket"`
+	Pin    *VaultPin `json:"pin,omitempty"`
 }
 
 // StartRequest is the validated workflow input for POST /v1/sms/runs.
@@ -86,10 +89,10 @@ type ProcessRequest struct {
 
 // Activities use the source store recorded by Studio.
 type Activities struct {
-	ResolveStore func(SourceStore) (*Service, error)
+	ResolveStore func(context.Context, SourceStore) (*Service, error)
 }
 
-func (a Activities) service(source *SourceStore) (*Service, error) {
+func (a Activities) service(ctx context.Context, source *SourceStore) (*Service, error) {
 	if source == nil || source.Scheme == "" || source.Bucket == "" {
 		return nil, temporal.NewNonRetryableApplicationError(
 			"SMS source store is missing from the source pin", "SMSSourceStoreMissing", nil)
@@ -98,7 +101,7 @@ func (a Activities) service(source *SourceStore) (*Service, error) {
 		return nil, temporal.NewNonRetryableApplicationError(
 			"SMS processing requires a completed Cell move and a vault worker", "SMSCellVaultRequired", nil)
 	}
-	return a.ResolveStore(*source)
+	return a.ResolveStore(ctx, *source)
 }
 
 func wrap(err error) error {
@@ -109,18 +112,19 @@ func wrap(err error) error {
 }
 
 // Prepare mints the run and its copy options.
-func (a Activities) Prepare(_ context.Context, r StartRequest) (*Prepared, error) {
-	svc, err := a.service(r.SourceStore)
+func (a Activities) Prepare(ctx context.Context, r StartRequest) (*Prepared, error) {
+	svc, err := a.checked(ctx, r.SourceStore, r.CellID, r.SourceID, r.ReadKey, r.VersionID, r.BackupHolder, r.SourceSize)
 	if err != nil {
 		return nil, err
 	}
+	defer svc.closeSource()
 	p, err := svc.Prepare(r)
 	return p, wrap(err)
 }
 
 // Copy runs SBV over the source, heartbeating while it runs so a dead worker is noticed.
 func (a Activities) Copy(ctx context.Context, p Prepared) error {
-	svc, err := a.service(p.SourceStore)
+	svc, err := a.checkedCopy(ctx, p)
 	if err != nil {
 		return err
 	}
@@ -138,12 +142,13 @@ func (a Activities) Copy(ctx context.Context, p Prepared) error {
 			}
 		}
 	}()
+	defer svc.closeSource()
 	return svc.Copy(ctx, p)
 }
 
 // Process builds the backup's SMS cache and writes its thread list, heartbeating while SBV reads the file.
 func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
-	svc, err := a.service(r.SourceStore)
+	svc, err := a.checked(ctx, r.SourceStore, r.CellID, r.SourceID, r.ReadKey, r.VersionID, r.BackupHolder, r.SourceSize)
 	if err != nil {
 		return nil, err
 	}
@@ -161,6 +166,7 @@ func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, 
 			}
 		}
 	}()
+	defer svc.closeSource()
 	p, err := svc.Process(ctx, r)
 	return p, wrap(err)
 }

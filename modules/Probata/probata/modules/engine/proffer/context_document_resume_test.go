@@ -70,8 +70,11 @@ func TestDocumentResumeSuffix(t *testing.T) {
 				if len(called) != 0 || result.Context.Status != "partial" || result.Context.Reason != in.Prior.Reason || result.Context.SearchStatus != in.Prior.SearchStatus {
 					t.Fatalf("unknown outcome retried or lost: %v %+v", called, result.Context)
 				}
-			} else if !reflect.DeepEqual(called, documentStages[missing:]) || result.Context.Status != "complete" || result.Context.SearchStatus != "not_searchable" || result.Context.Reason != "" {
-				t.Fatalf("wrong suffix or terminal result: %v %+v", called, result.Context)
+			} else {
+				want := documentStages[missing : len(documentStages)-1]
+				if !reflect.DeepEqual(called, want) || result.Context.Status != "complete" || result.Context.SearchStatus != "not_searchable" || result.Context.Reason != "" {
+					t.Fatalf("wrong suffix or terminal result: %v (want %v) %+v", called, want, result.Context)
+				}
 			}
 		})
 	}

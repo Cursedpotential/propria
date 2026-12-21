@@ -221,6 +221,9 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 		return nil, errors.New("saved Keep threads are only available for Matt's SMS table")
 	}
 	extra := map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}
+	if r.SourceStore != nil && r.SourceStore.Pin != nil {
+		extra["vault_source"] = r.SourceStore.Pin
+	}
 	if readKey != key {
 		extra["source_read_key"] = readKey
 	}
@@ -393,8 +396,8 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 	}
 	p.Options.Threads = selected
 	p.Options.ArtifactWriter = s.artifactWriter(ctx, p.Key)
-	if p.Options.ArtifactWriter != nil {
-		p.Options.DrivePrefix = path.Dir(p.Key)
+	if p.Options.ArtifactWriter == nil {
+		return errors.New("no Cell artifact publisher")
 	}
 	summary, err := rawcopy.Publish(cache, s.cfg.Surreal, p.Options, s.openRange(ctx, readKey, p.VersionID))
 	if err != nil {
@@ -433,7 +436,13 @@ func (s *Service) artifactWriter(ctx context.Context, sourceKey string) rawcopy.
 		if !ok || relative == "" {
 			return "", errors.New("SMS artifact path is outside the Package")
 		}
-		return store.PutArtifact(ctx, prefix+"/"+relative, mime, body, size)
+		version, err := store.PutArtifact(ctx, prefix+"/"+relative, mime, body, size)
+		// SBV's version return is reserved for Drive IDs. The vault tracks the
+		// Seafile commit under the exact part path and digest in .PACK.
+		if s.cfg.Scheme == "seafile" {
+			return "", err
+		}
+		return version, err
 	}
 }
 
