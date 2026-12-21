@@ -1,0 +1,82 @@
+# 05 · Graph, temporal investigation and work products
+
+Session: 01a296d6-98c0-70d3-b8b0-16a217638e15 · Propria · December 21, 2026
+
+## Direction for the active chat
+
+Continue Propria assignment 05 in this chat. Read docs/handoffs/HANDOFF-2026-12-21-recovery-05-timeline.md from current main or the attached copy. It updates the earlier brief. Keep your working changes. Build a usable investigation from the graph through Timesketch, People and the six artifacts to the eight living views. Show conflicts, fuzzy intervals, as-of knowledge, source reopening and correction impact. Account for the original capability requirements, including deferred work. Expand your plan against the original decisions and acceptance checks before more implementation. Show me missed requirements, current proof, and the next concrete fix. Use the listed plugins, then verify the result in the real Workbench. Carry forward unfinished items explicitly.
+
+### First update, then build
+
+Matt's direction was “Everything a plan before implementation.” He wanted each owner to expand the assignment so requirements survive the handoff. Treat the earlier two tasks as starting points. Work through your assigned requirements in useful increments. Keep this in your existing plan. No separate status application, new service or additional review committee.
+
+1. Check current remote main, the shared checkout including uncommitted changes, and the deployed revision independently. Compare your branch and recent receipts. This review examined 7ef951aa4 and updates through b03c19043. Live releases can differ. Preserve other lanes' work.
+2. Read the decisions below, current task bodies and recent comments, followed by the relevant callers, schema, writer and UI. Use primary framework docs for the versions actually installed. Seek the exact prior ruling before introducing a new design. Explain any genuine conflict and get Matt's decision on architecture or irreversible changes. Carry on with independent work.
+3. Show one compact plan mapping each original requirement to what works, what is missing, the smallest change, expected result and owner. Identify what is already implemented but waiting for deployment or live proof. Describe what your previous plan missed. Do not rework verified paths just to fit this document.
+4. Execute approved work in the existing app. Start with a real reproduction. Follow the same selection through storage, API and UI. Check a failure or ambiguous case too. A useful partial result can ship with its exact limitations. Maintain a short list of unsatisfied requirements, including dependencies on other chats.
+
+### Scope and direct sources
+
+- Repository E:/AI_Workspace/Projects/Propria. Read relevant AGENTS.md and local AGENT_MEMORY.md where present. Relative module paths in this handoff start at modules/Probata/probata/. Top-level docs/handoffs, docs/decisions and docs/specifications/PRP files start at the repo root.
+- [Workbench](https://workbench.tilapia-skilift.ts.net/) · [served OpenAPI](https://workbench.tilapia-skilift.ts.net/openapi.json). Trace actual responses and retain exact existing version pins privately. No additional case material belongs in Git.
+- Stele project propria-bhian. [TASK-316](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-316) · [TASK-318](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-318) · [TASK-23](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-23). Read related items for context. Respect existing ownership. These links do not reassign them.
+- Read Probata docs/specifications/analysis-graph.md, especially §§2–6, and the relevant rows in docs/contracts/intermediate-work-products.md. Use docs/specifications/work-product-capabilities.md IDs 021–030, 031–040, 051–060, 071–100, 105–106, 109–110 for chronology, witnesses, orders, downstream dependencies, lineage and change impact. These are suggested starting rows. Follow affected dependencies beyond them. Record what is deferred, who owns it and the applicable boundary. Respect existing limits on substantive forensic and legal action.
+- Dec 14 owner's integration decision at root docs/specifications/donors/adoption-contract.md, commit 44c673ce2. Carry one investigation across the existing RAGFlow Go fork, native SBV conversation and attachments, Timesketch comparison and source-linked output in Workbench. Use the shared Platform API, Temporal for durable steps and review, LangChainGo for analysis orchestration and SurrealDB for the typed graph. Existing PostgreSQL operational state, native storage and the graph have distinct roles.
+
+### Engram retrieval keys
+
+Read the relevant messages, prioritizing owner language over summaries. Skip copies of the old assignment inside the conversations.
+
+- Dec 21 · Timeline and living outputs live readback · conv__xNT8JJ2x7v4Wv2FDPvCF
+- Dec 21 · TASK-316 Timeline and Graph fixes · conv_1Lab63IJIiZ6eeWJwsPC1
+- Dec 13 · Workbench claim comparison · conv_vCKv5udhzqvSRjV3YcSo1
+- Nov 24 · Manual AI-chat typing test · conv_NwIu9Y0lOAM3qXqx6jwUn
+- Oct 18 · Workbench rebuild · conv_xssJlRjuVdQGKp5FK2658, opening handoff. Relative time, side-by-side conflicts and reversible correction.
+- Nov 16 · conv_ijQJ3txhfp5dMcu3t5Sov, messages 68 and 70 in the Oct 30 donor thread. Recover approximate dates from AI chats and check contemporaneous conversations and SMS. Preserve original statements.
+
+## First question to answer
+
+Can Matt start on a real claim, see what he knew when, compare an original message in SBV against the event in Timesketch, correct an uncertain date and see which outputs are affected without losing the original? Preserve the existing graph-backed reader and all usable selected publications.
+
+The prior receipt showed one accepted claim under statement time and the same ID under undated because occurrence was unknown. No dated events were returned. A draft assessment showed eight context matches. Discovery filtering and UUID person selection previously returned 422. TASK-316 describes a patch at 2207d887c. Check release state before repeating it. The Dec 21 timeline-axis continuation identifies further deployment work. A recent /v1/analysis/timeline default read returned zero items and /v1/work-products returned 404. Neither establishes that the store is empty.
+
+## 5A · Graph first, timeline second
+
+1. Trace Platform API → graph store → UI with exact record IDs. Compare served OpenAPI, generated platform-api.d.ts, browser calls and graph responses for /v1/analysis/{timeline,people,graph}, existing aliases and /v1/ai-chats/{pkg}/passages/relations. Preserve /api/timeline compatibility as applicable. Check actual person, identifier, identifies, device and holder_of relationships. Replace remaining literal subject placeholders and handle real UUID keys. Verify the compact Graph overview, bounded server-side traversal, pagination and working People picker. Locate any remaining 100-page client scan, NOT_WIRED placeholder, broken projection and starter 503 link before removal.
+2. Follow both directions of said_by, mentions, describes, participated_in, evidence_relation, contradicts_candidate and corrects on reviewed records. Distinguish proposed from reviewed edges. A missing relationship has to remain visible. Do not invent participants to fill an empty picker. Maintain the same investigation, window, source anchors and selections across RAGFlow, SBV, Timesketch and Workbench. The Dec 14 adoption contract puts unified temporal investigation in Timesketch. Trace the actual fork and reader. A separate PostgreSQL projection run is insufficient proof.
+3. **Time semantics.** Keep exact original wording, speaker, source zone, precision, range bounds and alternative intervals, unresolved reference, anchor ID/revision, direction, offset, extraction rule and contributing source revisions. Preserve occurrence, occurrence as stated, statement, discovery for the relevant person, applicability and transaction/recorded time. Imported-at cannot fill unknown occurrence or knowledge. Separate believed or reported, literal/source and Geo-derived views. Show what the person knew then as well as today's reconstruction of the same period. Test that later information stays out of the earlier snapshot.
+4. **Fuzzy dates.** Display exact points, ranges, approximate periods, relative ordering, competing dates and unplaced items. Allow a partially ordered event to be inspected before its anchor is resolved. Avoid fake midnight, midpoint, forced ordering, precision upgrades and majority votes. Show why a date appears on screen. A statement about an earlier event is one record across alternative views. Count stable IDs correctly. Distinguish interval intersection from new information about the event.
+5. **Conflicts.** Provide side-by-side source windows, details, accounts, candidate dates, support and unresolved alternatives. Let the owner review same/new/related/split/defer, correct a link and undo a working resolution. Preserve repeat events and reporting chains. When an anchor changes, identify dependent dates, graph edges, assessments, reports and paragraphs. Recalculate or explicitly mark stale, preserve prior versions and show the reason. Test a real dependency chain. Treat missing and circular anchors as unresolved.
+6. For authorized existing GPS observations, retain exact points, clock uncertainty, coverage, quality and return links. Preserve the person's selected track and window when moving into Timesketch. Keep source observations distinct from inferences. Do not mount a separate timeline stack or assume Geo consolidation.
+
+## 5B · Deliver usable work products
+
+Start with the authorized Cell overview and existing selected-publication renderer. TASK-318 records four context publications at membership revision 5. Check current membership and read these individually. The selected context views and the separate draft assessment do not prove typed publication into all products.
+
+- Reconcile /v1/work-products, TASK-318's /v1/analysis/work-products/* and the existing intermediate routes. Follow actual callers and published API contracts before choosing an implementation. Use one underlying service. Inspect the empty package set, subset filtering, first-ID ordering, swallowed exceptions, digest used as timestamp and constant open counts. Use authorized membership and actual publication/revision times. Missing timestamp stays unknown. Show partial, failed, unavailable, empty and truncated distinctly.
+- Verify the six typed artifacts in the current SCHEMAFULL contract. **Conversation Analysis Packet** carries scope, errors, processing history and exact revisions. **Event Reconciliation Record** preserves alternatives and reviewed identity decisions. **Evidence Assessment Card** states the question, rationale, independence and limits. **Issue Analysis Card** includes adverse material. **Investigation Gap Ticket** identifies a discriminator, custodian and closure basis. **Change Impact Record** carries affected paths and disposition. A chat-derived evidence lead is not an assessment of proof. Preserve evidence_promoted=false. Preserve prior publications during any approved transition.
+- Assemble WP01 Evidence and Assertion Ledger, WP02 Master Chronology and Event Dossiers, WP03 People Witness and Knowledge Map, WP04 Parenting Time and Court Order Ledger, WP05 Issue Allegation and Proof Matrix, WP06 Investigation and Discovery Plan, WP07 Case Strategy and Adversarial Assessment, WP08 Litigation and Hearing Package. Check real IDs, source reopen, revisions, open items and counts in the interface, including legitimate empty products. Retain both sides of contested claims. Strategy and draft branches are separate created works. Preserve issued historical reports.
+- TASK-23 references 44 record/artifact forms, 32 relation forms, eight graph query obligations and sixteen integration checks. Reconcile against current definitions, including the 110 rows of docs/specifications/work-product-capabilities.md. Map each to the existing implementation, source, live proof or gap, owner and deferred boundary. Use existing coverage work where available. These are product obligations distributed across the project, not a request for 110 generators or automatic legal action. Start with the active workflow and carry the remaining named requirements forward.
+- For graph acceptance cover incompatible accounts and knowledge basis, hypotheses with contrary episodes, positive/adverse associations without inferred motive, third-party transmission and unknowns, conditional strategy and draft branches, pinned report reconstruction, corrections affecting particular paragraphs, and checked sources versus established facts. Apply IC01–16 in docs/contracts/intermediate-work-products.md. Explicitly distinguish design requirements from currently implemented features.
+
+## Source map and demonstration
+
+Read the Dec 21 propria-05-live-readback and task-316-timeline-axis continuations. Inspect modules/workbench/api/app/{runtime,service}/analysis_timeline.py, server/studio/__init__.py, modules/workbench/web/src/lib/analysis-timeline.ts, server/api/intermediate_routes.py, server/analysis/intermediate/{service,store,views}.py and docs/contracts/analysis-storage-mapping.md.
+
+Demonstrate the existing undated claim now. Then use reviewed material from 03/04 for one supported dated event, a separate unresolved account and one correction with dependent outputs. Verify a direct click from a living view to an artifact, graph record and pinned original and back. Show the prior snapshot alongside the current one. Deliver the capability crosswalk and identify exactly what remains missing in production.
+
+## Tools and validation
+
+Use Unified Thinking from the start. Read modules/think/skills/think/SKILL.md and reasoning/SKILL.md under the same skills directory. Use sequential orchestration for the task, evidence for the specific question and a graph for linked alternatives, dependencies or cross-source disputes. Examine system and second-order effects. Use ReAct for live validation with react_enabled and sequential_orchestration on. For each deliverable, take a real action, observe its result, compare with the expectation, correct a failure and repeat. Keep concise test findings, references and decisions in the run, with private case content outside hosted reasoning graphs.
+
+Use Matt Pocock domain-modeling and code-review, Karpathy Guidelines for simplicity, Superpowers systematic-debugging and verification-before-completion, and pstack principle-prove-it-works. Use Engram, Stele and Propria Search for context. On graph work use SurrealDB workspace with surrealdb and surrealql skills. Inspect actual data shapes and use the analyst or graph adviser for a modeling question. Resolve the configured target and verify session namespace and database before authorized writes. Use Geospatial Intelligence for existing subject-scoped place reads, time-series skills for clock boundaries, and Infrastructure Drift Detector where the live schema or UI contract differs. Load specific tools when needed. If discovery fails, use the existing authorized client, code and live reads and say exactly what could not be tested.
+
+## Leave the next chat a reproducible result
+
+Record the smallest exact user journey, previous failure, current result, tested scope and limits. Distinguish source, commit, deployed revision, live behavior and owner decisions. Use authorized reference IDs or receipt locations instead of case text. Keep a short requirement-to-proof list and identify the next unresolved step. Update the existing Stele item and exact session handoff. Before compaction preserve the last good selector, current blocker, files under edit and next check. No new bulk runs, provider charges, destructive changes or evidence promotion are implied.
+
+- **DEAD** — No new retirement directed by this handoff.
+- **PIVOTED** — Preserve verified progress. Restore the omitted workflow obligations and extend the active plan.
+- **RULINGS** — Recover the original decisions above. Proposed task sequencing and diagnostic checks here are implementation guidance.
+- **UNCOMMITTED** — This document changes no application behavior. The shared checkout had concurrent edits at review time. Recheck before writing.
+- **BLOCKED ON OWNER** — None for research and planning. Use existing decisions for verification and keep any genuinely new owner disposition separate.
