@@ -6,6 +6,36 @@ type Schema = components["schemas"];
 export type ClaimCitation = Schema["PassageCitation"];
 export type ClaimAction = Schema["DecisionInput"]["action"];
 
+export type AccountComparisonDraft = {
+  revision: number;
+  reported_time: string;
+  event_time: string;
+  findings: Array<{
+    question: string;
+    result: "supported_with_limits" | "challenged" | "unresolved";
+    explanation: string;
+  }>;
+  unresolved: string[];
+  coverage: string[];
+  original_unavailable?: string | null;
+  original: {
+    title: string;
+    kind: "sms" | "record";
+    relevance: "comment" | "date_anchor";
+    source_version: string;
+    locator: string;
+    context: Array<{ label: string; text: string; selected: boolean; date?: string | null }>;
+    href?: string | null;
+  } | null;
+  account: {
+    state: "verified" | "unavailable";
+    source_version: string;
+    statement_time?: string | null;
+    exact_text: string;
+    window?: string | null;
+  };
+};
+
 export const chatClaimQueueKey = ["chat-claim-review-queue"] as const;
 
 export function chatClaimReviewHref(id: string) {
@@ -89,6 +119,11 @@ export type ConversationCoverageTurn = {
 };
 
 export const chatClaimApi = {
+  comparisonDraft: (id: string, signal: AbortSignal) =>
+    apiFetch<{ draft: AccountComparisonDraft | null }>(
+      `/v1/review/candidates/${encodeURIComponent(id)}/comparison-draft`,
+      { signal },
+    ),
   assessment: (id: string, signal: AbortSignal) => apiFetch<Assessment>(assessmentPath(id), { signal }),
   assess: (id: string) => post<Assessment>(assessmentPath(id), {}),
   context: (candidateId: string, source: SourceMessage, signal: AbortSignal) => {
