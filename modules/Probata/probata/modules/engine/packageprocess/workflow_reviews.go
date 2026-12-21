@@ -393,7 +393,7 @@ func (r *reviewRun) processFile(ctx workflow.Context, f *fileState, semaphore wo
 	}
 	child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{WorkflowID: r.workflowID + "/member/" + strconv.Itoa(f.index)})
 	request := MemberRequest{Subject: in.Subject, MatterID: in.MatterID, PackageID: in.PackageID, Index: f.index, Member: f.member, ParentWorkflowID: r.workflowID,
-		ActivityTaskQueue: queue, ContextProductsVersion: in.ContextProductsVersion, Pipeline: PipelineReviewsV1, RegistryVersion: r.bindings.RegistryVersion,
+		ActivityTaskQueue: queue, VaultActivityTaskQueue: in.VaultActivityTaskQueue, ContextProductsVersion: in.ContextProductsVersion, Pipeline: PipelineReviewsV1, RegistryVersion: r.bindings.RegistryVersion,
 		HoldDrafts: true}
 	var result MemberUpdate
 	err := workflow.ExecuteChildWorkflow(child, MemberExtractWorkflowName, request).Get(ctx, &result)
