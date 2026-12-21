@@ -19,7 +19,7 @@ import {
 import { SearchInspector } from "./search-inspector";
 import { SearchLane, type LaneEntry } from "./search-lane";
 
-type Loaded = Record<LaneKind, LaneEntry[] | null>;
+type Loaded = Partial<Record<LaneKind, LaneEntry[]>>;
 
 /** The query box; it restarts from the URL's words whenever they change (the `key`), so back and reload restore it. */
 function SearchBox({ initial, onSubmit }: { initial: string; onSubmit: (words: string) => void }) {
@@ -81,7 +81,7 @@ export function SearchContent({
     params.get("lane") === "vectors" ? "vectors" : params.get("lane") === "names" ? "names" : null;
   const quality = qualityView(params.get("quality"));
   const scope = searchScope(params.get("scope"));
-  const [loaded, setLoaded] = useState<Loaded>({ names: null, vectors: null });
+  const [loaded, setLoaded] = useState<Loaded>({});
   const onRows = useCallback(
     (lane: LaneKind, entries: LaneEntry[]) =>
       setLoaded((prev) => (prev[lane] === entries ? prev : { ...prev, [lane]: entries })),
@@ -92,7 +92,7 @@ export function SearchContent({
   const select = (entry: LaneEntry, lane: LaneKind) => go({ sel: entry.row.path, lane }, true);
 
   const found = selPath && selLane ? loaded[selLane]?.find((entry) => entry.row.path === selPath) : undefined;
-  const settled = selLane ? loaded[selLane] !== null : false;
+  const settled = selLane ? loaded[selLane] !== undefined : false;
 
   return (
     <div className={embedded ? "min-w-0 space-y-4" : "mx-auto max-w-[96rem] space-y-4 p-4"}>
