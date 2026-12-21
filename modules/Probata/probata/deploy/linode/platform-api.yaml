@@ -18,6 +18,12 @@ services:
         format: raw
     volumes:
       - type: bind
+        source: "${OPENROUTER_CHAT_SECRET_PATH:?Configure chat credential mount source}"
+        target: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
         source: &vault_worker_token /data/probata/secrets/vault-worker/token
         target: *vault_worker_token
         read_only: true
@@ -152,6 +158,7 @@ services:
     secrets:
       - legal-records-token
     environment:
+      OPENROUTER_CHAT_API_KEY_FILE: "${OPENROUTER_CHAT_API_KEY_FILE:?Configure chat credential mount target}"
       LEGAL_RECORDS_TOKEN_FILE: "${LEGAL_RECORDS_TOKEN_FILE:?Set LEGAL_RECORDS_TOKEN_FILE in Coolify}"
       PROFFER_SOURCE_PREVIEW_WORKER_HOST: "${PROFFER_SOURCE_PREVIEW_WORKER_HOST:?Set PROFFER_SOURCE_PREVIEW_WORKER_HOST in Coolify}"
       PROPRIA_SOURCE_PREVIEW_FILESTASH_PROFILE: "${PROPRIA_SOURCE_PREVIEW_FILESTASH_PROFILE:-}"

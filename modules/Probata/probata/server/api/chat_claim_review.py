@@ -36,17 +36,67 @@ PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statem
               "payload.semantic[0].form AS form, payload.semantic[0].occurrence_year AS occurrence_year")
 
 
+async def _baseline(run_id: str, citation: dict, *, replay: bool = False) -> dict:
+    """Freeze only verified offsets and controlled codes. Prior text stays in the source."""
+    import json
+
+    if not re.fullmatch(re.escape(RUN_PREFIX) + "[a-f0-9]{64}", run_id):
+        raise HTTPException(422, "Choose an extraction run as the baseline")
+    try:
+        client = await temporal_bridge.connect()
+        history = await client.get_workflow_handle(run_id).fetch_history()
+        initial = history.events[0].workflow_execution_started_event_attributes
+        original = json.loads(initial.input.payloads[0].data)
+        if initial.workflow_type.name != WORKFLOW:
+            raise HTTPException(409, "Select a chat extraction workflow")
+        if not replay and original["citation"] != citation:
+            raise HTTPException(409, "The baseline must use this exact original selection and scope")
+        if not history.events[-1].HasField("workflow_execution_completed_event_attributes"):
+            raise HTTPException(409, "The baseline has not completed successfully")
+        if replay:
+            old = original["citation"]
+            def scope(cit):
+                return ({k: v for k, v in cit.items() if k not in ("chunk_id", "spans")},
+                        {s["conversation_id"] for s in cit["spans"]})
+            saved = original.get("settings") or {}
+            if (scope(old) != scope(citation) or not saved.get("passes") or not saved.get("fresh")
+                    or saved.get("baseline") or original["recipe"] != SEMANTIC):
+                raise HTTPException(409, "Use a completed fresh run in this same approved conversation")
+            return saved
+        readings, issues = [], []
+        for event in history.events:
+            if event.HasField("activity_task_completed_event_attributes"):
+                payload = event.activity_task_completed_event_attributes.result.payloads[0]
+                result = json.loads(payload.data)
+                state = result.get("semantic", {})
+                if "units" in result:
+                    readings = list(state.get("metadata", []))
+                    issues = list(state.get("issues", []))
+                elif "extra" in result:
+                    readings.extend(state.get("metadata", []))
+                    issues.extend(state.get("issues", []))
+        return {"run_id": run_id, "issues": issues, "readings": [
+            {k: item[k] for k in ("unit", "form", "checks") if k in item} for item in readings]}
+    except HTTPException:
+        raise
+    except Exception as error:
+        raise HTTPException(409, "Could not read the original extraction receipt") from error
+
+
 class ExtractionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     citation: PassageCitation
     semantic: bool = False
     fresh: bool = False
+    baseline_run_id: str | None = None
+    replay_settings_from: str | None = None
     mode_id: str | None = None
 
 
 class ExtractionRun(BaseModel):
     extraction_run_id: str
     state: str
+    baseline_run_id: str | None = None
     candidates: int | None = None
     model_calls: int = Field(default=0, ge=0)
     additions: int = 0
@@ -354,18 +404,33 @@ def chat_claim_router(studio) -> APIRouter:
 
     @router.post("/extraction/runs", status_code=202, operation_id="startApprovedChatClaimExtraction")
     async def start_extraction(body: ExtractionInput, _actor: Owner) -> ExtractionRun:
+        if body.baseline_run_id and not (body.semantic and body.fresh):
+            raise HTTPException(422, "Run a fresh semantic comparison to use a baseline")
         await approved_source(body.citation)
         citation = body.citation.model_dump(mode="json", exclude_none=True)
         recipe = SEMANTIC if body.semantic else RECIPE
         settings = None
-        if body.semantic:
+        if body.replay_settings_from:
+            if not body.semantic or not body.fresh or body.mode_id or body.baseline_run_id:
+                raise HTTPException(422, "Use fresh semantic extraction with the original settings only")
+            settings = await _baseline(body.replay_settings_from, citation, replay=True)
+            from server.api.chat_model_settings import load_settings
+            saved = await load_settings()
+            if any(k not in saved.tasks or saved.tasks[k].model_dump(mode="json") != task
+                   for k, task in settings["tasks"].items()):
+                raise HTTPException(409, "The original model selection is no longer enabled")
+        elif body.semantic:
             from server.api.chat_model_settings import load_settings
             saved = await load_settings()
             selected = saved.active_mode if body.mode_id is None else body.mode_id
             mode = next((item for item in saved.modes if item.id == selected), None)
             if mode is None:
                 raise HTTPException(409, "Select a saved extraction mode")
-            steps = [step.model_dump(mode="json") for step in mode.passes if step.enabled]
+            from server.core.chat_pass_config import resolve_pass
+            try:
+                steps = [resolve_pass(step) for step in mode.passes if step.enabled]
+            except (ValueError, OSError) as exc:
+                raise HTTPException(409, "Check the selected extraction prompt and variables") from exc
             names = {step["task"] for step in steps}
             if names - saved.tasks.keys():
                 raise HTTPException(409, "Choose and save the models for all enabled passes")
@@ -381,6 +446,8 @@ def chat_claim_router(studio) -> APIRouter:
                         "fresh": body.fresh}
         elif body.fresh or body.mode_id is not None:
             raise HTTPException(422, "Select semantic extraction to use a mode or fresh comparison")
+        if body.baseline_run_id:
+            settings["baseline"] = await _baseline(body.baseline_run_id, citation)
         run_id = run_key(citation, recipe, settings)
         client = await temporal_bridge.connect()
         try:

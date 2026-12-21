@@ -53,6 +53,16 @@ def _chat_route(provider: str) -> tuple[str, dict[str, str], str]:
     """Keep credentials bound to their configured endpoint."""
     if provider == "litellm":
         return _base_url(), _headers(), "LiteLLM"
+    if provider == "openrouter_chat":
+        # Keep this key separate from Decisions. Only the fixed service origin can receive it.
+        filename = os.getenv("OPENROUTER_CHAT_API_KEY_FILE", "").strip()
+        try:
+            token = Path(filename).read_text(encoding="utf8").strip() if filename else ""
+        except OSError:
+            raise LLMError("Chat credential file unavailable") from None
+        if not token:
+            raise LLMError("Configure OPENROUTER_CHAT_API_KEY_FILE")
+        return "https://openrouter.ai/api/v1", {"Authorization": f"Bearer {token}"}, "OpenRouter Chat"
     if provider != "direct":
         raise LLMError("Unknown chat provider")
     base = os.getenv("CHAT_DIRECT_BASE_URL", "").strip().rstrip("/")

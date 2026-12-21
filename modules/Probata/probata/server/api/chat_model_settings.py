@@ -9,17 +9,19 @@ from typing import Annotated
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from server.agent_chat.models import model_catalog
 from server.agent_chat.store import ChatStore, ChatStoreError, open_store
 from server.core.chat_pass_config import (
     ChatMode,
     ChatPassModes,
+    ChatPromptCatalog,
     ModelSelection,
     Provider,
     SettingsID,
     load_pass_defaults,
+    load_prompt_catalog,
 )
 from server.core.llm import LLMError, _chat_route, chat, decision_model, decision_provider, list_models
 from server.decider import Decider, owner_check, require_decider
@@ -106,7 +108,7 @@ def _restore(row: dict) -> ChatModelSettings:
         if row.get("modes") is None and row.get("active_mode") is None:
             row = {**row, **load_pass_defaults().model_dump()}
         return ChatModelSettings.model_validate(row)
-    except (OSError, ValidationError) as error:
+    except (OSError, ValueError) as error:
         raise ChatStoreError("Workbench model settings could not be loaded") from error
 
 
@@ -188,10 +190,14 @@ async def _catalog(provider: Provider) -> ModelCatalog:
         else:
             base, headers, _ = _chat_route(provider)
             async with httpx.AsyncClient(timeout=15.0) as client:
-                response = await client.get(f"{base}/models", headers=headers)
+                endpoint = "/models/user" if provider == "openrouter_chat" else "/models"
+                response = await client.get(f"{base}{endpoint}", headers=headers)
                 response.raise_for_status()
                 payload = response.json()
-        return ModelCatalog(models=[entry["id"] for entry in model_catalog(payload, "")["models"]])
+        return ModelCatalog(
+            models=[entry["id"] for entry in model_catalog(payload, "")["models"]],
+            potentially_paid=provider == "openrouter_chat",
+        )
     except (LLMError, httpx.HTTPError, httpx.InvalidURL, OSError, ValueError):
         raise HTTPException(502, "Could not read the configured provider's model catalog") from None
 
@@ -234,6 +240,13 @@ def chat_model_settings_router(studio) -> APIRouter:
     @router.get("/catalog", operation_id="listChatModelSettingsCatalog")
     async def catalog(provider: Provider, _actor: Owner) -> ModelCatalog:
         return await _catalog(provider)
+
+    @router.get("/prompts", operation_id="listChatModelSettingsPrompts")
+    async def prompts(_actor: Owner) -> ChatPromptCatalog:
+        try:
+            return load_prompt_catalog()
+        except (OSError, ValueError):
+            raise HTTPException(503, "Workbench prompt catalog is unavailable") from None
 
     @router.post("/test", operation_id="testChatModelSettings")
     async def test_model(body: ModelTestInput, _actor: Owner) -> ModelTestResult:
