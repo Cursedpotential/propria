@@ -1,4 +1,4 @@
-"""Compose results inside Platform, keeping the scope authorities and identity."""
+"""Fuse independently available message, claim, passage and Holdings results."""
 
 from __future__ import annotations
 
@@ -76,17 +76,7 @@ async def _analysis(request: Request, q: str, kind: str, limit: int) -> dict:
         return {"items": [], "has_more": False, "engine": "surrealdb", "coverage": "message_bodies"}
     page = await _message_timeline(None, limit, filters=_message_filters(NORMALIZED_MESSAGE_TABLE, None, None, q),
                                    offset=None)
-    rows = []
-    for message in page["items"]:
-        source = message.get("source") or {}
-        record = message["id"]
-        key = base64.urlsafe_b64encode(record.encode()).decode().rstrip("=")
-        rows.append({
-            "id": record, "path": record, "filename": source.get("name") or "SMS message",
-            "match": "body", "score": None, "size": None, "sha1": None, "source": "Normalized SMS",
-            "source_ref": source, "kind": "record", "snippet": (message.get("body") or "")[:360],
-            "open_url": f"/v1/sms/tables/{NORMALIZED_MESSAGE_TABLE}/records/{key}",
-        })
+    rows = [message_result(message) for message in page["items"]]
     return {"items": rows, "has_more": page.get("next_offset") is not None,
             "engine": "surrealdb", "coverage": "message_bodies"}
 
@@ -95,12 +85,142 @@ async def _empty(engine: str) -> dict:
     return {"items": [], "has_more": False, "engine": engine}
 
 
+def _rrf_fuse(*ranked_lists: list[dict], k: int = 60) -> list[dict]:
+    """Fuse multiple ranked result lists with Reciprocal Rank Fusion.
+
+    Each input list is already ranked (best first). Every row keeps its original
+    fields and gains ``match`` (lane tag), ``score`` (fused RRF score) and
+    ``lanes`` (which lanes matched). Ties break by best single-lane rank.
+    """
+    scores: dict[str, dict] = {}
+    for lane_idx, rows in enumerate(ranked_lists):
+        for rank, row in enumerate(rows):
+            rid = row.get("id") or row.get("path") or str(id(row))
+            entry = scores.setdefault(rid, {"row": row, "score": 0.0, "best_rank": rank, "lanes": []})
+            entry["score"] += 1.0 / (k + rank + 1)
+            entry["best_rank"] = min(entry["best_rank"], rank)
+            entry["lanes"].append(lane_idx)
+    fused = sorted(scores.values(), key=lambda e: (-e["score"], e["best_rank"]))
+    out = []
+    for entry in fused:
+        row = dict(entry["row"])
+        row["score"] = round(entry["score"], 6)
+        row["lanes"] = entry["lanes"]
+        out.append(row)
+    return out
+
+
+def _row(match: str, engine: str, **fields) -> dict:
+    """Build a search row with lane provenance."""
+    return {"match": match, "engine": engine, **fields}
+
+
+async def _es_lexical(subject: str, q: str, kind: str, limit: int, quality: str, scope: str) -> dict:
+    """Lane 1: Elasticsearch BM25 over holdings/files/documents."""
+    from app.service import holdings_search
+
+    if scope == "file_system":
+        return await holdings_search.search(
+            subject=subject, query=q, kind=kind, limit=limit, quality=quality, cursor=None)
+    return _empty("elasticsearch")
+
+
+def message_result(message: dict) -> dict:
+    source = message.get("source") or {}
+    record = message["id"]
+    key = base64.urlsafe_b64encode(record.encode()).decode().rstrip("=")
+    return {**message, "path": record, "filename": source.get("name") or "SMS message",
+            "match": "body", "engine": "surrealdb_bm25", "score": None, "size": None, "sha1": None,
+            "source": "Normalized SMS", "source_ref": source, "kind": "record",
+            "snippet": (message.get("body") or "")[:360],
+            "open_url": f"/v1/sms/tables/message/records/{key}"}
+
+
+async def _surreal_vector(q: str, limit: int) -> dict:
+    from server.api.sms_routes import _sql
+    from server.core.embedding_model import embedding_settings
+    from server.core.llm import embed_one
+
+    config = embedding_settings()
+    vector = await embed_one(q, settings=config, side="query")
+    if len(vector) != config.dimensions:
+        raise ValueError("Embedding dimensions differ from registry")
+    # KNN counts are integer literals. Only chat passages carry a model identity.
+    rows, = await _sql(
+        "SELECT id, content, embedding_model, package_id, occurrence_id, version_id, plan_ref, "
+        "plan_revision, generation_id, plan_digest, chunk_id, vector::distance::knn() AS distance "
+        f"FROM chat_passage WHERE embedding <|{int(limit)},100|> $vector ORDER BY distance;",
+        vector=vector,
+    )
+    items = []
+    for row in rows:
+        if not config.accepts_stored_model(row["embedding_model"]):
+            continue
+        content = row.pop("content")
+        items.append(_row("vector", "surrealdb_hnsw", id=row["id"], path=row["id"], filename="Chat passage",
+                          source="Chat passage", source_ref=row, kind="record", snippet=content[:360],
+                          open_url=None, size=None, sha1=None))
+    return {"items": items, "has_more": len(rows) == limit, "coverage": "chat_passage only"}
+
+
+async def _surreal_graph_expand(q: str, limit: int) -> dict:
+    from server.api.sms_routes import _sql
+
+    rows, = await _sql(
+        "SELECT id, quote, proposition, anchors, said_at, author_ref FROM claim "
+        "WHERE quote @1@ $q ORDER BY said_at DESC LIMIT $limit;", q=q, limit=limit,
+    )
+    return {"items": [_row("graph", "claim_quote", id=r["id"], path=r["id"], filename="Claim",
+                           source="Claim", source_ref=r, kind="record", snippet=(r.get("quote") or "")[:360],
+                           open_url=None, size=None, sha1=None) for r in rows],
+            "has_more": len(rows) == limit, "coverage": "claim quotes"}
+
+
+async def _hybrid(request: Request, subject: str, q: str, kind: str, limit: int, scope: str,
+                  quality: str) -> dict:
+    """Hybrid lane: fuse ES BM25 + SurrealDB message_body BM25 + 2048-d HNSW + graph expansion."""
+    from app.config import settings
+
+    vectors_on = settings.search_vectors_configured
+
+    lane_coros = {}
+    if scope == "cells":
+        lane_coros["cells"] = _cells(request, q, "both", limit, quality)
+    if scope == "file_system":
+        lane_coros["holdings"] = _es_lexical(subject, q, "both", limit, quality, scope)
+    if scope in ("analysis", "platform", "file_system"):
+        _owner(request)
+        lane_coros["messages"] = _analysis(request, q, kind, limit)
+        lane_coros["graph"] = _surreal_graph_expand(q, limit)
+        if vectors_on:
+            lane_coros["vector"] = _surreal_vector(q, limit)
+    results = await asyncio.gather(*lane_coros.values(), return_exceptions=True)
+    status = {}
+    lane_items = []
+    more = False
+    for name, page in zip(lane_coros, results, strict=True):
+        if isinstance(page, BaseException):
+            status[name] = {"available": False, "reason": type(page).__name__}
+            continue
+        status[name] = {"available": True, "count": len(page["items"]), "coverage": page.get("coverage")}
+        more |= bool(page.get("has_more"))
+        lane_items.append(page["items"])
+    if not vectors_on:
+        status["vector"] = {"available": False, "reason": "unconfigured"}
+    fused = _rrf_fuse(*lane_items)
+    rows = fused[:limit]
+    return {"items": rows, "has_more": more or len(fused) > limit, "engine": "hybrid",
+            "scope_status": status, "complete": False, "coverage": "partial", "count": len(rows)}
+
+
 async def search(request: Request, subject: str, q: str, kind: str, limit: int, scope: str,
                  quality: str) -> dict:
     from app.service import holdings_search
 
     if not subject:
         raise HTTPException(401, "Sign in to Propria to search")
+    if kind == "hybrid":
+        return await _hybrid(request, subject, q, kind, limit, scope, quality)
     queries = {}
     if scope == "file_system":
         queries["external"] = holdings_search.search(
