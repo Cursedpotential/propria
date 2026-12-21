@@ -74,6 +74,16 @@ def unified_remotes(config, secrets_dir):
         (label, f"holdings{index}", remote_config(root, secrets_dir))
         for index, (label, root) in enumerate(configured_mounts(config))
     ]
+    for index, mount in enumerate(unified.get("onedrive", ())):
+        login = json.loads(credential_path(secrets_dir, mount).read_bytes())
+        options = {key: login[key] for key in (
+            "token", "drive_id", "drive_type", "client_id", "client_secret", "region", "root_folder_id", "tenant",
+        ) if login.get(key)}
+        if not all(isinstance(value, str) for value in options.values()) or not options.get("token"):
+            raise ValueError("Invalid OneDrive connection")
+        remotes.append((mount["label"], f"holdingsonedrive{index}", {
+            **options, "type": "onedrive", "_root": mount.get("path", ""),
+        }))
     if library := unified.get("seafile"):
         connection = json.loads(credential_path(secrets_dir, library).read_bytes())
         remotes.append((library["label"], "holdingsseafile", {

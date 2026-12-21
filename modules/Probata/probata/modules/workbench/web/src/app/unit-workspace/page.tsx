@@ -63,7 +63,7 @@ import "./workspace.css";
  * Sources plan step 3, Claude Code · Opus 5.5 · 2026-11-21: the Intake | Catalog modes and their tabs are replaced by regions. */
 function SourcesView({ active }: { active: boolean }) {
   useSourcesLive(active);
-  return <SourcesScreen />;
+  return <SourcesScreen active={active} />;
 }
 
 /* The owner moved Agent Chat from the card grid into a right-side dock on 2026-11-22. */

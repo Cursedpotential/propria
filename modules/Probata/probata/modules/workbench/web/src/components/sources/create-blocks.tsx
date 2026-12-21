@@ -53,6 +53,8 @@ export function PackageMembership({ drafts, onDrafts, openKey, onOpen }: Package
   ));
 }
 
+const EMPTY_CANDIDATES: ReadonlyMap<string, StudioCandidateSummary> = new Map();
+
 /** Review exact Package destinations before applying to an existing or new Cell. */
 export function CreateBlocks({
   target,
@@ -61,15 +63,15 @@ export function CreateBlocks({
   drafts,
   onDrafts,
   onOpen,
-  picked,
+  picked = EMPTY_CANDIDATES,
   onPick,
   onOpenPackage,
 }: Omit<PackageMembershipProps, "openKey"> & {
   target: string;
   onTarget: (id: string) => void;
   onPlaced: () => void;
-  picked: Map<string, StudioCandidateSummary>;
-  onPick: (next: Map<string, StudioCandidateSummary>) => void;
+  picked?: ReadonlyMap<string, StudioCandidateSummary>;
+  onPick?: (next: Map<string, StudioCandidateSummary>) => void;
   onOpenPackage: (cellId: string, packageId: string) => void;
 }) {
   const client = useQueryClient();
@@ -241,7 +243,7 @@ export function CreateBlocks({
       setDescription("");
     }
     if (reviewMatches) {
-      onPick(new Map());
+      onPick?.(new Map());
       onDrafts([]);
       onOpen(null);
     }
