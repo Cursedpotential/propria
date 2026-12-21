@@ -113,6 +113,35 @@ async def read_run_xml_parts(workspace, run, rows, existing, *, wanted=None):
     return await run_in_threadpool(_read_parts, redirect.headers["location"], pin, rows, existing, wanted)
 
 
+async def indexed_part(studio, receipt, part):
+    """Read only the base64 span verified against this exact XML revision."""
+    move, pin = await run_in_threadpool(_placed_run, studio.workspace, receipt)
+    item, = [m for m in move["members"] if m["operation"] == pin.proof["member_operation"]]
+    from server.studio.vault_delivery import transfer_redirect
+
+    if studio.revisions.address:
+        redirect = transfer_redirect(await studio.revisions.path(move, item))
+    else:
+        redirect = await member_redirect(move, item["operation"])
+    start = part["start"]
+    end = start + part["encoded_size"] - 1
+    if not 0 <= start <= end < pin.size:
+        raise HTTPException(409, "Invalid XML attachment position")
+    async with studio.vault_client().stream(
+        "GET", redirect.headers["location"], headers={"Range": f"bytes={start}-{end}"},
+    ) as response:
+        if response.status_code != 206 or response.headers.get("content-range") != f"bytes {start}-{end}/{pin.size}":
+            raise HTTPException(502, "Vault did not return the requested XML range")
+        encoded = await response.aread()
+    try:
+        payload = base64.b64decode(encoded, validate=True)
+    except binascii.Error as exc:
+        raise HTTPException(409, "Invalid XML attachment") from exc
+    if len(payload) != part["byte_count"] or hashlib.sha256(payload).hexdigest() != part["sha256"]:
+        raise HTTPException(409, "The XML attachment changed")
+    return payload
+
+
 def xml_part_response(part, payload, range_header):
     mime = part["mime_type"].lower()
     mime = mime if re.fullmatch(r"[a-z0-9!#$&^_.+-]+/[a-z0-9!#$&^_.+-]+", mime) else "application/octet-stream"
