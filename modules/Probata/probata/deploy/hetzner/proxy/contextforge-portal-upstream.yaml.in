@@ -1,0 +1,11 @@
+http:
+  routers:
+    contextforge-portal-upstream:
+      rule: "Host(`${CF_WEB_UI_HOST}`) && ClientIP(`${CF_WEB_UI_EDGE_PEER}`)"
+      entryPoints: [http]
+      service: contextforge-portal-upstream
+  services:
+    contextforge-portal-upstream:
+      loadBalancer:
+        servers:
+          - url: http://propria-contextforge-ui:3000
