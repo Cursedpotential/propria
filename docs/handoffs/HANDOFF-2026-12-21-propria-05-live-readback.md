@@ -1,0 +1,25 @@
+# Assignment 05 continuation · Timeline, graph and living outputs
+
+Session: 01a29793-5e8b-7f20-8e77-03c6e2ab15cc · Codex · 2026-12-21
+
+- **DEAD** — None.
+- **PIVOTED** — Use the existing reviewed selection, draft assessment and retained publications while the event and person publication work continues.
+- **RULINGS** — Plan before implementation. Preserve independent time axes, exact original pins and the factual Analysis boundary.
+- **UNCOMMITTED** — Other lanes have edits in the shared checkout. This session changes only this note.
+- **BLOCKED ON OWNER** — No new design decision was required for this readback. Confirm any change to the meaning or provenance of a historical publication timestamp if no existing receipt supplies it.
+
+## Verified
+
+Inspected and checked remote main at `557e9d621`. Concurrent Studio citation recovery landed at `92e071d17`. Lane 04 reported Linode Platform API release source `15946335fc83a4ca7b72fba9376f3294a6fd875f`. This session verified live behavior and did not independently inspect the running image revision.
+
+1. [Claims, statement time](https://workbench.tilapia-skilift.ts.net/workspace?view=claims&tl_kind=claim&tl_axis=said) shows one reviewed claim. Undated only shows the same claim because occurrence is unknown. Graph offers it in the claim picker. Review renders a draft Evidence Assessment Card at revision 1 with eight context matches and zero model calls. Use the [existing review receipt](HANDOFF-2026-12-13-workbench-claim-comparison.md#december-16-follow-up--live-evidence-assessment-card) for the private selector. Opening the citation initially returned 409. After the concurrent recovery shipped, both the chronology citation and review citation reopened the same exact original span. The reader separately reports placement-related index coverage unavailable.
+2. `GET /v1/analysis/timeline` reads SurrealDB `analysis/main`. Events, undated events and claims by occurrence returned zero. Claims by statement time and undated claims returned the same ID. Discovery time is absent on that record, and the API rejects the discovered axis with 422. Direct graph reads returned one claim, zero events, and zero timeline entries. The reviewed candidate supplies the citation through its published target. This claim has zero `said_by`, `mentions` and `describes` edges. A real UUID person key returned 422 in the place view because the validator accepts only lowercase letters, digits and underscores.
+3. The Studio document catalog confirmed adoption. The authorized intermediate overview at Cell membership revision 5 returned four untruncated saved context publications referencing that package. Reading each exact bundle and its deployed selected-publication renderer returned 200. The eight view counts in WP01–WP08 order were `[30,0,30,0,0,0,118,118]`, `[96,0,96,0,0,0,0,0]`, `[14,0,14,0,0,0,2,2]` and `[13,0,13,0,0,0,2,2]`. This is publication ID order. Record types account for those counts and can appear in more than one view. Every response retained `evidence_promoted: false`. The bundle reads exposed no publication timestamp.
+4. `GET /v1/work-products` returned 404 and was absent from served OpenAPI. Main registers it, but its handler passes an empty adopted-package set, chooses the first ID as latest, skips validating the bundle before rendering, uses the digest as a time and masks store errors as zeros. The separately verified draft assessment in Analysis has no demonstrated inclusion in those four context publications.
+
+## Next slice
+
+- [TASK-316](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-316) follows [TASK-315](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-315), TASK-314 and TASK-309. Carry forward one real dated event and a separate undated account from 03/04 once reviewed link records are readable. Start in Workbench `analysis_timeline_query.py`, `analysis_timeline.py` and the existing Timeline/Graph client and view. Bind canonical person keys and preserve distinct occurred, said and discovered values. Compare every view to graph records and reopen each span in Workbench. A revision can move a record between occurrence and undated without changing its statement time or producing a second unique record.
+- [TASK-318](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-318) follows TASK-316 and TASK-317. Start in `server/api/intermediate_routes.py` and `server/analysis/intermediate/{service,store,views}.py`. Use the existing authorized Cell overview and selected-publication renderer. Reconcile all eight counts against the selected snapshot, expose actual timestamps only where provenance supplies them, and distinguish empty, unavailable and partial coverage. Verify one typed Analysis artifact through its reviewed candidate and exact source from a living output. Keep the existing context views readable throughout.
+
+Hosted Think execution timed out. Readback used the Workbench browser, deployed API and native SurrealDB queries. No application code, case records or deployment settings were changed by this session.
