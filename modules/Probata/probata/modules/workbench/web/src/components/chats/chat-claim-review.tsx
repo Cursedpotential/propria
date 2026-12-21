@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AssessmentCard } from "./claim-assessment-card";
 import { AccountComparisonDraft } from "./account-comparison-draft";
+import { SmsSpecialistReview } from "./sms-specialist-review";
 import { ChatConversationCoverage } from "./chat-conversation-coverage";
 import { ChatModelSettingsDialog } from "./chat-model-settings-dialog";
 import { useRef, useState } from "react";
@@ -529,6 +530,7 @@ export function ChatClaimReview({ id }: { id: string }) {
           </AppLink>
         </div>
       )}
+      {published && isStretch && <SmsSpecialistReview id={id} />}
       {published && row.candidate_type === "assertion" && <AssessmentCard key={id} id={id} original={row.exact_text} />}
       {status === "rejected" && <p role="status">Candidate dropped</p>}
       {status === "deferred" && <p role="status">Review deferred</p>}
