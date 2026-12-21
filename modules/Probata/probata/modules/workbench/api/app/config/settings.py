@@ -131,6 +131,7 @@ class Settings(BaseSettings):
     # and the 2048-d HNSW vector indexes (chat_passage.embedding, file.embedding). Off by default
     # until live 2048-d HNSW verification against analysis/main completes.
     search_vectors_configured: bool = False
+    search_rerank_model: str = ""
     # Off (2026-11-13): an in-process cache build is the likely cause of platform-api dying on ovh-app; the owner is
     # choosing where the cache gets built. Off means name/copies/path lookups read the Delta tables directly.
     search_cache_build: bool = False

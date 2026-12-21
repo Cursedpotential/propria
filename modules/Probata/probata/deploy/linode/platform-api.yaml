@@ -173,6 +173,8 @@ services:
       BRAIN_REVIEW_KEY_FILE: ""
       SMSRAW_CACHE_ROOT: *sms_cache_root
       LITELLM_BASE_URL: "${LITELLM_BASE_URL:?Set project.LITELLM_BASE_URL}"
+      SEARCH_VECTORS_CONFIGURED: "${SEARCH_VECTORS_CONFIGURED:-false}"
+      SEARCH_RERANK_MODEL: "${SEARCH_RERANK_MODEL:-}"
       OPENCODE_PASSWORD_FILE: *opencode_auth
       OPENCODE_MODEL: "propria/${AGENT_CHAT_MODEL:?Set project.AGENT_CHAT_MODEL}"
       OPENCODE_WORKSPACE_DIR: /home/kasm-user/agent-sandbox

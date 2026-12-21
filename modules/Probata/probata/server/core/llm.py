@@ -15,6 +15,7 @@ import asyncio
 import os
 import json
 from collections.abc import AsyncIterator
+from math import isfinite
 from pathlib import Path
 from typing import Any
 
@@ -169,6 +170,22 @@ def embed(model: str, texts: list[str], *, timeout: float | None = None, **param
     if len(vectors) != len(texts):
         raise LLMError(f"LiteLLM returned {len(vectors)} embeddings for {len(texts)} inputs")
     return vectors
+
+
+def rerank(model: str, query: str, documents: list[str], *, timeout: float) -> tuple[list[tuple[int, float]], str | None]:
+    """Return the proxy's complete, ordered ranking and request ID for this batch."""
+    data = _post("/rerank", {"model": model, "query": query, "documents": documents,
+                            "top_n": len(documents)}, timeout)
+    try:
+        ranks = [(result["index"], float(result["relevance_score"])) for result in data["results"]]
+        if (any(type(index) is not int or not isfinite(score) for index, score in ranks)
+                or len(ranks) != len(documents)
+                or {index for index, _ in ranks} != set(range(len(documents)))):
+            raise ValueError("Incomplete rerank")
+    except (KeyError, TypeError, ValueError, OverflowError):
+        raise LLMError("LiteLLM returned an invalid rerank result") from None
+    request_id = data.get("id")
+    return ranks, request_id if isinstance(request_id, str) else None
 
 
 async def embed_one(text: str, *, settings, side: str) -> list[float]:
