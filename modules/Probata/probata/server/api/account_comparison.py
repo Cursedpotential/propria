@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 from datetime import datetime
 from typing import Annotated, Literal
+from urllib.parse import urlencode
 
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -12,6 +13,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from server.analysis.chat_claim_runs import analysis_connection
 from server.decider import Decider, require_decider
+from server.review.plan_routes import read_turn_texts
 from server.studio.chat_passage_routes import ChatPlanPin, PassageCitation
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
 from server.temporal.package_analysis_projection import _checked_query, record_id
@@ -38,6 +40,16 @@ class MessagePin(_Input):
     relevance: Literal["comment", "date_anchor"]
 
 
+class EmailPin(_Input):
+    message_id: Annotated[str, Field(pattern=r"^[a-f0-9]{16,32}$")]
+    message_header_id: Note
+    mailbox: Annotated[str, Field(max_length=254, pattern=r"^[A-Za-z0-9._+\-]+@[A-Za-z0-9.\-]+$")]
+    sender: Note
+    sent_at: datetime
+    excerpt: Note
+    relevance: Literal["comment", "date_anchor"]
+
+
 class DraftInput(_Input):
     expected_revision: int = Field(ge=0)
     reported_time: Note
@@ -45,7 +57,7 @@ class DraftInput(_Input):
     findings: list[Finding] = Field(min_length=1, max_length=8)
     unresolved: list[Note] = Field(max_length=12)
     coverage: list[Note] = Field(min_length=1, max_length=12)
-    original: MessagePin | None = None
+    original: MessagePin | EmailPin | None = None
 
 
 class DraftSummary(BaseModel):
@@ -74,7 +86,7 @@ class OriginalTurn(BaseModel):
 
 class OriginalWindow(BaseModel):
     title: str
-    kind: Literal["sms"] = "sms"
+    kind: Literal["sms", "record"] = "sms"
     relevance: Literal["comment", "date_anchor"]
     source_version: str
     locator: str
@@ -126,7 +138,17 @@ def _save(candidate_id: str, body: DraftInput, citation: dict, actor: Decider):
     return DraftSummary.model_validate(saved)
 
 
-async def _read_original(pin: MessagePin) -> OriginalWindow:
+async def _read_original(pin: MessagePin | EmailPin) -> OriginalWindow:
+    if isinstance(pin, EmailPin):
+        # The investigator reads the immutable message in the user's Gmail
+        # connector. Display the saved excerpt and native locator on reload.
+        location = "https://mail.google.com/mail/u/?" + urlencode({"authuser": pin.mailbox}) + f"#all/{pin.message_id}"
+        return OriginalWindow(
+            title=f"{pin.sender} · saved email excerpt", kind="record", relevance=pin.relevance,
+            source_version=pin.message_header_id, locator=location,
+            context=[OriginalTurn(label="Receipt excerpt", text=pin.excerpt,
+                                  date=pin.sent_at.isoformat(), selected=True)],
+        )
     from server.api.sms_routes import message_context
 
     rows = await message_context(pin.id, 2, revision=pin.revision)
@@ -150,9 +172,35 @@ async def _account_window(sources: ChatPassageSource, row: dict) -> AccountWindo
     try:
         approved = await sources.approved(citation.package_id, reopening=True,
                                           expected_pin=citation.model_dump(include=set(ChatPlanPin.model_fields)))
-        conversation = await sources.conversation(approved, citation.chunk_id,
-                                                  [span.model_dump() for span in citation.spans])
     except (ApprovedPlanPending, HTTPException, httpx.HTTPError):
+        return window
+    try:
+        conversation = await asyncio.wait_for(sources.conversation(
+            approved, citation.chunk_id, [span.model_dump() for span in citation.spans],
+        ), timeout=18)
+    except (HTTPException, httpx.HTTPError, TimeoutError):
+        # The approved generation is an available context copy even when
+        # the Vault cannot deliver the native file. Keep its state distinct.
+        from casebible_index.context.runtime import connect_context_store
+
+        chunk = approved.chunks.get(citation.chunk_id)
+        if not chunk or citation.chunk_id in approved.exclusions or len(citation.spans) != 1:
+            return window
+        anchor = citation.spans[0]
+        turns = {t["ordinal"]: t for t in approved.plan["turns"]
+                 if t["ordinal"] in chunk["turn_ordinals"] and t["conversation_id"] == anchor.conversation_id
+                 and anchor.turn_id in {t["native_id"], t["message_id"]} and t["role"] == row["source_role"]}
+        if len(turns) != 1:
+            return window
+        try:
+            async with connect_context_store() as store:
+                retained, = (await read_turn_texts(store, approved.plan, turns)).values()
+        except HTTPException:
+            return window
+        start = retained.find(row["exact_text"])
+        if start >= 0:
+            end = start + len(row["exact_text"])
+            return window.model_copy(update={"window": retained[max(0, start - 480):end + 480]})
         return window
     anchor = citation.spans[0]
     turn = next((turn for turn in conversation["turns"]
@@ -188,7 +236,10 @@ def account_comparison_router(studio) -> APIRouter:
         original, stale = None, None
         if content.get("original"):
             try:
-                original = await _read_original(MessagePin.model_validate(content["original"]))
+                pin = content["original"]
+                original = await _read_original(
+                    EmailPin.model_validate(pin) if "message_id" in pin else MessagePin.model_validate(pin)
+                )
             except (HTTPException, httpx.HTTPError):
                 stale = "The saved original could not be verified. Recheck its exact source before deciding."
         return DraftView(draft=DraftDetail(

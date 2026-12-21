@@ -32,6 +32,10 @@ export function AccountComparisonDraft({
   if (!draft) return null;
   const { account, original } = draft;
   const originalHref = original?.href && /^\/(?![/\\])[^\\\r\n\t]*$/.test(original.href) ? original.href : null;
+  const originalEmail = original?.kind === "record" &&
+    /^https:\/\/mail\.google\.com\/mail\/u\/\?authuser=[^&#]+#all\/[a-f0-9]{16,32}$/.test(original.locator)
+    ? original.locator
+    : null;
   const layout = standalone ? "pw-record-card m-4" : "border-t border-pw-border-subtle pt-4";
   return (
     <section aria-label="Account comparison draft" className={`min-w-0 space-y-4 ${layout}`}>
@@ -90,6 +94,11 @@ export function AccountComparisonDraft({
                 </dl>
               </details>
               {originalHref && <AppLink className="pw-button" href={originalHref}>Open exact original</AppLink>}
+              {originalEmail && (
+                <a className="pw-button" href={originalEmail} target="_blank" rel="noreferrer">
+                  Open original in Gmail
+                </a>
+              )}
             </>
           ) : (
             <p>{draft.original_unavailable ?? "No independently dated original has been identified in the sources checked."}</p>
