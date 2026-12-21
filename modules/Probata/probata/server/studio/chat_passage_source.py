@@ -401,8 +401,14 @@ class ChatPassageSource:
         for candidate in sorted(candidates, key=decision_order, reverse=True):
             yield candidate
 
+    async def _revision(self, move, item):
+        from server.studio.vault_delivery import member_redirect, transfer_redirect
+
+        if self.studio.revisions.address:
+            return transfer_redirect(await self.studio.revisions.path(move, item))
+        return await member_redirect(move, item["operation"])
+
     async def _reopening_placement(self, package_id):
-        from server.studio.vault_delivery import member_redirect
 
         workspace = self.studio.workspace
         vault = await asyncio.to_thread(_package_vault, workspace, package_id)
@@ -417,7 +423,7 @@ class ChatPassageSource:
         # Verify the live head alongside the relocation for one unambiguous original.
         # No bytes are fetched until approval, registration and citation checks pass.
         item, = originals
-        recovered, link = await asyncio.gather(lookup, member_redirect(move, item["operation"]))
+        recovered, link = await asyncio.gather(lookup, self._revision(move, item))
         return recovered, (item, link.headers["location"])
 
     async def approved(self, package_id: str, *, expected_pin: dict | None = None,
@@ -508,11 +514,7 @@ class ChatPassageSource:
     async def _vault_original(self, approved):
         """Open only the verified original selected by the completed move."""
         from server.studio.cell_vault import CellVault
-        from server.studio.vault_delivery import member_redirect
-
         member = approved.member
-        # member_redirect asks the worker to revalidate this move against the live
-        # Cell and library head before signing the exact commit.
         move = member.get("completed_move")
         if move is None:
             vault = await asyncio.to_thread(CellVault, self.studio.workspace, approved.registered.metadata["container_id"])
@@ -524,7 +526,7 @@ class ChatPassageSource:
             raise HTTPException(409, "The approved chat moved during reopening. Refresh the Package.")
         location, approved.revision_link = approved.revision_link, None
         if not location:
-            location = (await member_redirect(move, item["operation"])).headers["location"]
+            location = (await self._revision(move, item)).headers["location"]
         client = self.studio.vault_client()
         async with client.stream("GET", location) as stream:
             if stream.status_code != 200:

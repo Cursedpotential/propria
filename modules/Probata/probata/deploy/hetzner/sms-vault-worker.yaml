@@ -9,10 +9,15 @@ services:
     cap_drop: [ALL]
     security_opt: [no-new-privileges:true]
     mem_limit: 960m
-    cpus: 1
+    cpus: 2
+    entrypoint: ["python3", "-m", "server.studio.vault_rpc"]
+    ports:
+      - "${STUDIO_READ_BIND:?Set private Tailscale IP}:${STUDIO_READ_PORT:?Set private port}:${STUDIO_READ_PORT:?Set private port}"
     environment:
       GOMEMLIMIT: 560MiB
-      GOMAXPROCS: "1"
+      GOMAXPROCS: "2"
+      STUDIO_READ_PEER: "${STUDIO_READ_PEER:?Set Workbench Tailscale IP}"
+      STUDIO_READ_PORT: "${STUDIO_READ_PORT:?Set private port}"
       TMPDIR: /state/tmp
       SMSRAW_CACHE_ROOT: /state/cache
       SMSRAW_IO_SECONDS: "${SMSRAW_IO_SECONDS:-1740}"

@@ -19,6 +19,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from server.studio.revision_reader import RevisionReader
 from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 
@@ -101,6 +102,7 @@ class StudioMount:
     error: str | None = None
     _task: asyncio.Task[None] | None = field(default=None, repr=False)
     _stopping: bool = field(default=False, repr=False)
+    revisions: RevisionReader = field(default_factory=RevisionReader, init=False, repr=False)
     _idle_context: Any = field(default=None, init=False, repr=False)
     _vault_client: Any = field(default=None, init=False, repr=False)
 
@@ -264,6 +266,7 @@ class StudioMount:
     async def stop(self) -> None:
         """Stop the connect loop and close the workspace, bounded so shutdown never hangs on the database."""
         self._stopping = True
+        self.revisions.close()
         idle, self._idle_context = self._idle_context, None
         if idle is not None:
             with suppress(Exception):
