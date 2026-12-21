@@ -329,18 +329,35 @@ class ThinkStore:
             graph=graph, run=str(run["id"].id),
         )
         current = checkpoint[0] if checkpoint else None
-        ids = process["frontier"][:24] if process else current["frontier"] if current else []
-        frontier = [self.entry(graph, item) for item in ids]
-        for step in frontier:
-            step["text"] = step["text"][:2000]
-        result = {"run": run, "checkpoint": current, "frontier": frontier}
+        compact = values.get("compact", False)
+        result = {
+            "graph_id": str(graph.id),
+            "run_id": str(run["id"].id),
+            "stage": process.get("stage") if process else None,
+            "allowed": process.get("allowed", []) if process else [],
+        }
+        if process and (next_action := process.get("decision", {}).get("next")):
+            if process.get("stage") != "complete":
+                result["next_action"] = next_action
+        if compact:
+            if current:
+                result["checkpoint"] = {key: current[key] for key in ("id", "created")}
+                result["checkpoint"]["summary"] = current["text"][:2000]
+        else:
+            ids = process["frontier"][:24] if process else current["frontier"] if current else []
+            frontier = [self.entry(graph, item) for item in ids]
+            for step in frontier:
+                step["text"] = step["text"][:2000]
+            result.update(run=run, checkpoint=current, frontier=frontier)
         if process and process.get("stage") == "complete":
             rows = self.query(
                 "SELECT id, title, text, source, grounded FROM entry WHERE graph = $graph "
                 "AND run = $run AND kind = 'conclusion' LIMIT 1", graph=graph, run=str(run["id"].id))
             if rows:
                 result["conclusion"] = rows[0]
-        if process:
+                if compact:
+                    result["conclusion"]["text"] = result["conclusion"]["text"][:2000]
+        if process and not compact:
             result["process"] = process
         return result
 
@@ -625,10 +642,18 @@ class ThinkRouter:
         return {"graphs": graphs[:limit]}
 
     @staticmethod
-    def save_run_card(directory, record):
+    def save_run_card(directory, record, updated=None):
+        path = directory / "graph.json"
+        card = {key: value for key, value in record.items() if key != "process"}
+        state = record.get("process") or {}
+        card["stage"] = state.get("stage")
+        card["updated_at"] = updated or record["created"]
         pending = directory / "graph.json.tmp"
-        pending.write_bytes(canonical({key: value for key, value in record.items() if key != "process"}))
-        pending.replace(directory / "graph.json")
+        try:
+            pending.write_bytes(canonical(card))
+            pending.replace(path)
+        except OSError as exc:
+            print(f"Think could not update run picker for {directory.name}: {exc.strerror}", file=sys.stderr)
 
     def import_evidence(self, store, graph, source_graph, ids):
         if not ids or not source_graph:
@@ -685,6 +710,9 @@ class ThinkRouter:
             saved = store.query("SELECT * FROM ONLY $id", id=graph)
         self.save_run_card(directory, saved)
         result.update(graph=key, run=key, mode=mode, process=process)
+        result["state"] = {"stage": process["stage"], "allowed": process["allowed"]}
+        if next_action := process.get("decision", {}).get("next"):
+            result["state"]["next_action"] = next_action
         if source_graph:
             result["source_graph"] = source_graph
         return result
@@ -762,6 +790,7 @@ class ThinkRouter:
             writes.append(store.prepare_entry(graph, observation, "reason", "observation", node=observed,
                                               parent_records=[action_record], evidence_records=evidence, metadata=fields))
         store.save_entries(graph, writes, evidence_records=evidence, process=process)
+        self.save_run_card(self.runs / str(graph.id), {**record, "process": process}, writes[-1]["content"]["created"])
         result = {"entry": store.entry_summary(node), "process": process}
         if len(writes) > 1:
             result["observation"] = store.entry_summary(writes[-1]["id"])
@@ -835,7 +864,10 @@ class ThinkRouter:
                 raise ValueError("export the legacy graph before adding records")
             evidence = None
             if storage == "run" and operation in {"think_checkpoint", "think_resume"}:
-                if values.get("run") != str(record["id"].id):
+                run_id = str(record["id"].id)
+                if operation == "think_resume" and not values.get("run"):
+                    values = {**values, "run": run_id}
+                if values.get("run") != run_id:
                     raise ValueError("run ID must match the selected reasoning graph")
             if storage == "run" and operation in {"think_step", "think_checkpoint"}:
                 evidence = self.import_evidence(store, record["id"], record.get("source_graph"), values.get("evidence"))
@@ -845,7 +877,9 @@ class ThinkRouter:
             if operation == "think_step" and (values.get("todos") or values.get("attempt")):
                 raise ValueError("structured work tracking is available on runs started with the current Think runtime")
             if process and operation == "think_checkpoint":
-                return store.checkpoint(record["id"], values, evidence, process)
+                result = store.checkpoint(record["id"], values, evidence, process)
+                self.save_run_card(self.runs / str(record["id"].id), record, result["checkpoint"]["created"])
+                return result
             if process and operation == "think_resume":
                 return store.resume(record["id"], values, process)
             result = store.dispatch(operation, values, evidence)
@@ -853,6 +887,13 @@ class ThinkRouter:
                 result["graph"]["storage"] = storage
                 if process:
                     result["process"] = process
+                if storage == "run" and not values.get("offset") and not values.get("edge_offset"):
+                    rows = store.query("SELECT created FROM entry WHERE graph = $graph ORDER BY created DESC LIMIT 1",
+                                       graph=record["id"])
+                    updated = rows[0]["created"] if rows else record["created"]
+                    result["graph"]["stage"] = (process or {}).get("stage")
+                    result["graph"]["updated_at"] = updated
+                    self.save_run_card(self.runs / str(record["id"].id), record, updated)
             return result
 
 

@@ -46,7 +46,7 @@ function launcherName(): NameResolver | undefined {
   return (name) => prefix + name.replaceAll("_", suffix[1]);
 }
 
-export async function listGraphs<T>(): Promise<T> {
+export async function listGraphs<T>(storage?: "run"): Promise<T> {
   // Some hosts omit toolInfo on UI initialization. Probe only the read-only
   // list call, then reuse that exact naming convention for all writes.
   const aliases = [resolveName, launcherName(),
@@ -61,7 +61,10 @@ export async function listGraphs<T>(): Promise<T> {
     if (attempted.has(name)) continue;
     attempted.add(name);
     try {
-      const result = unpack<T>(await bridge.callServerTool({ name, arguments: { operation: "graph_list", arguments: { limit: 100 } } }));
+      const result = unpack<T>(await bridge.callServerTool(
+        { name, arguments: { operation: "graph_list", arguments: { limit: 100, storage } } },
+        { timeout: 12_000 },
+      ));
       resolveName = alias;
       return result;
     } catch (error) {

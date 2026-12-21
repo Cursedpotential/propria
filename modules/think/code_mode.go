@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/dop251/goja"
 	"github.com/google/jsonschema-go/jsonschema"
@@ -135,7 +136,7 @@ func addCodeMode(server *mcp.Server, operations map[string]codeOperation) {
 		names = append(names, name)
 	}
 	slices.Sort(names)
-	mcp.AddTool(server, &mcp.Tool{Name: "think_code_search", Description: "Discover Think operations and their schemas by query, or perform an exact read using operation and arguments.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Meta: graphAppToolMeta()},
+	mcp.AddTool(server, &mcp.Tool{Name: "think_code_search", Description: "Search Think by purpose, for example start a run, resume a run, or checkpoint. Use operation and arguments for an exact read.", Annotations: &mcp.ToolAnnotations{ReadOnlyHint: true}, Meta: graphAppToolMeta()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input struct {
 			OperationInput
 			Query string `json:"query,omitempty"`
@@ -150,14 +151,55 @@ func addCodeMode(server *mcp.Server, operations map[string]codeOperation) {
 			if len(input.Arguments) != 0 {
 				return nil, nil, errors.New("operation is required when passing arguments")
 			}
+			query := strings.TrimSpace(strings.ToLower(input.Query))
+			words := strings.FieldsFunc(query, func(ch rune) bool { return !unicode.IsLetter(ch) && !unicode.IsDigit(ch) })
 			matches := make([]codeOperation, 0, len(names))
+			scores := make(map[string]int)
 			for _, name := range names {
 				op := operations[name]
-				if strings.Contains(strings.ToLower(name+" "+op.Description), strings.ToLower(input.Query)) {
+				key := strings.ToLower(name)
+				description := strings.ToLower(op.Description)
+				score := 0
+				switch {
+				case query == key:
+					score = 100
+				case strings.Contains(key+" "+description, query):
+					score = 20
+				default:
+					for _, word := range words {
+						if len(word) < 4 || word == "think" {
+							continue
+						}
+						if strings.Contains(key, word) {
+							score += 3
+						} else if strings.Contains(description, word) {
+							score++
+						}
+					}
+				}
+				if score > 0 {
+					scores[name] = score
 					matches = append(matches, op)
 				}
 			}
-			return nil, map[string]any{"operations": matches}, nil
+			if query != "" {
+				slices.SortStableFunc(matches, func(a, b codeOperation) int { return scores[b.Name] - scores[a.Name] })
+			}
+			result := map[string]any{"operations": matches}
+			if query == "" || slices.ContainsFunc(matches, func(op codeOperation) bool {
+				return op.Name == "think_step" || op.Name == "think_resume"
+			}) {
+				result["workflow"] = map[string]any{
+					"start": map[string]any{"tool": "think_code_execute", "operation": "think_step", "arguments": map[string]any{
+						"kind": "start", "mode": "graph-of-thoughts", "method": "graph-thinking",
+						"title": "Decision title", "text": "Question to decide and success criteria.",
+					}},
+					"resume": map[string]any{"tool": "think_code_search", "operation": "think_resume", "arguments": map[string]any{
+						"graph": "<saved run ID>", "compact": true,
+					}},
+				}
+			}
+			return nil, result, nil
 		})
 	mcp.AddTool(server, &mcp.Tool{Name: "think_code_execute", Description: "Execute one typed Think operation or a JavaScript program with JSON variables. Each successful operation persists independently.", Meta: graphAppToolMeta()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, input codeInput) (*mcp.CallToolResult, map[string]any, error) {

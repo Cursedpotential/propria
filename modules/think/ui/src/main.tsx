@@ -25,6 +25,15 @@ const errorText = (error: unknown) => error instanceof Error ? error.message : S
 const queryClient = new QueryClient();
 const runQueryKey = (id: string | undefined) => ["think", "run", id];
 
+function graphOptionLabel(graph: GraphSummary) {
+  const date = Date.parse(graph.updated_at ?? "");
+  return [
+    graph.title,
+    graph.stage && label(graph.stage),
+    Number.isFinite(date) && new Date(date).toLocaleString(undefined, { dateStyle: "short", timeStyle: "short" }),
+  ].filter(Boolean).join(" · ");
+}
+
 function ThinkGraph() {
   const client = useQueryClient();
   const [ready, setReady] = useState(false);
@@ -88,6 +97,7 @@ function ThinkGraph() {
       return { data, resume };
     },
     retry: false,
+    refetchOnWindowFocus: false,
     refetchInterval: (query) => query.state.data?.resume.process?.stage === "complete" ? false : 12_000,
   });
   const resume = runQuery.data?.resume;
@@ -120,6 +130,27 @@ function ThinkGraph() {
     try {
       const [updated] = await Promise.all([catalog, current]);
       setGraphs(updated.graphs);
+    } catch (error) {
+      setError(errorText(error));
+    }
+  }
+
+  async function loadWorkspace() {
+    setError("");
+    try {
+      const runs = await listGraphs<GraphList>("run");
+      setGraphs((previous) => [...runs.graphs, ...previous.filter((item) => item.storage !== "run")]);
+      readyRef.current = true;
+      setReady(true);
+      const first = initialGraph.current || runs.graphs[0]?.id;
+      if (first && !activeGraph.current) void openGraph(first, { switchMode: true });
+      try {
+        const catalog = await listGraphs<GraphList>();
+        setGraphs(catalog.graphs);
+        if (!first && !activeGraph.current && catalog.graphs[0]) void openGraph(catalog.graphs[0].id, { switchMode: true });
+      } catch (error) {
+        setNotice(`Saved graph catalog refresh delayed. ${errorText(error)}`);
+      }
     } catch (error) {
       setError(errorText(error));
     }
@@ -179,14 +210,7 @@ function ThinkGraph() {
           setError(errorText(error));
         }
       },
-    }).then(async () => {
-      const catalog = await listGraphs<GraphList>();
-      setGraphs(catalog.graphs);
-      readyRef.current = true;
-      setReady(true);
-      const first = initialGraph.current || catalog.graphs.find((item) => item.storage === "run")?.id || catalog.graphs[0]?.id;
-      if (first && !activeGraph.current) void openGraph(first, { switchMode: true });
-    }).catch((error: unknown) => setError(errorText(error)));
+    }).then(loadWorkspace).catch((error: unknown) => setError(errorText(error)));
   }, []);
 
   useEffect(() => {
@@ -445,7 +469,7 @@ function ThinkGraph() {
       <button className="quiet-button" aria-pressed={commandMenu} onClick={() => setCommandMenu((o) => !o)}>Commands</button>
       {host.canExpand && <button className="quiet-button expand" onClick={() => void changeDisplay()}>{host.fullscreen ? "Collapse" : "Expand"}</button>}
     </header>
-    {error && <div className="banner error" role="alert"><span>{error}</span><button aria-label="Dismiss error" onClick={() => setError("")}>×</button></div>}
+    {error && <div className="banner error" role="alert"><span>{error}</span>{!ready && <button onClick={() => void loadWorkspace()}>Retry loading runs</button>}<button aria-label="Dismiss error" onClick={() => setError("")}>×</button></div>}
     {notice && <div className="banner notice" role="status"><span>{notice}</span><button aria-label="Dismiss status" onClick={() => setNotice("")}>×</button></div>}
     {library && <MethodList methods={methods} close={() => setLibrary(false)} choose={method => {
       setLibrary(false);
@@ -458,7 +482,7 @@ function ThinkGraph() {
         <label className="graph-choice">{mode === "memory" ? "Saved graphs" : "Reasoning runs"}
           <select disabled={!ready || saving} value={graphReady ? graph.id : ""} onChange={(event) => void openGraph(event.target.value)}>
             {!graphReady && <option value="">{availableGraphs.length ? "Choose a graph" : mode === "memory" ? "No graphs" : "No runs"}</option>}
-            {availableGraphs.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+            {availableGraphs.map((item) => <option key={item.id} value={item.id}>{graphOptionLabel(item)}</option>)}
             {graphReady && !availableGraphs.some((item) => item.id === graph.id) && <option value={graph.id}>{graph.title}</option>}
           </select>
         </label>

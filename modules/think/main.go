@@ -215,8 +215,9 @@ func newMCP(s *store, graphUI []byte) *mcp.Server {
 	}](s, code, "think_checkpoint", "Cache a compact run checkpoint with source and frontier IDs before context compaction.", false)
 	registerStoreOperation[struct {
 		GraphReference
-		Run string `json:"run" jsonschema:"Original start step ID"`
-	}](s, code, "think_resume", "Restore the current work, latest checkpoint and any saved conclusion. Start a new run linked to a completed one to reconsider it.", true)
+		Run     string `json:"run,omitempty" jsonschema:"Original start step ID, defaults to the reasoning graph ID for embedded runs"`
+		Compact bool   `json:"compact,omitempty" jsonschema:"Return only the run status, next steps, and checkpoint or conclusion summary"`
+	}](s, code, "think_resume", "Resume or reopen a run with its current work, latest checkpoint and any saved conclusion.", true)
 	addSkillOperations(code)
 	addAuxOperation(code)
 	registerOrchestrationOperations(s, code)

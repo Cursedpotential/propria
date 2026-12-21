@@ -84,6 +84,8 @@ export interface GraphSummary {
   source_graph?: string;
   method?: string;
   created?: string;
+  stage?: string | null;
+  updated_at?: string;
 }
 
 export interface Entry {

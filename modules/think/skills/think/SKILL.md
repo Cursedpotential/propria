@@ -114,6 +114,10 @@ Inside the graph app, a collapsible dark chat panel persists messages alongside 
 
 Routine entry tools stay visible directly; advanced graph CRUD/query/traversal, storage targeting, import/export/promotion, memory integration, auxiliary inference, and orchestration internals are buried behind `think_code_search` / `think_code_execute`.
 
+For a fresh task, search for `start a run` and pass the returned `workflow.start` operation and arguments to `think_code_execute`. Replace the example title and question with the user's objective. Keep the returned run ID and use `state.allowed` to choose the next action. Call the separate `graph_open` tool when the host supports the app.
+
+To continue, call `think_code_search` with `{"operation":"think_resume","arguments":{"graph":"<saved run ID>","compact":true}}`. This read returns the stage, allowed steps, and any checkpoint or conclusion summary. Omit `compact` when you need the original run and its current frontier. Browse recent runs through `graph_list` with `storage: "run"`.
+
 ```js
 // Discover advanced operations
 think.code_search({ query: "export" })
