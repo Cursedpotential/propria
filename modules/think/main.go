@@ -368,31 +368,35 @@ func run(ctx context.Context) error {
 	var wg sync.WaitGroup
 	errCh := make(chan error, 1)
 
-	// Regular TCP listener (always).
-	listenAddr := ":8080"
-	if port := os.Getenv("PORT"); port != "" {
+	// Shared runtimes already have a TCP listener. Preserve the private
+	// Tailscale-only service unless an additional port is explicit.
+	port := os.Getenv("PORT")
+	if port == "" && !tsnetConfigured {
+		port = "8080"
+	}
+	if port != "" {
 		number, err := strconv.Atoi(port)
 		if err != nil || number < 1 || number > 65535 {
 			return fmt.Errorf("PORT must be a valid TCP port")
 		}
-		listenAddr = ":" + port
-	}
-	regularListener, err := net.Listen("tcp", listenAddr)
-	if err != nil {
-		return fmt.Errorf("listen on %s: %w", listenAddr, err)
-	}
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		if err := serve(regularListener); !errors.Is(err, http.ErrServerClosed) {
-			log.Printf("Think HTTP listener on %s stopped: %v", listenAddr, err)
-			select {
-			case errCh <- err:
-			default:
-			}
+		listenAddr := ":" + port
+		regularListener, err := net.Listen("tcp", listenAddr)
+		if err != nil {
+			return fmt.Errorf("listen on %s: %w", listenAddr, err)
 		}
-	}()
-	log.Printf("Think listening on %s", listenAddr)
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := serve(regularListener); !errors.Is(err, http.ErrServerClosed) {
+				log.Printf("Think HTTP listener on %s stopped: %v", listenAddr, err)
+				select {
+				case errCh <- err:
+				default:
+				}
+			}
+		}()
+		log.Printf("Think listening on %s", listenAddr)
+	}
 
 	// Optional Tailscale listener (only when fully configured).
 	if tsnetConfigured {
