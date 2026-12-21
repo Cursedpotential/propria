@@ -19,7 +19,21 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]a
 		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
 	})
 	if workflow.GetVersion(ctx, "typed-chat-passes", workflow.DefaultVersion, 1) != workflow.DefaultVersion && selection["recipe"] != nil {
-		for _, name := range []string{"read_chat_units", "find_chat_omissions"} {
+		steps := []string{"read_chat_units", "find_chat_omissions"}
+		// New requests pin ordered pass IDs. Older histories retain their two activities.
+		if ids, ok := selection["pass_ids"].([]any); ok && len(ids) > 0 {
+			for _, id := range ids {
+				selection["pass_id"] = id
+				var refs map[string]any
+				if err := workflow.ExecuteActivity(ctx, "read_chat_units", selection).Get(ctx, &refs); err != nil {
+					return nil, err
+				}
+				selection["read_chat_units"] = refs
+			}
+			delete(selection, "pass_id")
+			steps = steps[1:]
+		}
+		for _, name := range steps {
 			var refs map[string]any
 			if err := workflow.ExecuteActivity(ctx, name, selection).Get(ctx, &refs); err != nil {
 				return nil, err

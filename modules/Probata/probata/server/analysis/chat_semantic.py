@@ -9,6 +9,8 @@ from server.core import llm
 
 HUMAN_ROLES = {"human", "user"}
 FORM_TO_READING = {
+    "feeling": "feeling", "experience": "experience", "reflection": "reflection",
+    "need": "need", "allegation": "allegation",
     "assertion": "assertion",
     "admission": "assertion",
     "denial": "assertion",
@@ -26,7 +28,7 @@ BASES = {
 }
 UNCERTAINTIES = {"explicit", "hedged", "conditional", "ambiguous", "unknown"}
 REASONS = {"new_detail", "missed_detail", "different_reading", "different_attribution", "timing_detail"}
-CLOCKS = {"occurrence", "statement", "recollection", "document", "unknown"}
+CLOCKS = {"occurrence", "statement", "recollection", "discovery", "interpretation", "document", "unknown"}
 RELATIONSHIPS = {"at", "before", "after", "during", "since", "until", "between", "relative_to", "unknown"}
 PRECISIONS = {"exact", "day", "month", "year", "season", "range", "relative", "unknown"}
 IMPLICIT_ROLES = {"turn_author", "reported_speaker_unspecified", "unspecified"}
@@ -204,8 +206,11 @@ def _prompt(task: str) -> str:
         "Independently read all primary text. Return a proposal for every relevant atomic unit you find, "
         "including separate details within the same sentence or turn."
     )
-    return f"""{mode}
-Return {{"proposals": [{{"row": "primary row id", "quote": "exact contiguous primary substring",
+    return mode + "\n" + extraction_schema()
+
+
+def extraction_schema() -> str:
+    return f"""Return {{"proposals": [{{"row": "primary row id", "quote": "exact contiguous primary substring",
 "start": "optional integer offset within the piece (start in the row gives its base)",
 "form": one of {list(FORM_TO_READING)}, "speaker": reference or implicit role, "subject": same,
 "recipient": same, "knowledge_basis": one of {sorted(BASES)}, "uncertainty": one of {sorted(UNCERTAINTIES)},
