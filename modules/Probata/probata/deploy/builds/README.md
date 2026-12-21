@@ -1,12 +1,13 @@
 # Building Propria without compiling on the runtime host
 
-Read [the deployment record](../../../../../docs/planning/2026-12-16-build-and-worker-memory.md) and inspect the current Coolify queues and UTC build times first. The existing Hetzner builder is private. The existing Linode Docker daemon assembles the final image from its private base, runtime Python sources and the verified compiler output. Only tracked compiler inputs travel to Hetzner. Nothing here requires a registry, a chat transcript or a database dump.
+Read [the deployment record](../../../../../docs/planning/2026-12-16-build-and-worker-memory.md) and inspect the current Coolify queues and UTC build times first. The dedicated Intel builder is `hetzner-x86`. On December 21 it compiled the Workbench bundle twice. The old `hetzner-ts` control host retained its build cache and its idle builder was stopped under the shared lock. Use the Intel host for both compilation and artifact delivery so the lock and archive refer to the same machine. The existing Linode Docker daemon assembles the final image from its private base, runtime Python sources and the verified compiler output. Only tracked compiler inputs travel to Hetzner. Nothing here requires a registry, a chat transcript or a database dump.
 
 ### Operator setup
 
 Use an up-to-date Git client with Python 3, SSH and existing authorized host aliases. Keep SSH keys outside the tree. On Windows use PowerShell. Set BUILD_HOST to the Hetzner alias and RUNTIME_HOST to the Linode alias in the environment. The optional BUILD_HOST_KEY and RUNTIME_HOST_KEY point to identity files. Resolve both hostnames before proceeding. Verify Coolify, identity and the database are healthy, the builder is the only compiler, both hosts have enough available memory and disk, and no competing release is in flight.
 
 ```powershell
+$env:BUILD_HOST = 'hetzner-x86'
 $env:BUILD_INSTANCE = 'propria-compile'
 $env:BUILD_GO_MEMORY = '640MiB'
 $env:BUILD_WEB_HEAP_MB = '1480'
