@@ -1,0 +1,43 @@
+# Assignment 04 continuation · claim review and one SMS stretch
+
+Session: 01a29792-e37e-7220-8209-f32af9832243
+Date: 2026-12-21
+
+## State
+
+- **DEAD** — None.
+- **PIVOTED** — Check source reopening on the existing accepted claim before testing a fresh decision. Studio 01 already owns the citation recovery.
+- **RULINGS** — Follow the [assignment](HANDOFF-2026-12-21-propria-04-analysis-review.md) and the [approved reconciliation order](../planning/2026-12-12-workbench-api-analysis-reconciliation.md#ordered-vertical-slice-ticket-sequence-tracked-in-stele-doc-320). Use the deployed Platform API, Temporal review, LangChainGo and the existing RAGFlow full-text path. Use free inference for routine processing.
+- **UNCOMMITTED** — Application code and case data were untouched by this session. Existing checkout changes belong to other work.
+- **BLOCKED ON OWNER** — No new design decision. The live acceptance for a new candidate requires the owner's disposition through Workbench.
+
+## Live trace
+
+Source began at `f5359d7ab`. Current main inspected at `324d10ad5` includes the Studio 01 pre-Vault citation recovery `92e071d17`. Coolify reported healthy Platform API Linode release `15946335fc83a4ca7b72fba9376f3294a6fd875f` on the existing deployment branch after a brief live 502. Application acceptance is recorded below.
+
+1. Open the reviewed claim from the [December 13 continuation](HANDOFF-2026-12-13-workbench-claim-comparison.md#december-16-live-readback-and-remaining-work). Workbench rendered the attributed Reviewed claim and its exact-source link. The first live candidate GET returned 409, “Finish placing this Package in its Cell before processing it.” That came from the placement reader before the candidate's exact-text check. The review panel depends on candidate detail before it can render the assessment, and Accept/Edit invoke the same detail check.
+2. The live queue returned HTTP 200 with zero pending chat candidates. The existing assessment returned HTTP 200, ready at revision 1, with eight message passages, eight recorded message revisions and zero model calls. The [December 16 receipt](HANDOFF-2026-12-13-workbench-claim-comparison.md#december-16-follow-up--live-evidence-assessment-card) and current writer identify the eight links as `context_for` with independence unknown. Occurrence, discovery, attribution, and independent corroboration still need review. Lane 05 can use the already published claim and draft card by reference from that receipt. No new decision, claim or graph edge was created. Lane 05 received the accepted candidate ID, draft card ID and versioned assessment locator privately.
+3. SMS review loaded its backup decisions and Messages link. Served OpenAPI lists the SMS sentiment start/read routes. No Workbench caller of those routes or production caller of `BehavioralPipeline` was found on the inspected source. The [December 18 receipt](../reviews/2026-12-18-message-analysis-and-sentiment.md#live-two-pass-conversation-analysis) documents the authorized 26-message sample and seven derived stretches. Fresh specialist calibration and one-stretch publication remain open.
+4. After release, the same candidate returned HTTP 200 and accepted status. The reopened quote matched the one exact piece, with two neighbors and a versioned citation. Workbench rendered Claim published and the revision 1 draft with 8 of 64 possible context matches. Open message in context loaded a window labeled All conversations, five minutes before and after. Open exact chat passage displayed the matched turn and both neighbors. The reader separately displayed a placement-related Index coverage unavailable message. Window attribution and index coverage are independent of the successful citation reopen.
+
+The [Think and Surreal runtime audit](HANDOFF-2026-12-21-think-and-surreal-runtime-review.md) matches this session's connector failures. Sequential tool receipt `propria-assignment-04-plan` records the actions and observations. Live Platform readers supplied the saved review and assessment state. No direct Surreal query or hosted Think graph was verified.
+
+## Planned changes and live proof
+
+1. **4B, claim review.** Recheck the existing fix with [TASK-311](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-311) and [TASK-314](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-314), both claimed. Trace candidate GET through `server/api/chat_claim_review.py` and `server/studio/chat_passage_source.py`. Preserve the pinned decision flow in `modules/engine/chatshistory/claims_workflow.go` and `server/analysis/claim_assessment.py`. For the comparison slice, use `modules/engine/agent/claim_{pass,sources,candidates}.go`, `server/analysis/claim_assessment.py`, `modules/workbench/web/src/lib/chat-claim-review.ts` and the review/assessment components in `modules/workbench/web/src/components/chats/`. Keep the working subprocess and bounded winner lookups. Show the original and each comparison window with its source version. Check same-thread neighbors against versioned records and count repeated exports of the same turn as dependent. Treat related results as leads until disposition and sourcing support a stronger relationship.
+2. **4A, one real SMS stretch.** Use the December 18 receipt with 02's saved criteria and 03's candidates when available. The file set starts with `server/analysis/message_discourse.py`, `server/analysis/behavioral/{pipeline,ontology_gates,decision_router,calibration}.py`, the existing sentiment Temporal Activity registration, and the active SMS review entry. The pipeline constructs observations with default offsets 0–1 before source verification. Pass actual normalized and RAW turn/version coordinates through reasoning and validate the exact span before constructing a publishable observation. Preserve lexical hints, separate specialist and baseline scores, disagreements and unavailable models. Carry the preceding trigger, routine and positive conduct, 24–48 hour warmth comparison when covered, and Scope 2/3 anchors for deception or gaslighting hypotheses. Keep ungrounded outcomes reviewable as uncertainty without a publishable observation. [TASK-315](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-315) depends on TASK-312 and TASK-314. [TASK-317](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-317) follows TASK-315 and TASK-316.
+3. **Acceptance.** In deployed Workbench, open one real candidate and both originals. Verify the exact span, neighbors, source versions, model receipts and candidate status. Use the owner's accepted or edited decision to wake Temporal. Run the same request key again and confirm one decision, one publication and the same pinned assessment after reload. Verify one defer/reject stays unpublished on a suitable owner-reviewed item. Hand lane 05 the reviewed IDs, relationship references, source versions and open conflicts through [TASK-318](https://app.stele-ai.dev/p/propria-bhian/nodes/TASK-318). Record the configured namespace and database before any direct graph writes.
+
+## Model and calibration evidence
+
+Public Hugging Face metadata resolved the following revisions. Worker availability and inference remain unverified.
+
+| Model | Public revision |
+| --- | --- |
+| [Tether multilabel](https://huggingface.co/SamanthaStorm/tether-multilabel-v6) | `ffc0e7bd88ed8d54110f682ef0f1d8d9bf1f5772` |
+| [Tether sentiment](https://huggingface.co/SamanthaStorm/tether-sentiment-v3) | `56d0f575ba72bdebd617e5d2ae0007957d82fcec` |
+| [Tether DARVO](https://huggingface.co/SamanthaStorm/tether-darvo-regressor-v1) | `2488050ec619bee793e2f24977f82f1e1f5edeb4` |
+| [Healthy boundary](https://huggingface.co/SamanthaStorm/healthy-boundary-predictor) | `cf48795c238d17e852b01fbb6fcc85e03986268b` |
+| [DeBERTa NLI baseline](https://huggingface.co/MoritzLaurer/DeBERTa-v3-base-mnli-fever-anli) | `6f5cf0a2b59cabb106aca4c287eed12e357e90eb` |
+
+Each dataset is **skipped in this planning pass**. Report revision, split, label mapping, sample size, per-label errors and abstentions on an actual, supported run. [CGA](https://convokit.cornell.edu/documentation/awry.html) supports personal-attack derailment. [LAD](https://huggingface.co/datasets/pskulkarni/lad-multiturn-adversarial) provides synthetic adversarial conversation labels outside the case domain. [Diplomacy](https://sites.google.com/view/qanta/projects/diplomacy) and [Real-Life Trial Deception](https://lit.eecs.umich.edu/deceptiondetection/) support their respective game and testimony tasks. [MELD](https://aclanthology.org/P19-1050/) supports labeled sentiment and emotion in scripted dialogue. Preserve those domain limits and report missing or unsupported task mappings. No calibration score has been established.
