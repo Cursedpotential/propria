@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
+import { compareGraphTimes, graphAxisTime, graphTime } from "@/lib/graph-time";
 import { typeLabel } from "@/lib/labels";
 import {
   readTimelineState,
@@ -51,14 +52,7 @@ const name = (ref: LinkedRef | null | undefined) => ref?.name || ref?.ref || "Un
 const eventLabel = (event: TimelineEvent) => event.description || typeLabel(event.label);
 const claimLabel = (claim: TimelineClaim) =>
   (claim.quote || claim.proposition || claim.kind_label || "Statement").slice(0, 60);
-const when = (item: TimelineEvent) => item.time.occurred_start || item.time.occurred?.start || null;
-const claimDate = (item: TimelineClaim, axis: TimelineAxis) => {
-  if (axis === "said") return item.time.said_at ?? null;
-  if (axis === "discovered") return item.time.discovered_at ?? null;
-  return item.time.occurred_start || item.time.occurred?.start || null;
-};
-const day = (value: string | null) =>
-  value ? new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" }) : "No date";
+const eventTime = (item: TimelineEvent) => graphAxisTime(item.time, "occurred");
 
 export function AnalysisGraph({ containerId, packageId }: { containerId: string; packageId: string }) {
   const params = useBrowserSearchParams();
@@ -191,7 +185,10 @@ function AnalysisGraphBody({
   }, [eventList, claimList, track]);
 
   const ordered = useMemo(
-    () => eventList.slice().sort((a, b) => (when(a) ?? "9999").localeCompare(when(b) ?? "9999")),
+    () => eventList
+      .map((event) => ({ event, time: eventTime(event) }))
+      .sort((a, b) => compareGraphTimes(a.time, b.time))
+      .map(({ event }) => event),
     [eventList]
   );
   const focus = eventList.find((event) => `event:${event.id}` === selected || event.id === selected);
@@ -298,7 +295,7 @@ function AnalysisGraphBody({
                 <p>{selectedClaim.quote || selectedClaim.proposition}</p>
                 <p className="pw-summary-description">
                   {selectedClaim.speakers.map((s) => name(s.who)).join(", ") || selectedClaim.attribution_note || "Unknown speaker"} ·{" "}
-                  {TIMELINE_AXIS_LABEL[axis]} · {day(claimDate(selectedClaim, axis))}
+                  {TIMELINE_AXIS_LABEL[axis]} · {graphAxisTime(selectedClaim.time, axis).label}
                 </p>
                 <AnchorLinks anchors={selectedClaim.anchors} params={params} />
               </>
@@ -339,7 +336,7 @@ function AnalysisGraphBody({
           {ordered.map((event) => (
             <li key={event.id}>
               <button type="button" className="ag-link" onClick={() => open(`event:${event.id}`)}>
-                <span className="ag-when">{day(when(event))}</span> {eventLabel(event)}
+                <span className="ag-when">{eventTime(event).label}</span> {eventLabel(event)}
               </button>
               <span className="pw-summary-description">
                 {" "}
@@ -353,7 +350,7 @@ function AnalysisGraphBody({
         (focus ? (
           <div className="ag-event">
             <p className="ag-type">
-              {typeLabel(focus.label)} · {day(when(focus))}
+              {typeLabel(focus.label)} · {eventTime(focus).label}
             </p>
             <h3>{eventLabel(focus)}</h3>
             <p className="pw-summary-description">
@@ -364,7 +361,7 @@ function AnalysisGraphBody({
               <div className="ag-accounts" aria-label="Other tellings of this event">
                 {tellings.map((event) => (
                   <section key={event.id} className="ag-account">
-                    <p className="ag-type">Same event, another telling · {day(when(event))}</p>
+                    <p className="ag-type">Same event, another telling · {eventTime(event).label}</p>
                     <p>{eventLabel(event)}</p>
                     <p className="pw-summary-description">
                       Took part: {event.participants.map((part) => name(part.who)).join(", ") || "no one named"}
@@ -402,7 +399,7 @@ function AnalysisGraphBody({
                   <blockquote>{claim.quote || claim.proposition}</blockquote>
                   <p className="pw-summary-description">
                     {claim.speakers.map((s) => name(s.who)).join(", ") || "Speaker unknown"} · said{" "}
-                    {day(claim.time.said_at ?? null)}
+                    {graphTime(claim.time.said_at).label}
                   </p>
                   <ConflictLines details={claim.conflict_details} />
                   <AnchorLinks anchors={claim.anchors} params={params} />

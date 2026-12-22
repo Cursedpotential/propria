@@ -2,18 +2,15 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { chatClaimApi } from "@/lib/chat-claim-review";
 import type { components } from "@/lib/generated/platform-api";
+import { graphTime } from "@/lib/graph-time";
 import { typeLabel } from "@/lib/labels";
 
 type Candidate = components["schemas"]["ChatCandidate"] & { occurrence_year?: number | null };
 type Detail = Exclude<Awaited<ReturnType<typeof chatClaimApi.detail>>, { candidate_type: "behavior_observation" }> & { occurrence_year?: number | null };
 
-// Compare calendar dates at the recorded offset. Converting a late evening
-// statement to UTC first can move it across the reviewer's cutoff.
 function statementStamp(value: unknown) {
-  if (!value || typeof value !== "object" || !("said_at" in value)) return null;
-  const stamp = value.said_at;
-  return typeof stamp === "string" && /^\d{4}-\d{2}-\d{2}T.+(?:Z|[+-]\d{2}:\d{2})$/.test(stamp)
-    && Number.isFinite(Date.parse(stamp)) ? stamp : null;
+  const raw = value && typeof value === "object" && "said_at" in value ? value.said_at : null;
+  return { raw, ...graphTime(raw) };
 }
 
 function yearComparison(year: number, cutoff: string) {
@@ -55,9 +52,13 @@ function ClockRows({ detail, cutoff }: { detail: Detail; cutoff: string }) {
           {!turns.size && <p>Timestamp unavailable</p>}
           {Array.from(turns, ([turn, stamp]) => (
             <div key={turn}>
-              <p>Turn {turn + 1} · {stamp ? <time dateTime={stamp}>{stamp.replace("T", " ")}</time> : "Timestamp unavailable"}</p>
-              {cutoff && stamp && (
-                <p><strong>{stamp.slice(0, 10) > cutoff ? "Recorded later · Hindsight only" : "Recorded by cutoff"}</strong></p>
+              <p>
+                Turn {turn + 1} · {stamp.epochMs != null && typeof stamp.raw === "string" ? (
+                  <time dateTime={stamp.raw} data-epoch-ms={stamp.epochMs}>{stamp.label}</time>
+                ) : stamp.label}
+              </p>
+              {cutoff && stamp.calendar?.length === 10 && (
+                <p><strong>{stamp.calendar > cutoff ? "Recorded later · Hindsight only" : "Recorded by cutoff"}</strong></p>
               )}
             </div>
           ))}
@@ -92,10 +93,10 @@ export function ChatCandidateTime({ candidate }: { candidate: Candidate }) {
       {open && (
         <div className="mt-2 grid gap-2">
           <label>
-            As of date{" "}
+            As of date (Eastern){" "}
             <input type="date" value={cutoff} max="9999-12-31" onChange={(event) => setCutoff(event.target.value)} />
           </label>
-          <p className="pw-summary-description">Includes the full day at the source’s recorded offset. A message alone cannot establish who knew.</p>
+          <p className="pw-summary-description">Includes the entire Eastern calendar day. A message alone cannot establish who knew.</p>
           {query.isError ? (
             <div role="alert">
               Could not reopen the source.{" "}
