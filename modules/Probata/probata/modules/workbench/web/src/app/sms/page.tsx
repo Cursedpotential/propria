@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueries, useQuery } from "@tanstack/react-query";
-import { WorkspaceFrame } from "@/app/unit-workspace/workspace-chrome";
+import { WorkspaceFrame, workspaceLink } from "@/app/unit-workspace/workspace-chrome";
 import "@/app/unit-workspace/workspace.css";
 import { processSmsBackup, smsReads, saveSmsChoices, finishSmsReview, smsAttachmentPath, type SmsSource } from "@/lib/platform-workbench-api";
 import { Button } from "@/components/ui/button";
@@ -60,7 +60,7 @@ function ImportBackup({ queue, openReview, showExport, busy, setBusy }: {
       <Button type="button" size="sm" variant="outline" disabled={busy} aria-expanded={expanded}
         onClick={() => setExpanded(!expanded)}>{expanded ? "Close backups" : "Backups"}</Button>
       <a className="underline" href="/workspace?view=units&src_data=browse">Browse files</a>
-      <a className="underline" href="/sbv/">Messages</a>
+      <a className="underline" href={workspaceLink("viewer")}>Messages</a>
     </div>
     {expanded && <div className="mt-2 grid gap-2 rounded-pw-control border border-pw-border-subtle p-2 sm:p-3">
       {placed.isPending ? <p role="status">Reading placed backups…</p> :
@@ -215,7 +215,7 @@ function SmsReview() {
       <span className="min-w-0 flex-1 break-words" role="status">{[running > 1 && `${running} active`,receipt,state].filter(Boolean).join(" · ")}</span>
       <nav aria-label="Export receipt actions" className="flex flex-wrap items-center gap-x-3">
         {result?.status === "completed" && <ExportAttachments key={job.run} runId={job.run} />}
-        <a className="underline" href="/sbv/?table=sms_raw">RAW</a>
+        <a className="underline" href={workspaceLink("viewer") + "&table=sms_raw"}>RAW</a>
         <a className="underline" href="/activity">Activity</a>
         <button type="button" className="underline" aria-label="Refresh status" onClick={() => void check.refetch()}>Refresh</button>
       </nav>
