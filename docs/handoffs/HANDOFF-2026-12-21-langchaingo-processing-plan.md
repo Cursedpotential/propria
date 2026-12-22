@@ -19,3 +19,15 @@ Five new approved windows across two conversations ran concurrently on revision 
 SurrealDB and paginated Workbench results agreed on 70 and 48 distinct candidates respectively, all 118 with exact text and citation spans. Both duplicate submissions returned the existing execution. Dragonfly had no remaining keys after completion. No review workflows were created by the extractions. No new assessment or human decision was submitted. Worker termination during a pass and physical connection reuse were not measured in this run.
 
 All 818 legacy review waiters were matched to pending database rows without outstanding requests before signaling. Zero review workflows remained running after the last two in-flight legacy activities drained. The 820 completed review identities matched 818 pending, one previously edited and one previously accepted row, all without outstanding requests. No evidence promotion. Embeddings remain a separate task.
+
+## December 21 adaptive admission and batch queue
+
+Main 4bd7cda71, worker cf5660cb3, Coolify uv4xfuuz97nbkddskemqopc7. API unchanged at 607d620ef. The existing Go LangChainGo steps and persistent Python tool session remain connected through one activity. The model client can reuse connections. Connection counts were not measured.
+
+The worker reads host and cgroup memory on window admission. It reserves one configured window weight as headroom, permits one additional concurrent window per remaining budget unit and retains the shared weighted budget and global five-window ceiling. At least one can make progress. No active window is evicted. All five started at 1274–1385 MiB available. Low-memory throttling was not forced. Five previously unused windows completed in 54 seconds, 20 calls, 83 distinct cited candidates confirmed via Workbench and database, no failed windows or remaining cache keys. No owner decisions.
+
+Run modules/Probata/probata/scripts/drain_chat_queue.py with the Workbench base URL, private JSONL manifest and a separate private receipts path. One feeder process per journal. Each line contains extraction_run_id for existing work or a conversation request with citation and mode_id for approved new work with --submit. Use a separate journal when intentionally changing settings. An unresolved null receipt requires matching the submission against Workbench before resuming. Replace the null with its confirmed run ID. Keep case data out of Git.
+
+Two concurrent feeders reuse the same HTTP client, pick up the next line on completion and skip new launches for recorded runs. The manifest requires an active client until submitted. Temporal owns accepted work. Resume the client with the same files after interruption. The reader and resume paths passed twice against five real historical receipts covering 44 windows. New paid submissions through this script and automatic cross-version window reuse are unverified. Five new live windows used the existing Go submission path.
+
+Shared checkout diverged with 189 entries and two patch-equivalent local commits. Used an isolated index for explicit paths. Preserved other work. No destructive cleanup.
