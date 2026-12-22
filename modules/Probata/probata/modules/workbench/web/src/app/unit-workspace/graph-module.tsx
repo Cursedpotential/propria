@@ -78,6 +78,8 @@ export function GraphModule({
   const [state, setState] = useState<"loading" | "ready" | "error">("loading");
   const [message, setMessage] = useState("");
   const signature = JSON.stringify([nodes, links]);
+  const labels = new Map(nodes.map((node) => [node.id, node.label.replaceAll("\n", " · ")]));
+  const kinds = new Set(nodes.map((node) => node.kind));
 
   useEffect(() => {
     let cancelled = false;
@@ -128,7 +130,7 @@ export function GraphModule({
           },
           layout: {
             type: "d3-force",
-            link: { distance: 120, strength: 0.6 },
+            link: { distance: nodes.length <= 4 ? 200 : 120, strength: 0.6 },
             manyBody: { strength: -320, distanceMax: 420 },
             collide: { radius: 36, strength: 0.7 },
             center: { x: element.clientWidth / 2, y: element.clientHeight / 2, strength: 0.08 },
@@ -191,7 +193,7 @@ export function GraphModule({
     <div className="pw-graph-module">
       <div className="pw-graph-module-bar">
         <ul className="pw-graph-legend" aria-label="Node types">
-          {legend.map(([kind, label]) => (
+          {legend.filter(([kind]) => kinds.has(kind)).map(([kind, label]) => (
             <li key={kind}>
               <i style={{ background: tone[kind] }} aria-hidden="true" />
               {label}
@@ -211,7 +213,7 @@ export function GraphModule({
       <ul className="sr-only">
         {links.map((link, i) => (
           <li key={i}>
-            {link.source} {link.label || "relates to"} {link.target}
+            {labels.get(link.source) || "Source"} {link.label || "relates to"} {labels.get(link.target) || "Target"}
           </li>
         ))}
       </ul>
