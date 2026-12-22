@@ -53,11 +53,15 @@ def analysis_connection(*, worker: bool = False):
     return open_analysis_sdk(load_analysis_db_config(convention="PACKAGE_ANALYSIS_SURREAL" if worker else None))
 
 
-def _window(params):
+def validate_window(params):
     citation = params["citation"]
     if params["recipe"] not in (RECIPE, SEMANTIC) or params["run_id"] != run_key(
             citation, params["recipe"], params.get("settings")):
         raise ValueError("Wrong extraction recipe or pin")
+
+
+def _window(params):
+    validate_window(params)
     return _open_extraction_source(params)
 
 
@@ -65,10 +69,11 @@ def _fingerprint(opened):
     return key([[p["turn_id"], p["role"], p["text"]] for p in opened["pieces"] + opened["neighbors"]])
 
 
-def read_chat_units(params):
+def read_chat_units(params, *, opened=None):
     from server.analysis.chat_passes import first_read
 
-    opened = _window(params)
+    if opened is None:
+        opened = _window(params)
     if params.get("pass_id") or params.get("run_configured_passes"):
         from server.analysis.chat_configured_passes import run_step
 
@@ -93,14 +98,14 @@ def read_chat_units(params):
 
 
 def find_chat_omissions(params):
-    import spacy
+    from server.analysis.chat_nlp import chat_nlp
     from server.analysis.chat_passes import omissions
 
     opened = _window(params)
     first = params["read_chat_units"]
     if first["pin"] != _fingerprint(opened):
         raise ValueError("Chat window changed between passes")
-    result = omissions(opened["pieces"], first["units"], spacy.load("en_core_web_sm"))
+    result = omissions(opened["pieces"], first["units"], chat_nlp)
     if params.get("pass_ids"):
         if [p["id"] for p in first["semantic"]["passes"]] != [p["id"] for p in params["settings"]["passes"]]:
             raise ValueError("Incomplete configured passes")
@@ -423,7 +428,7 @@ def _open_extraction_source(params: dict) -> dict:
     return opened
 
 
-def extract_approved_chat_claims(params: dict) -> dict:
+def extract_approved_chat_claims(params: dict, *, connection=None) -> dict:
     """Normal Temporal activity entry point. History receives the pin and counts, never the text."""
     citation, run_id = params["citation"], params["run_id"]
     recipe = params.get("recipe", LEGACY)
@@ -446,7 +451,7 @@ def extract_approved_chat_claims(params: dict) -> dict:
         "processing_identity": {"run_id": run_id, "idempotency_key": run_id, "recipe_version": recipe,
                                 "input_snapshot": source},
     }
-    with analysis_connection(worker=True) as db:
+    with (connection or analysis_connection(worker=True)) as db:
         supplements, reused, links = [], [], []
         if recipe == SEMANTIC and not params["settings"].get("fresh"):
             candidates, supplements, reused, links = _reuse_readings(db, candidates, citation, run_id)

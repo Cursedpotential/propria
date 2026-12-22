@@ -14,13 +14,14 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from server.analysis.chat_person_matches import exclamations, normalized
+from temporalio.client import WorkflowFailureError
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
 from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, key, run_key
 from server.analysis.chat_claim_snapshot import CONVERSATION_RUN_PREFIX, SnapshotUnavailable, cache_enabled
-from server.analysis.claim_assessment import DecisionInput, read_assessment, review_command
+from server.analysis.claim_assessment import DecisionInput, assessment_revision, read_assessment, review_command
 from server.analysis.message_discourse import Stretch
 from server.analysis.message_stretch_review import KIND, verify_message_stretch
 from server.decider import Decider, require_decider
@@ -413,34 +414,31 @@ class AssessmentMessageContext(BaseModel):
     items: list[AssessmentContextTurn]
 
 
-async def _start_review(candidate_id: str, wake: str | None = None):
-    workflow_id = "claim-review-" + candidate_id
+async def _start_review(workflow_id: str, request: str):
     client = await temporal_bridge.connect()
     try:
-        handle = await client.start_workflow(
-            "ReviewClaimAndAssess", candidate_id, id=workflow_id,
-            task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+        return await client.start_workflow(
+            "ReviewClaimAndAssess", request, id=workflow_id,
+            task_queue=os.environ.get("PROFFER_INTERACTIVE_QUEUE") or os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
             id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
             id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
         )
-    except WorkflowAlreadyStartedError:
-        return
-    if wake:
-        try:
-            await handle.signal("decision", wake)
-        except Exception:
-            # The worker may already have committed the command and closed.
-            if (await temporal_bridge.describe(workflow_id))["status"] != "completed":
-                raise
+    except WorkflowAlreadyStartedError as error:
+        return client.get_workflow_handle(workflow_id, run_id=error.run_id)
 
 
-def _saved(candidate_id: str):
+def _assessment_state(candidate_id: str):
     _checked_id(candidate_id)
     try:
         with analysis_connection() as db:
-            return read_assessment(db, candidate_id)
-    except ValueError:
-        raise HTTPException(409, "Source or review changed. Reopen the reviewed revision.") from None
+            revision = assessment_revision(db, candidate_id)
+            return revision, read_assessment(db, candidate_id, rev=revision)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+
+
+def _saved(candidate_id: str):
+    return _assessment_state(candidate_id)[1]
 
 
 def _review_command(candidate_id, body, actor, stage):
@@ -688,7 +686,7 @@ def chat_claim_router(studio) -> APIRouter:
             await client.start_workflow(
                 WORKFLOW, {"citation": citation, "run_id": run_id, "recipe": recipe,
                            **({"settings": settings, "pass_ids": [s["id"] for s in settings["passes"]]} if settings else {})}, id=run_id,
-                task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+                task_queue=os.environ.get("PROFFER_PROCESSING_QUEUE") or os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
                 id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
                 id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
                 execution_timeout=timedelta(minutes=15 + (4 * len(settings["passes"]) if settings else 0)),
@@ -772,18 +770,24 @@ def chat_claim_router(studio) -> APIRouter:
         receipt = await asyncio.to_thread(_review_command, candidate_id, body, actor, True)
         if receipt:
             return DecisionReceipt(**receipt)
-        await _start_review(candidate_id, str(body.request_key))
-        for delay in (0.2, 0.5, 1, 1, 2, 3, 4, 5):
-            await asyncio.sleep(delay)
-            receipt = await asyncio.to_thread(_review_command, candidate_id, body, actor, False)
-            if receipt:
-                return DecisionReceipt(**receipt)
-        raise HTTPException(503, "Decision queued. Reopen the claim to check its status or retry the same decision.")
+        handle = await _start_review(
+            f"claim-decision-{candidate_id}-{body.request_key}", f"decision/{candidate_id}/{body.request_key}",
+        )
+        try:
+            await asyncio.wait_for(handle.result(), timeout=20)
+        except TimeoutError:
+            raise HTTPException(503, "Decision queued. Reopen the claim or retry the same decision.") from None
+        except WorkflowFailureError:
+            raise HTTPException(503, "Decision workflow failed. Retry the same decision.") from None
+        receipt = await asyncio.to_thread(_review_command, candidate_id, body, actor, False)
+        if receipt:
+            return DecisionReceipt(**receipt)
+        raise HTTPException(409, "Decision receipt missing. Reopen the claim or retry the same decision.")
 
     @router.get("/review/candidates/{candidate_id}/assessment", operation_id="readClaimAssessment")
     async def assessment(candidate_id: str, _actor: Owner) -> ClaimAssessment:
-        workflow_id = "claim-review-" + candidate_id
-        saved = await asyncio.to_thread(_saved, candidate_id)
+        revision, saved = await asyncio.to_thread(_assessment_state, candidate_id)
+        workflow_id = f"claim-assessment-{candidate_id}-{revision}"
         if saved:
             return ClaimAssessment(workflow_id=workflow_id, **saved)
         try:
@@ -839,7 +843,8 @@ def chat_claim_router(studio) -> APIRouter:
         current = await assessment(candidate_id, actor)
         if current.state in {"running", "ready"}:
             return current
-        await _start_review(candidate_id)
+        revision = current.workflow_id.rsplit("-", 1)[-1]
+        await _start_review(current.workflow_id, f"assessment/{candidate_id}/{revision}")
         return ClaimAssessment(workflow_id=current.workflow_id, state="running", stage="Checking review")
 
     from server.api.chat_model_settings import chat_model_settings_router

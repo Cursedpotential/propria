@@ -91,7 +91,6 @@ export function AssessmentCard({ id, original }: { id: string; original: string 
     queryKey,
     queryFn: ({ signal }) => chatClaimApi.assessment(id, signal),
     retry: false,
-    refetchInterval: ({ state }) => (state.data?.state === "running" && !state.error ? 2000 : false),
   });
   const start = useMutation({
     mutationFn: () => chatClaimApi.assess(id),
@@ -116,10 +115,16 @@ export function AssessmentCard({ id, original }: { id: string; original: string 
         card && (
           <>
             {card.state === "running" && (
-              <p role="status">
-                {card.stage}
-                {(card.attempt ?? 0) > 1 && ` · attempt ${card.attempt}`}
-              </p>
+              <div className="flex items-center gap-2">
+                <p role="status">
+                  {card.stage}
+                  {(card.attempt ?? 0) > 1 && ` · attempt ${card.attempt}`}
+                </p>
+                <button type="button" className="pw-button" disabled={current.isFetching}
+                  onClick={() => void current.refetch()}>
+                  Refresh status
+                </button>
+              </div>
             )}
             {card.state === "failed" && <p role="alert">{card.stage}. The claim is still saved.</p>}
             {(card.state === "available" || card.state === "failed") && (

@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/client"
@@ -44,6 +45,7 @@ import (
 	"github.com/Cursedpotential/probata/engine/sbvsummary"
 	"github.com/Cursedpotential/probata/engine/sourcepreview"
 	"github.com/Cursedpotential/probata/engine/stagegraph"
+	"github.com/Cursedpotential/probata/engine/steprunner"
 	"github.com/Cursedpotential/probata/engine/studioproposal"
 	"github.com/Cursedpotential/probata/engine/studioread"
 	"github.com/Cursedpotential/probata/engine/superindex"
@@ -246,12 +248,8 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
 	registrar.RegisterWorkflowWithOptions(analyzeInitialMessageSentiment, workflow.RegisterOptions{Name: initialMessageSentimentWorkflow})
-	registrar.RegisterWorkflowWithOptions(agent.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
-	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractWholeClaims, workflow.RegisterOptions{Name: chatshistory.WholeClaimsWorkflowName})
-	registrar.RegisterWorkflowWithOptions(chatshistory.ProcessChatWindowSlot, workflow.RegisterOptions{Name: chatshistory.WindowSlotWorkflowName})
-	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
-	registrar.RegisterWorkflowWithOptions(chatshistory.ReviewClaim, workflow.RegisterOptions{Name: chatshistory.ClaimReviewName})
-	registrar.RegisterActivityWithOptions(agent.RetrieveClaim, activity.RegisterOptions{Name: chatshistory.RetrieveActivity})
+	registerChatWorkflows(registrar)
+	registerClaimReview(registrar)
 	registrar.RegisterWorkflowWithOptions(proffer.PreviewAdmissionRepairWorkflow, workflow.RegisterOptions{Name: proffer.PreviewAdmissionRepairWorkflowName})
 	if registrations.PreviewAdmissionRepair != nil {
 		registrar.RegisterActivityWithOptions(registrations.PreviewAdmissionRepair, activity.RegisterOptions{Name: proffer.PreviewAdmissionRepairActivityName})
@@ -600,21 +598,74 @@ func Run(ctx context.Context, cfg Config) error {
 	}
 	registrations.AgentBrain = agentBrain
 	options := workerOptions(cfg)
-	if err := installBudget(&options, strings.TrimSpace(os.Getenv("PROFFER_ACTIVITY_BUDGET_FILE"))); err != nil {
+	budgetPath := firstEnvironment("PROFFER_ACTIVITY_BUDGET_FILE")
+	workspaceQueue := firstEnvironment("PROPRIA_WORKSPACE_WORKFLOW_QUEUE")
+	processingQueue := firstEnvironment("PROFFER_PROCESSING_QUEUE")
+	interactiveQueue := firstEnvironment("PROFFER_INTERACTIVE_QUEUE")
+	for _, queue := range []string{workspaceQueue, processingQueue, interactiveQueue} {
+		if queue != "" && queue != cfg.TemporalTaskQueue && (budgetPath == "" || budgetPath == "off") {
+			return errors.New("proffer worker: separate queues require an active PROFFER_ACTIVITY_BUDGET_FILE")
+		}
+	}
+	// Copy the options, including the same admission interceptor, to each poller.
+	if err := installBudget(&options, budgetPath); err != nil {
 		return err
 	}
-	temporalWorker := worker.New(temporalClient, cfg.TemporalTaskQueue, options)
-	RegisterAll(temporalWorker, registrations)
-	RegisterExtraction(temporalWorker, registrations.Extraction)
-	RegisterConversationExtraction(temporalWorker, registrations.Conversation)
-	// SMS raw copy (Stele TASK-299 part C): the platform API starts these workflows directly.
-	registerSMSRaw(temporalWorker)
-	// Byline: Codex · GPT-6 · 2026-10-11. Independently enabled downstream analysis.
-	registerOptionalDiscovery(temporalWorker, pool)
-	RegisterApprovedGraph(temporalWorker, approvedGraph)
-	RegisterApprovedAIGraph(temporalWorker, approvedAIGraph)
-	// The optional fixed-authority publication lane reuses this worker and pool.
-	if err := registerHoldingsPublication(ctx, temporalWorker, pool); err != nil {
+	defer agent.CloseChatTools()
+	type queueWorker struct {
+		queue string
+		worker.Worker
+	}
+	var workers []queueWorker
+	seen := make(map[string]bool)
+	addWorker := func(queue string, register func(worker.Worker) error) error {
+		if queue == "" || seen[queue] {
+			return nil
+		}
+		w := worker.New(temporalClient, queue, options)
+		if err := register(w); err != nil {
+			return err
+		}
+		workers = append(workers, queueWorker{queue, w})
+		seen[queue] = true
+		return nil
+	}
+	registerBackground := func(temporalWorker worker.Worker) error {
+		RegisterAll(temporalWorker, registrations)
+		RegisterExtraction(temporalWorker, registrations.Extraction)
+		RegisterConversationExtraction(temporalWorker, registrations.Conversation)
+		// SMS raw copy (Stele TASK-299 part C): the platform API starts these workflows directly.
+		registerSMSRaw(temporalWorker)
+		// Byline: Codex · GPT-6 · 2026-10-11. Independently enabled downstream analysis.
+		registerOptionalDiscovery(temporalWorker, pool)
+		RegisterApprovedGraph(temporalWorker, approvedGraph)
+		RegisterApprovedAIGraph(temporalWorker, approvedAIGraph)
+		// The optional fixed-authority publication lane reuses this worker and pool.
+		return registerHoldingsPublication(ctx, temporalWorker, pool)
+	}
+	for _, queue := range []string{cfg.TemporalTaskQueue, workspaceQueue} {
+		if err := addWorker(queue, registerBackground); err != nil {
+			return err
+		}
+	}
+	// A processing queue also serves legacy child reviews whose histories inherit the parent queue.
+	if err := addWorker(processingQueue, func(w worker.Worker) error {
+		registerChatWorkflows(w)
+		registerClaimReview(w)
+		registerClaimReviewSteps(w)
+		runner, reason := stepRunner()
+		steprunner.Register(w, runner, []string{
+			"read_chat_units", "find_chat_omissions", "extract_approved_chat_claims", "drop_chat_extraction_snapshot",
+		}, reason)
+		return nil
+	}); err != nil {
+		return err
+	}
+	if err := addWorker(interactiveQueue, func(w worker.Worker) error {
+		registerClaimReview(w)
+		registerClaimReviewSteps(w)
+		return nil
+	}); err != nil {
 		return err
 	}
 	var studioDone <-chan error
@@ -636,10 +687,26 @@ func Run(ctx context.Context, cfg Config) error {
 		}()
 		slog.Info("Studio container listing socket started", "path", path)
 	}
-	if err := temporalWorker.Start(); err != nil {
-		return fmt.Errorf("proffer worker: start Temporal worker: %w", err)
+	started := 0
+	defer func() {
+		var stopping sync.WaitGroup
+		for _, w := range workers[:started] {
+			stopping.Add(1)
+			go func(w worker.Worker) {
+				defer stopping.Done()
+				w.Stop()
+			}(w.Worker)
+		}
+		stopping.Wait()
+	}()
+	for _, w := range workers {
+		if err := w.Start(); err != nil {
+			return fmt.Errorf("proffer worker: start Temporal worker on %q: %w", w.queue, err)
+		}
+		started++
+		slog.Info("Temporal worker started", "task_queue", w.queue)
 	}
-	defer temporalWorker.Stop()
+
 	// The platform store's schema setup runs once here, in the background, so no child step runs schema DDL
 	// (Matt 2026-11-16 11:15; task steps, Claude Code · Opus 5.5 · 2026-11-16).
 	runner, _ := stepRunner()
@@ -662,6 +729,24 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 		return nil
 	}
+}
+
+func registerChatWorkflows(registrar agent.Registrar) {
+	registrar.RegisterWorkflowWithOptions(agent.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractWholeClaims, workflow.RegisterOptions{Name: chatshistory.WholeClaimsWorkflowName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.ProcessChatWindowSlot, workflow.RegisterOptions{Name: chatshistory.WindowSlotWorkflowName})
+	registrar.RegisterActivityWithOptions(agent.ProcessChatWindow, activity.RegisterOptions{Name: "process_chat_window"})
+}
+
+func registerClaimReview(registrar agent.Registrar) {
+	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.ReviewClaim, workflow.RegisterOptions{Name: chatshistory.ClaimReviewName})
+	registrar.RegisterActivityWithOptions(agent.RetrieveClaim, activity.RegisterOptions{Name: chatshistory.RetrieveActivity})
+}
+
+func registerClaimReviewSteps(registrar steprunner.Registrar) {
+	runner, reason := stepRunner()
+	steprunner.Register(registrar, runner, []string{"resolve_claim_review", "verify_claim_source", "save_claim_assessment"}, reason)
 }
 
 // DERIVE_SCRATCH_DIR is read by LoadConfig (config.go) into
@@ -690,7 +775,7 @@ func derivationStores(stores objectstores.Stores) func(string) (smsthreads.Objec
 
 // workerOptions bounds how much of the queue one worker takes at once.
 func workerOptions(cfg Config) worker.Options {
-	return worker.Options{MaxConcurrentActivityExecutionSize: cfg.MaxConcurrentActivities}
+	return worker.Options{MaxConcurrentActivityExecutionSize: cfg.MaxConcurrentActivities, WorkerStopTimeout: 5 * time.Second}
 }
 
 // batchFolderLister adapts one configured object store per scheme into the
