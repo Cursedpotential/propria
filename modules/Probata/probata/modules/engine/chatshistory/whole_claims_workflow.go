@@ -11,8 +11,18 @@ import (
 
 const WholeClaimsWorkflowName = "ExtractWholeChatClaims"
 
+type ChatSelection struct {
+	RunID    string         `json:"run_id"`
+	Citation map[string]any `json:"citation"`
+}
+
 type WholeClaimsInput struct {
-	Windows []map[string]any `json:"windows"`
+	// Older histories have full windows. The agent passes the shared recipe once.
+	Windows    []map[string]any `json:"windows,omitempty"`
+	Selections []ChatSelection  `json:"selections,omitempty"`
+	Recipe     string           `json:"recipe,omitempty"`
+	Settings   map[string]any   `json:"settings,omitempty"`
+	PassIDs    []string         `json:"pass_ids,omitempty"`
 }
 
 type wholeClaimsChild struct {
@@ -35,6 +45,14 @@ type WholeClaimsReceipt struct {
 
 // ExtractWholeClaims preserves source order while independent windows execute concurrently.
 func ExtractWholeClaims(ctx workflow.Context, input WholeClaimsInput) (WholeClaimsReceipt, error) {
+	if len(input.Selections) != 0 {
+		for _, selected := range input.Selections {
+			input.Windows = append(input.Windows, map[string]any{
+				"run_id": selected.RunID, "citation": selected.Citation,
+				"recipe": input.Recipe, "settings": input.Settings, "pass_ids": input.PassIDs,
+			})
+		}
+	}
 	progress := WholeClaimsReceipt{
 		Total:    len(input.Windows),
 		Children: make([]wholeClaimsChild, 0, len(input.Windows)),

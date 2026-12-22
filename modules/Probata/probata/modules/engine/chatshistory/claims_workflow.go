@@ -13,7 +13,7 @@ const ClaimsWorkflowName = "ExtractApprovedChatClaims"
 
 // ExtractClaims passes only an approved passage citation and the run ID into
 // the capped Python Activity. The original chat text stays outside history.
-func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]any, error) {
+func ExtractClaims(ctx workflow.Context, selection map[string]any, runConfigured func(workflow.Context, workflow.Context, map[string]any) (map[string]any, error)) (map[string]any, error) {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 4 * time.Minute,
 		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
@@ -32,13 +32,11 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]a
 					timeout += time.Duration(max(1, seconds)) * time.Second
 				}
 				readCtx := workflow.WithStartToCloseTimeout(ctx, max(timeout, 4*time.Minute))
-				selection["run_configured_passes"] = true
-				var refs map[string]any
-				if err := workflow.ExecuteActivity(readCtx, "read_chat_units", selection).Get(ctx, &refs); err != nil {
+				receipt, err := runConfigured(ctx, readCtx, selection)
+				if err != nil {
 					return nil, err
 				}
-				delete(selection, "run_configured_passes")
-				selection["read_chat_units"] = refs
+				return startClaimReviews(ctx, receipt)
 			} else {
 				for _, id := range ids {
 					selection["pass_id"] = id
@@ -65,6 +63,10 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any) (map[string]a
 	if err != nil {
 		return nil, err
 	}
+	return startClaimReviews(ctx, receipt)
+}
+
+func startClaimReviews(ctx workflow.Context, receipt map[string]any) (map[string]any, error) {
 	if workflow.GetVersion(ctx, "durable-claim-review", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		pending, _ := receipt["pending"].([]any)
 		for _, raw := range pending {

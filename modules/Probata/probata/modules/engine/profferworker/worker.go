@@ -246,7 +246,7 @@ func RegisterAll(registrar interface {
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
 	registrar.RegisterWorkflowWithOptions(analyzeInitialMessageSentiment, workflow.RegisterOptions{Name: initialMessageSentimentWorkflow})
-	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
+	registrar.RegisterWorkflowWithOptions(agent.ExtractClaims, workflow.RegisterOptions{Name: chatshistory.ClaimsWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ExtractWholeClaims, workflow.RegisterOptions{Name: chatshistory.WholeClaimsWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.ProcessChatWindowSlot, workflow.RegisterOptions{Name: chatshistory.WindowSlotWorkflowName})
 	registrar.RegisterWorkflowWithOptions(chatshistory.PreviewClaimContext, workflow.RegisterOptions{Name: chatshistory.PreviewClaimName})
@@ -624,7 +624,8 @@ func Run(ctx context.Context, cfg Config) error {
 			return fmt.Errorf("proffer worker: configure Studio container listing: %w", err)
 		}
 		studioCtx, cancelStudio := context.WithCancel(ctx)
-		studioDone, err = studioread.StartSocket(studioCtx, path, listing)
+		chatTools := agent.Tools{Temporal: temporalClient, Settings: agent.Settings{TaskQueue: cfg.TemporalTaskQueue}}
+		studioDone, err = studioread.StartSocket(studioCtx, path, listing, chatTools.StartWholeChat)
 		if err != nil {
 			cancelStudio()
 			return fmt.Errorf("proffer worker: start %s: %w", studioread.SocketPathEnv, err)

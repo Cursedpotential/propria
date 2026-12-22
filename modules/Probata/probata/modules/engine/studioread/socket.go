@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net"
 	"os"
@@ -27,10 +28,15 @@ const (
 	staleSocketTimeout    = time.Second
 )
 
+// WholeChatCommand is the only write operation on the private worker pipe.
+// It accepts a pinned owner selection, never an arbitrary tool or workflow name.
+type WholeChatCommand func(context.Context, json.RawMessage) (any, error)
+
 type socketRequest struct {
-	Operation string `json:"operation"`
-	After     string `json:"after"`
-	Limit     int    `json:"limit"`
+	Task      json.RawMessage `json:"task,omitempty"`
+	Operation string          `json:"operation"`
+	After     string          `json:"after"`
+	Limit     int             `json:"limit"`
 }
 
 type socketError struct {
@@ -40,13 +46,13 @@ type socketError struct {
 }
 
 type socketResponse struct {
-	Data  *Page        `json:"data,omitempty"`
+	Data  any          `json:"data,omitempty"`
 	Error *socketError `json:"error,omitempty"`
 }
 
 // StartSocket binds the provisioned private socket. The returned channel closes
 // after the listener and all its connections stop, with an error if serving fails.
-func StartSocket(ctx context.Context, path string, listing *Listing) (<-chan error, error) {
+func StartSocket(ctx context.Context, path string, listing *Listing, startChat WholeChatCommand) (<-chan error, error) {
 	if runtime.GOOS != "linux" {
 		return nil, errors.New("Studio socket listener requires Linux")
 	}
@@ -76,7 +82,7 @@ func StartSocket(ctx context.Context, path string, listing *Listing) (<-chan err
 		defer close(done)
 		defer unlock()
 		defer removeOwnedSocket(path, socketInfo)
-		if err := serveSocket(ctx, listener, listing); err != nil {
+		if err := serveSocket(ctx, listener, listing, startChat); err != nil {
 			done <- err
 		}
 	}()
@@ -151,7 +157,7 @@ func removeOwnedSocket(path string, bound os.FileInfo) {
 	}
 }
 
-func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listing) error {
+func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listing, startChat WholeChatCommand) error {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(ctx, func() { listener.Close() })
 	slots := make(chan struct{}, maxSocketRequests)
@@ -178,25 +184,36 @@ func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listi
 		}
 		requests.Go(func() {
 			defer func() { <-slots }()
-			handleSocketRequest(ctx, connection, listing)
+			handleSocketRequest(ctx, connection, listing, startChat)
 		})
 	}
 }
 
-func handleSocketRequest(ctx context.Context, connection *net.UnixConn, listing *Listing) {
+func handleSocketRequest(ctx context.Context, connection *net.UnixConn, listing *Listing, startChat WholeChatCommand) {
 	defer connection.Close()
 	stop := context.AfterFunc(ctx, func() { connection.Close() })
 	defer stop()
 	if err := connection.SetReadDeadline(time.Now().Add(socketReadTimeout)); err != nil {
 		return
 	}
-	line, err := bufio.NewReaderSize(connection, maxSocketRequestBytes).ReadSlice('\n')
+	// Bound the compact command by the Temporal payload ceiling. Allocate
+	// only the original buffer for small Studio reads.
+	const maxCommand = 2 << 20
+	line, err := bufio.NewReaderSize(io.LimitReader(connection, maxCommand), maxSocketRequestBytes).ReadBytes('\n')
 	var request socketRequest
 	var response socketResponse
 	switch {
 	case err != nil || json.Unmarshal(line, &request) != nil:
 		response.Error = &socketError{400, "bad_request", "expected a bounded newline-terminated JSON request"}
-	case request.Operation != "list_containers":
+	case request.Operation == "extract_whole_chat" && startChat != nil:
+		queryCtx, cancel := context.WithTimeout(ctx, socketQueryTimeout)
+		response.Data, err = startChat(queryCtx, request.Task)
+		cancel()
+		if err != nil {
+			slog.Error("start whole chat", "error_type", fmt.Sprintf("%T", err))
+			response.Error = &socketError{503, "chat_unavailable", "Chat agent could not start the extraction"}
+		}
+	case request.Operation != "list_containers" || len(line) > maxSocketRequestBytes:
 		response.Error = &socketError{400, "bad_request", "unsupported Studio socket operation"}
 	default:
 		queryCtx, cancel := context.WithTimeout(ctx, socketQueryTimeout)
