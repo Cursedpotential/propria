@@ -3,6 +3,8 @@ package chatshistory
 import (
 	"errors"
 	"go.temporal.io/api/enums/v1"
+	"strconv"
+	"strings"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -18,6 +20,25 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any, runConfigured
 		StartToCloseTimeout: 4 * time.Minute,
 		RetryPolicy:         &temporal.RetryPolicy{MaximumAttempts: 3},
 	})
+	if workflow.GetVersion(ctx, "continuous-chat-window", workflow.DefaultVersion, 1) != workflow.DefaultVersion && selection["recipe"] != nil && selection["recipe"] != "explicit-chat-accounts/v1" {
+		timeout := 8 * time.Minute
+		settings, _ := selection["settings"].(map[string]any)
+		passes, _ := settings["passes"].([]any)
+		for _, p := range passes {
+			step, _ := p.(map[string]any)
+			seconds, _ := step["timeout_seconds"].(float64)
+			timeout += time.Duration(max(1, seconds)) * time.Second
+		}
+		options := workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
+			StartToCloseTimeout: timeout, HeartbeatTimeout: 90 * time.Second,
+			RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3, InitialInterval: 5 * time.Second},
+		})
+		var result map[string]any
+		if err := workflow.ExecuteActivity(options, "process_chat_window", selection).Get(ctx, &result); err != nil {
+			return nil, err
+		}
+		return result, nil
+	}
 	if workflow.GetVersion(ctx, "typed-chat-passes", workflow.DefaultVersion, 1) != workflow.DefaultVersion && selection["recipe"] != nil {
 		steps := []string{"read_chat_units", "find_chat_omissions"}
 		// New requests pin ordered pass IDs. Older histories retain their two activities.
@@ -67,6 +88,10 @@ func ExtractClaims(ctx workflow.Context, selection map[string]any, runConfigured
 }
 
 func startClaimReviews(ctx workflow.Context, receipt map[string]any) (map[string]any, error) {
+	if workflow.GetVersion(ctx, "finish-after-chat-save", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+		delete(receipt, "pending")
+		return receipt, nil
+	}
 	if workflow.GetVersion(ctx, "durable-claim-review", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
 		pending, _ := receipt["pending"].([]any)
 		for _, raw := range pending {
@@ -94,8 +119,7 @@ const RetrieveActivity = "retrieve_claim_messages"
 
 func ClaimReviewID(id string) string { return "claim-review-" + id }
 
-// ReviewClaim also resumes an already decided candidate from its saved receipt.
-// Signals wake the workflow. The authenticated recorded request is authoritative.
+// ReviewClaim handles explicit decisions and assessments alongside replay of older review waiters.
 func ReviewClaim(ctx workflow.Context, id string) (map[string]any, error) {
 	started := workflow.Now(ctx).UTC().Format(time.RFC3339Nano)
 	stage := "Checking review"
@@ -105,21 +129,60 @@ func ReviewClaim(ctx workflow.Context, id string) (map[string]any, error) {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: 5 * time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 3, InitialInterval: 5 * time.Second},
 	})
+	// Legacy executions carry the bare candidate ID. Explicit requests use a
+	// separate execution identity and encode which single operation was authorized.
+	parts := strings.Split(id, "/")
+	operation, requestKey, revision := "", "", 0
+	if len(parts) == 3 {
+		operation, id = parts[0], parts[1]
+		switch operation {
+		case "decision":
+			requestKey = parts[2]
+		case "assessment":
+			var err error
+			revision, err = strconv.Atoi(parts[2])
+			if err != nil || revision < 1 {
+				return nil, errors.New("missing approved revision")
+			}
+		default:
+			return nil, errors.New("unrecognized review operation")
+		}
+	}
+
 	wake := workflow.GetSignalChannel(ctx, "decision")
+	retire := false
 	for {
 		var state struct {
 			Status string `json:"status"`
 			Rev    int    `json:"rev"`
 		}
 		stage = "Checking review"
-		if err := workflow.ExecuteActivity(ctx, "resolve_claim_review", map[string]any{"candidate": id}).Get(ctx, &state); err != nil {
-			return nil, err
+		if operation == "assessment" {
+			state.Status, state.Rev = "accepted", revision
+		} else {
+			params := map[string]any{"candidate": id}
+			if operation == "decision" {
+				params["request_key"] = requestKey
+			}
+			if err := workflow.ExecuteActivity(ctx, "resolve_claim_review", params).Get(ctx, &state); err != nil {
+				return nil, err
+			}
+		}
+		if operation == "decision" || retire {
+			return map[string]any{"status": state.Status}, nil
 		}
 		switch state.Status {
 		case "pending", "deferred":
 			stage = "Waiting for review"
 			var key string
 			wake.ReceiveWithTimeout(ctx, 30*time.Minute, &key)
+			if key == "retire-verified-idle-v1" {
+				return map[string]any{"status": state.Status}, nil
+			}
+			if key == "retire-legacy-review-v1" {
+				retire = true
+				continue
+			}
 			if workflow.GetInfo(ctx).GetContinueAsNewSuggested() {
 				return nil, workflow.NewContinueAsNewError(ctx, ClaimReviewName, id)
 			}
@@ -134,6 +197,9 @@ func ReviewClaim(ctx workflow.Context, id string) (map[string]any, error) {
 			}
 		default:
 			return nil, errors.New("unrecognized decision state")
+		}
+		if operation == "" && workflow.GetVersion(ctx, "explicit-claim-assessment", workflow.DefaultVersion, 1) != workflow.DefaultVersion {
+			return map[string]any{"status": state.Status}, nil
 		}
 		pin := map[string]any{"candidate": id, "rev": state.Rev}
 		stage = "Verifying source"

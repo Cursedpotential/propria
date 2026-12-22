@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"regexp"
 	"time"
 
@@ -114,9 +115,13 @@ func (t *Tools) StartWholeChat(ctx context.Context, raw json.RawMessage) (any, e
 			return nil
 		}},
 		chatTool{"start_whole_chat", "Start or reopen the pinned Temporal extraction.", func() error {
+			queue := os.Getenv("PROFFER_PROCESSING_QUEUE")
+			if queue == "" {
+				queue = t.Settings.TaskQueue
+			}
 			minutes := 5 + (15+4*len(input.PassIDs))*len(input.Selections)
 			_, err := t.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
-				ID: task.RunID, TaskQueue: t.Settings.TaskQueue,
+				ID: task.RunID, TaskQueue: queue,
 				WorkflowIDConflictPolicy:                 enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
 				WorkflowIDReusePolicy:                    enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE,
 				WorkflowExecutionErrorWhenAlreadyStarted: true,

@@ -18,6 +18,8 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
+from functools import lru_cache
+
 import httpx
 
 
@@ -109,6 +111,11 @@ def _post(path: str, body: dict[str, Any], timeout: float | None) -> dict[str, A
         raise LLMError(f"LiteLLM {path} returned a non-JSON body: {response.text}") from None
 
 
+@lru_cache(maxsize=1)
+def _chat_client() -> httpx.Client:
+    return httpx.Client(limits=httpx.Limits(max_keepalive_connections=5))
+
+
 def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = None,
          route: str = "litellm", **params: Any) -> str:
     """Return the assistant text for a chat completion.
@@ -119,7 +126,7 @@ def chat(model: str, messages: list[dict[str, Any]], *, timeout: float | None = 
     """
     base, headers, provider = _chat_route(route)
     try:
-        response = httpx.post(f"{base}/chat/completions", headers=headers,
+        response = _chat_client().post(f"{base}/chat/completions", headers=headers,
                               json={"model": model, "messages": messages, **_chat_params(route, params)}, timeout=timeout)
         response.raise_for_status()
         return response.json()["choices"][0]["message"]["content"] or ""

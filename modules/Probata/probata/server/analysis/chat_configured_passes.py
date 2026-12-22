@@ -164,10 +164,9 @@ def run_step(params, opened, pin):
                     piece = opened["pieces"][row["index"]]
                     row["said_at"] = (piece.get("time") or {}).get("said_at")
                 if "detected_entities" in snapshot.get("runtime_variables", []):
-                    import spacy
-                    nlp = spacy.load("en_core_web_sm")
+                    from server.analysis.chat_nlp import chat_nlp
                     for row in batch:
-                        row["mentions"] = [{"label": ent.label_, "text": ent.text} for ent in nlp(row["text"]).ents]
+                        row["mentions"] = [{"label": ent.label_, "text": ent.text} for ent in chat_nlp(row["text"]).ents]
             if step.include_prior:
                 data["prior"] = prior
             trace = {"targets": [[r["index"], r["start"], r["start"] + len(r["text"])] for r in batch],

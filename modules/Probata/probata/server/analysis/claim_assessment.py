@@ -119,6 +119,11 @@ def resolve_claim_review(params: dict) -> dict:
     with analysis_connection(worker=True) as db:
         row = _load(db, cid)
         command = row["payload"].get("review_request")
+        request_key = params.get("request_key")
+        if request_key is not None and (
+            not command or command["body"]["request_key"] != request_key
+        ):
+            return {"status": row["status"], "rev": 0}
         if command and row["status"] in {"pending", "deferred"}:
             if command["body"]["action"] in {"accept", "edit"}:
                 _verify(row)
@@ -242,9 +247,16 @@ def save_claim_assessment(params: dict) -> dict:
         return {"card_id": str(card), "rev": rev, "matches": len(saved["messages"]), "model_calls": 0}
 
 
-def read_assessment(db, cid):
+def assessment_revision(db, cid):
     row = _load(db, cid)
-    claim = _claim(db, row)
+    if row["candidate_type"] != "assertion":
+        raise ValueError("Assessment requires a reviewed assertion")
+    return _claim(db, row)["rev"]
+
+
+def read_assessment(db, cid, rev=None):
+    row = _load(db, cid)
+    claim = _claim(db, row, rev)
     card = _card_id(cid, claim["rev"])
     saved = db.query("SELECT * FROM ONLY $card", {"card": card}).first()
     if not saved:

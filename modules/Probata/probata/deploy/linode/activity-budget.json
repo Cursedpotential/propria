@@ -3,6 +3,7 @@
   "unit_mib": 128,
   "wait_seconds": 60,
   "weights": {
+    "process_chat_window": 3,
     "verify_claim_source": 8,
     "retrieve_claim_messages": 4,
     "save_claim_assessment": 16,

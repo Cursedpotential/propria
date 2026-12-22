@@ -165,6 +165,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.ClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WholeClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WindowSlotWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: "process_chat_window"},
 		assemblyRegistration{Kind: "activity", Name: agent.BrainReadActivityName},
 		// The processing queue (Claude Code · Opus 5.5 · 2026-11-20, task queuebuild).
 		assemblyRegistration{Kind: "workflow", Name: agent.QueueWorkflowName},
