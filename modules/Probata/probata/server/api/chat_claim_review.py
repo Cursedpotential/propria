@@ -130,6 +130,7 @@ class ConversationExtractionInput(BaseModel):
     model_config = ConfigDict(extra="forbid")
     citation: PassageCitation
     mode_id: str | None = None
+    expected_run_id: str | None = None
 
 
 class ConversationExtractionRun(BaseModel):
@@ -632,6 +633,11 @@ def chat_claim_router(studio) -> APIRouter:
         if not selections:
             raise HTTPException(409, "The approved conversation has no human passages to extract")
         run_id = CONVERSATION_RUN_PREFIX + key([conversation_id, selections, settings])
+        if body.expected_run_id is not None:
+            # Reopening a saved analysis must never turn into a new paid task.
+            if body.expected_run_id != run_id:
+                raise HTTPException(409, "The saved selection or extraction settings changed. No work started.")
+            return (await _conversation_progress(run_id))[0]
         if export_hash is not None:
             try:
                 await sources.cache_extraction_windows(source, run_id, selections, rows, native, export_hash.hexdigest())
@@ -639,7 +645,7 @@ def chat_claim_router(studio) -> APIRouter:
                 raise HTTPException(503, str(exc)) from None
         if await _submit_conversation(run_id, selections, settings):
             return (await _conversation_progress(run_id))[0]
-        return ConversationExtractionRun(extraction_run_id=run_id, state="running", windows=len(windows))
+        return ConversationExtractionRun(extraction_run_id=run_id, state="running", windows=len(selections))
 
     @router.get("/extraction/conversations/{run_id}", operation_id="getChatConversationExtraction")
     async def conversation_status(run_id: str, _actor: Owner) -> ConversationExtractionRun:
