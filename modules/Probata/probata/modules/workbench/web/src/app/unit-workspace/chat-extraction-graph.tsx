@@ -21,8 +21,32 @@ function candidateLabel(candidate: Candidate) {
   return typeLabel(candidate.form || candidate.reading || candidate.candidate_type);
 }
 
+// Wording cues help a reviewer spot possible misclassifications. Keep the saved
+// extraction, review decision and source unchanged, including on accepted rows.
+function displayLabel(row: Candidate) {
+  const original = candidateLabel(row);
+  if (row.candidate_type !== "event_candidate" || !["pending", "deferred"].includes(row.status)) {
+    return original;
+  }
+  const text = row.statement.trim().replace(/^["“‘']+\s*/, "");
+  if (/^(?:because|cuz)\s/i.test(text)) return "Reason given";
+  if (/^(?:i(?:['’]m| am)|we(?:['’]re| are))\s+(?:going to|gonna|planning to)\s+\w|^(?:i|we)\s+(?:plan|intend|hope)\s+to\s+\w/i.test(text)) {
+    return "Possible plan";
+  }
+  return "Possible event";
+}
+
+// Leave the full wording in the details pane. Never split a word or a glyph.
+function excerpt(statement: string) {
+  const text = statement.trim().replace(/\s+/g, " ");
+  if (text.length <= 36) return text;
+  const boundary = text.lastIndexOf(" ", 35);
+  return boundary > 0 ? text.slice(0, boundary) + "…" : "See full wording";
+}
+
 export function ChatExtractionGraph({ runId }: { runId: string }) {
   const [selectedId, setSelectedId] = useState("");
+  const [focused, setFocused] = useState(true);
   const [offset, setOffset] = useState(0);
   const aggregate = runId.startsWith("chat-conversation-");
   const run = useQuery({
@@ -52,28 +76,32 @@ export function ChatExtractionGraph({ runId }: { runId: string }) {
     const nodes: GraphNode[] = [];
     const links: GraphLink[] = [];
 
-    for (const row of candidates) {
+    const captions = new Map<string, string>();
+    for (const [index, row] of candidates.entries()) {
       const turn = row.citation.spans[0];
       const sourceId = "source:" + row.citation.occurrence_id + ":" + turn.turn_id;
       if (!sources.has(sourceId)) {
         sources.set(sourceId, row);
-        nodes.push({ id: sourceId, label: "Original chat turn", kind: "source" });
+        nodes.push({ id: sourceId, label: "Chat source " + sources.size, kind: "source" });
       }
 
-      const label = candidateLabel(row);
+      const label = displayLabel(row);
+      const heading = "#" + (offset + index + 1) + " · " + label;
+      const summary = excerpt(row.statement);
+      captions.set(row.id, heading + " · " + summary);
       nodes.push({
         id: row.id,
-        label: label + " · " + row.statement.slice(0, 65),
-        kind: row.candidate_type === "event_candidate" ? "event" : "claim",
+        label: heading + "\n" + summary,
+        kind: row.candidate_type === "event_candidate" && (row.status === "accepted" || row.status === "edited") ? "event" : "claim",
       });
       links.push({ source: sourceId, target: row.id, label: "source for" });
       if (row.candidate_type === "event_candidate" && row.account_id && ids.has(row.account_id)) {
-        links.push({ source: row.account_id, target: row.id, label: "describes" });
+        links.push({ source: row.account_id, target: row.id, label: label === "Reason given" || label === "Possible plan" ? "linked to" : "describes" });
       }
     }
 
-    return { candidates, sources, nodes, links };
-  }, [aggregate, result.data, runId]);
+    return { candidates, sources, nodes, links, captions };
+  }, [aggregate, result.data, runId, offset]);
 
   const progress = receipt && (
     <p className="pw-summary-description" role="status">
@@ -113,6 +141,16 @@ export function ChatExtractionGraph({ runId }: { runId: string }) {
       </div>
     );
   const selected = graph.candidates.find((row) => row.id === selectedId) ?? graph.candidates[0];
+  const visible = new Set<string>(selected ? [selected.id] : []);
+  // Include directly paired accounts/events and the source of each. Sharing a
+  // source alone does not make two statements evidence for one another.
+  for (const link of graph.links) {
+    if (link.source === selected?.id) visible.add(link.target);
+    if (link.target === selected?.id) visible.add(link.source);
+  }
+  for (const link of graph.links) {
+    if (visible.has(link.target) && graph.sources.has(link.source)) visible.add(link.source);
+  }
   const next = result.data.next_offset;
   const goTo = (pageOffset: number) => {
     setSelectedId("");
@@ -146,26 +184,46 @@ export function ChatExtractionGraph({ runId }: { runId: string }) {
         <p className="pw-summary-description">No source-linked draft candidates on this page.</p>
       ) : (
       <div className="ag-split">
-        <GraphModule
-          nodes={graph.nodes}
-          links={graph.links}
-          caption="Proposed events and accounts linked to original chat turns"
-          onSelect={(id) => setSelectedId(graph.sources.get(id)?.id ?? id)}
-        />
-        <aside className="ag-side" aria-label="Selected draft candidate">
-          <label>
+        <div className="min-w-0">
+          <button className="pw-button" type="button" onClick={() => setFocused(!focused)}>
+            {focused ? "Show all on this page" : "Focus on selected candidate"}
+          </button>
+          <GraphModule
+            nodes={focused ? graph.nodes.filter((node) => visible.has(node.id)) : graph.nodes}
+            links={focused ? graph.links.filter((link) => visible.has(link.source) && visible.has(link.target)) : graph.links}
+            caption={focused ? "Selected candidate, linked accounts or events and their sources on this page" : "Candidates and chat sources on this page"}
+            onSelect={(id) => {
+              const source = graph.sources.get(id);
+              if (!source) return setSelectedId(id);
+              const target = graph.links.find((link) => link.source === id && link.target === selected.id)
+                ?? graph.links.find((link) => link.source === id && (!focused || visible.has(link.target)));
+              setSelectedId(target?.target ?? source.id);
+            }}
+          />
+        </div>
+        <aside className="ag-side min-w-0 grid-cols-1" aria-label="Selected draft candidate">
+          <label className="min-w-0">
             Candidate{" "}
-            <select value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>
+            <select className="w-full min-w-0" value={selected.id} onChange={(event) => setSelectedId(event.target.value)}>
               {graph.candidates.map((item) => (
-                <option key={item.id} value={item.id}>{candidateLabel(item)} · {item.statement.slice(0, 64)}</option>
+                <option key={item.id} value={item.id}>{graph.captions.get(item.id)}</option>
               ))}
             </select>
           </label>
-          <p className="ag-type">{candidateLabel(selected)} · {typeLabel(selected.status)}</p>
+          <div aria-live="polite" aria-atomic="true" className="min-w-0">
+            <p className="ag-type">{displayLabel(selected)} · {typeLabel(selected.status)}</p>
+            {displayLabel(selected) !== candidateLabel(selected) && (
+              <p>Extractor label · {candidateLabel(selected)}</p>
+            )}
+            {selected.statement !== selected.exact_text && (
+              <p className="whitespace-pre-wrap">{selected.statement}</p>
+            )}
+          </div>
           {selected.occurrence_year != null && (
             <p className="pw-summary-description">Occurrence · {selected.occurrence_year} · year precision</p>
           )}
-          <blockquote className="whitespace-pre-wrap break-words">{selected.exact_text}</blockquote>
+          <p className="ag-type">Exact passage</p>
+          <blockquote className="min-w-0 whitespace-pre-wrap break-words">{selected.exact_text}</blockquote>
           <AppLink
             className="pw-button"
             href={chatReaderHref(selected.package_id, new URLSearchParams({ citation: JSON.stringify(selected.citation) }))}
