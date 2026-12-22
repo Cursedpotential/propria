@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import json
 import os
 import re
 from collections import defaultdict
@@ -27,7 +28,6 @@ from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSo
 from server.temporal.package_analysis_projection import record_id
 
 Owner = Annotated[Decider, Depends(require_decider)]
-CONVERSATION_WORKFLOW = "ExtractWholeChatClaims"
 
 
 CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
@@ -493,6 +493,39 @@ def _conversation_candidates(run_ids: list[str], offset: int, limit: int) -> Con
     )
 
 
+async def _submit_conversation(run_id: str, selections: list[dict], settings: dict) -> bool:
+    """Send approved references to the Go agent. A retry uses the same pinned run."""
+    path = os.environ.get("PROPRIA_STUDIO_SOCKET_PATH")
+    if not path:
+        raise HTTPException(503, "The Go worker connection is unavailable")
+    settings = {**settings, "conversation_run": run_id}
+    task = {
+        "run_id": run_id, "recipe": SEMANTIC, "settings": settings,
+        "selections": [{"citation": c, "run_id": run_key(c, SEMANTIC, settings)} for c in selections],
+    }
+    request = json.dumps({"operation": "extract_whole_chat", "task": task},
+                         ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+    if len(request) > 2 << 20:
+        raise HTTPException(413, "The approved conversation exceeds the worker request limit")
+    try:
+        async with asyncio.timeout(15):
+            reader, writer = await asyncio.open_unix_connection(path)
+            try:
+                writer.write(request)
+                await writer.drain()
+                reply = json.loads(await reader.readline())
+            finally:
+                writer.close()
+                await writer.wait_closed()
+    except (OSError, TimeoutError, ValueError):
+        raise HTTPException(503, "Could not reach the Go chat agent. Retry the same selection.") from None
+    result = reply.get("data") if isinstance(reply, dict) else None
+    if (not isinstance(result, dict) or result.get("run_id") != run_id
+            or result.get("windows") != len(selections) or type(result.get("existing")) is not bool):
+        raise HTTPException(503, "The Go chat agent did not confirm the extraction")
+    return result["existing"]
+
+
 async def _conversation_progress(run_id: str) -> tuple[ConversationExtractionRun, list[str]]:
     if not re.fullmatch(re.escape(CONVERSATION_RUN_PREFIX) + r"[0-9a-f]{64}", run_id):
         raise HTTPException(404, "Chat conversation extraction not found")
@@ -560,25 +593,7 @@ def chat_claim_router(studio) -> APIRouter:
                 await sources.cache_extraction_windows(source, run_id, selections, rows, native, export_hash.hexdigest())
             except SnapshotUnavailable as exc:
                 raise HTTPException(503, str(exc)) from None
-        settings = {**settings, "conversation_run": run_id}
-        child_timeout = 15 + 4 * len(settings["passes"])
-        windows = [{
-            "citation": citation,
-            "run_id": run_key(citation, SEMANTIC, settings),
-            "recipe": SEMANTIC,
-            "settings": settings,
-            "pass_ids": [step["id"] for step in settings["passes"]],
-        } for citation in selections]
-        client = await temporal_bridge.connect()
-        try:
-            await client.start_workflow(
-                CONVERSATION_WORKFLOW, {"windows": windows}, id=run_id,
-                task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
-                id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
-                id_reuse_policy=WorkflowIDReusePolicy.REJECT_DUPLICATE,
-                execution_timeout=timedelta(minutes=child_timeout * len(windows) + 5),
-            )
-        except WorkflowAlreadyStartedError:
+        if await _submit_conversation(run_id, selections, settings):
             return (await _conversation_progress(run_id))[0]
         return ConversationExtractionRun(extraction_run_id=run_id, state="running", windows=len(windows))
 
