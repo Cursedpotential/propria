@@ -6,6 +6,7 @@ import { chatClaimReviewHref, conversationExtractionApi, conversationExtractionK
 import type { components } from "@/lib/generated/platform-api";
 import { typeLabel } from "@/lib/labels";
 import { AppLink } from "@/lib/router-compat";
+import { ChatCandidateTime } from "./chat-candidate-time";
 import { GraphModule } from "./graph-module";
 import type { GraphLink, GraphNode } from "./relationship-graph";
 
@@ -222,6 +223,7 @@ export function ChatExtractionGraph({ runId }: { runId: string }) {
           {selected.occurrence_year != null && (
             <p className="pw-summary-description">Occurrence · {selected.occurrence_year} · year precision</p>
           )}
+          <ChatCandidateTime candidate={selected} />
           <p className="ag-type">Exact passage</p>
           <blockquote className="min-w-0 whitespace-pre-wrap break-words">{selected.exact_text}</blockquote>
           <AppLink
