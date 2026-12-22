@@ -26,13 +26,6 @@ function easternMidnight(date) {
   const representedUtc = Date.UTC(+parts.year, +parts.month - 1, +parts.day, +parts.hour, +parts.minute, +parts.second)
   return new Date(utcMidnight + (utcMidnight - representedUtc)).toISOString()
 }
-function nextCalendarDate(date) {
-  if (!date) return ''
-  const d = new Date(`${date}T00:00:00Z`)
-  d.setUTCDate(d.getUTCDate() + 1)
-  return d.toISOString().slice(0, 10)
-}
-
 const platformNames = {
   sms: 'SMS', imessage: 'iMessage', google_voice: 'Google Voice', messenger: 'Messenger',
 }
@@ -192,9 +185,9 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
   }, [items])
   const [timelineCount, setTimelineCount] = useState(timelineTotal || 0)
   const [draftFrom, setDraftFrom] = useState('')
-  const [draftTo, setDraftTo] = useState('')
+  const [mode, setMode] = useState('standard')
   const [draftQuery, setDraftQuery] = useState('')
-  const [filter, setFilter] = useState({ from: '', to: '', q: '' })
+  const [filter, setFilter] = useState({ from: '', mode: 'standard', q: '' })
   const pagedReader = Boolean(timelineUrl || messagesUrl)
 
   useEffect(() => {
@@ -205,7 +198,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
     axios.get(timelineUrl || messagesUrl, {
       params: {
         limit: batchSize, offset: page.offset,
-        from: easternMidnight(filter.from), to: easternMidnight(nextCalendarDate(filter.to)), q: filter.q || undefined,
+        from: easternMidnight(filter.from), mode: filter.q ? filter.mode : undefined, q: filter.q || undefined,
         ...(messagesUrl && conversation ? { address: conversation.address, type: conversation.type } : {}),
       },
       signal: controller.signal,
@@ -760,12 +753,21 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             {tableSelector ?? <h2 className="thread-header-title fw-bold mb-1">
               {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
             </h2>}
-            {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); jump(0) }}>
+            {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, mode, q: draftQuery.trim() }); jump(0) }}>
               <label className="sbv-table-search"><input type="search" aria-label="Search messages" placeholder="Search messages" className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
-              <label className="date-field">From<input aria-label="From (Eastern)" className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
-              <label className="date-field">To<input aria-label="To (Eastern)" className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
+              <label className="date-field">Jump to date<input aria-label="Jump to date (Eastern)" className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
+              <select className="form-select form-select-sm w-auto" aria-label="Messages per load"
+                  value={batchSize} onChange={event => { setBatchSize(Number(event.target.value)); jump(timelineOffset) }}>
+                  {LOAD_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
+                </select>
+              <span className="search-modes" role="radiogroup" aria-label="Search mode">
+                {['standard', 'fuzzy'].map(value => <label key={value}>
+                  <input type="radio" name="search-mode" value={value} checked={mode === value} onChange={() => setMode(value)} />
+                  {value === 'fuzzy' ? 'Fuzzy' : 'Standard'}
+                </label>)}
+              </span>
               <button className="btn btn-sm btn-primary">Search</button>
-              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setDraftTo(''); setDraftQuery(''); setFilter({ from: '', to: '', q: '' }); jump(0) }}>Clear</button>
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setMode('standard'); setDraftQuery(''); setFilter({ from: '', mode: 'standard', q: '' }); jump(0) }}>Clear</button>
             </form>}
             {/* Display phone numbers for conversations with addresses */}
             {!timelineUrl && !isCallLog && items.length > 0 && (() => {
@@ -775,7 +777,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
                 ? firstItem.message.addresses
                 : firstItem.addresses
               return addresses && addresses.length > 0 && (
-                <div className="small text-muted mb-1">
+                <div className="thread-number text-muted">
                   {addresses.map((addr, idx) => (
                     <span key={idx}>
                       {formatConversationAddress(addr)}
@@ -788,10 +790,7 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             {pagedReader ? (
               <nav className="sbv-table-pagination" aria-label="Message pages">
                 <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
-                <select className="form-select form-select-sm w-auto" aria-label="Messages per load"
-                  value={batchSize} onChange={event => { setBatchSize(Number(event.target.value)); jump(timelineOffset) }}>
-                  {LOAD_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
-                </select>
+
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(0)} aria-label="First page" title="First page">⇤</button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(Math.max(0, timelineOffset - batchSize))} aria-label="Previous page" title="Previous page">‹</button>
                 <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(endOffset)} aria-label="Next page" title="Next page">›</button>

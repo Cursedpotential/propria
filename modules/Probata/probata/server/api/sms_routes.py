@@ -391,7 +391,10 @@ def _timeline_continuation(cursor: str) -> str:
     )
 
 
-def _message_filters(table: str, start: datetime | None, end: datetime | None, q: str) -> list[str]:
+SearchMode = Literal["standard", "fuzzy"]
+
+
+def _message_filters(table: str, start: datetime | None, end: datetime | None, q: str, mode: SearchMode = "standard") -> list[str]:
     if any(t is not None and t.utcoffset() is None for t in (start, end)) or (start and end and start >= end):
         raise HTTPException(422, "Use increasing dates with time zones.")
     filters = []
@@ -405,7 +408,13 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
             filters.append(f"{field} {op} {int(bound.timestamp() * 1000)}")
     if q.strip():
         word = json.dumps(q.strip(), ensure_ascii=False)
-        if table == NORMALIZED_MESSAGE_TABLE:
+        if mode == "fuzzy":
+            # Compare with a self-match to avoid scattered letters in long messages.
+            filters.append(
+                f"string::similarity::fuzzy(string::lowercase(body ?? ''), string::lowercase({word})) >= "
+                f"0.8 * string::similarity::fuzzy(string::lowercase({word}), string::lowercase({word}))"
+            )
+        elif table == NORMALIZED_MESSAGE_TABLE:
             filters.append(f"body @1@ {word}")
         else:
             filters.append(f"string::contains(string::lowercase(body ?? ''), string::lowercase({word}))")
@@ -1090,7 +1099,7 @@ def register_sms_routes(app: FastAPI) -> None:
     async def message_table_messages(
         table: str, address: str = Query(min_length=1, max_length=768),
         start: datetime | None = Query(default=None, alias="from"),
-        end: datetime | None = Query(default=None, alias="to"), q: str = "",
+        end: datetime | None = Query(default=None, alias="to"), q: str = "", mode: SearchMode = "standard",
         limit: int = Query(default=100, ge=1, le=400), offset: int = Query(default=0, ge=0),
     ) -> dict:
         normalized = _message_table(table)
@@ -1102,7 +1111,7 @@ def register_sms_routes(app: FastAPI) -> None:
         else:
             columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
             predicate, order = f"thread_key = {key}", "date_sort, id"
-        predicate = " AND ".join([predicate, *_message_filters(table, start, end, q)])
+        predicate = " AND ".join([predicate, *_message_filters(table, start, end, q, mode)])
         rows, count = await _sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
@@ -1114,12 +1123,12 @@ def register_sms_routes(app: FastAPI) -> None:
     async def message_table_window(
         table: str, start: datetime | None = Query(default=None, alias="from"),
         end: datetime | None = Query(default=None, alias="to"),
-        limit: int = Query(default=50, ge=1, le=250), offset: int | None = Query(default=None, ge=0), q: str = "",
+        limit: int = Query(default=50, ge=1, le=250), offset: int | None = Query(default=None, ge=0), q: str = "", mode: SearchMode = "standard",
         cursor: str | None = Query(default=None, min_length=1, max_length=8192, pattern=r"^[A-Za-z0-9_-]+$"),
     ) -> dict:
         """Read one table in [from, to), or page across the normalized timeline."""
         normalized = _message_table(table)
-        filters = _message_filters(table, start, end, q)
+        filters = _message_filters(table, start, end, q, mode)
         if cursor and (filters or offset is not None or not normalized):
             raise HTTPException(422, "Use a cursor only for the unfiltered timeline.")
         if normalized:
