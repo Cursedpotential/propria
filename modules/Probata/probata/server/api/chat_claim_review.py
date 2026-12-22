@@ -493,6 +493,39 @@ def _conversation_candidates(run_ids: list[str], offset: int, limit: int) -> Con
     )
 
 
+async def _include_recovered_windows(client, progress: dict) -> dict:
+    """Keep the terminal parent immutable and include exact successful retries in source order."""
+    if not progress.get("failed"):
+        return progress
+    from temporalio.service import RPCError, RPCStatusCode
+
+    updated = dict(progress, children=list(progress["children"]))
+    for index, child in enumerate(progress["children"]):
+        if child["status"] != "failed":
+            continue
+        identity = child["run_id"]
+        if identity != child.get("workflow_id") or not identity.startswith(RUN_PREFIX):
+            continue
+        handle = client.get_workflow_handle(identity)
+        try:
+            state = await handle.describe(rpc_timeout=timedelta(seconds=5))
+            if state.workflow_type != WORKFLOW or state.status.name != "COMPLETED":
+                continue
+            receipt = await client.get_workflow_handle(identity, run_id=state.run_id).result()
+        except RPCError as error:
+            if error.status == RPCStatusCode.NOT_FOUND:
+                continue
+            raise HTTPException(503, "Window recovery status is temporarily unavailable") from None
+        if receipt.get("extraction_run_id") != identity:
+            continue
+        updated["children"][index] = dict(child, status="completed", error=None)
+        updated["completed"] += 1
+        updated["failed"] -= 1
+        for field in ("candidates", "model_calls"):
+            updated[field] += receipt[field] - child.get(field, 0)
+    return updated
+
+
 async def _conversation_progress(run_id: str) -> tuple[ConversationExtractionRun, list[str]]:
     if not re.fullmatch(re.escape(CONVERSATION_RUN_PREFIX) + r"[0-9a-f]{64}", run_id):
         raise HTTPException(404, "Chat conversation extraction not found")
@@ -501,6 +534,7 @@ async def _conversation_progress(run_id: str) -> tuple[ConversationExtractionRun
         if state == "completed":
             client = await temporal_bridge.connect()
             progress = await client.get_workflow_handle(run_id).result()
+            progress = await _include_recovered_windows(client, progress)
         elif state == "running":
             progress = await temporal_bridge.query(run_id, "progress", timeout=10)
         else:

@@ -287,26 +287,22 @@ class StudioMount:
 
 def chain_lifespan(app: FastAPI, studio: StudioMount, hub: LiveHub,
                    stop_accept: Callable[[], Awaitable[None]] | None = None) -> None:
-    """Wrap the app's existing lifespan so the studio connect loop and live hub start and stop with it.
-
-    Inputs: the Platform API app, the studio mount, the live hub. Output: none. Side effects: replaces
-    ``app.router.lifespan_context`` with one that runs the original first and then starts both background
-    tasks; on shutdown they stop before the original exits.
-    """
+    """Connect Studio while the API starts. Start the hub after API initialization."""
     original: Callable[[Any], AbstractAsyncContextManager[Any]] = app.router.lifespan_context
 
     @asynccontextmanager
     async def lifespan(target: Any) -> AsyncIterator[Any]:
-        """Run the original lifespan, then start Container Studio and the live hub in the background."""
-        async with original(target) as state:
-            studio.start()
-            hub.start()
-            try:
-                yield state
-            finally:
-                if stop_accept is not None:
-                    await stop_accept()
-                await hub.stop()
-                await studio.stop()
+        studio.start()
+        try:
+            async with original(target) as state:
+                hub.start()
+                try:
+                    yield state
+                finally:
+                    if stop_accept is not None:
+                        await stop_accept()
+                    await hub.stop()
+        finally:
+            await studio.stop()
 
     app.router.lifespan_context = lifespan
