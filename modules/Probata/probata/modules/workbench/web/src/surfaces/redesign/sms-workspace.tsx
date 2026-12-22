@@ -19,21 +19,7 @@ type SmsReview = {
   submit: (choices: Map<string, SmsChoice>, ready: string[]) => Promise<void>;
 };
 
-interface PrintMessage {
-  id: string;
-  date: number;
-  type: number;
-  record_type: number;
-  body?: string;
-  sender?: string;
-}
-
-function Exchange({ thread, label, onToggleMessage, selectedMessages }: {
-  thread: SmsThread;
-  label: string;
-  onToggleMessage: (msgId: string) => void;
-  selectedMessages: Set<string>;
-}) {
+function Exchange({ thread, label }: { thread: SmsThread; label: string }) {
   const messages = thread.preview;
   const [expanded, setExpanded] = useState(false);
   if (!messages?.length) return <p role="alert">Messages unavailable. Reopen this backup before deciding.</p>;
@@ -43,18 +29,12 @@ function Exchange({ thread, label, onToggleMessage, selectedMessages }: {
         const sent = message.type === 2;
         const timestamp = message.date ? new Date(message.date * 1000) : null;
         const knownDate = timestamp && Number.isFinite(timestamp.getTime()) ? timestamp : null;
-        // Use a synthetic ID based on thread_key + index for preview messages
-        const msgId = `${thread.thread_key}:${i}`;
-        const isSelected = selectedMessages.has(msgId);
         return <li key={i} className={`min-w-0 rounded-pw-control px-2 py-1 sm:grid sm:grid-cols-[minmax(8rem,12rem)_minmax(0,1fr)] sm:items-baseline sm:gap-2 ${sent ? "bg-pw-surface-selected" : "bg-pw-surface-raised"}`}>
-          <label className="flex items-start gap-2 cursor-pointer w-full">
-            <input type="checkbox" checked={isSelected} onChange={() => onToggleMessage(msgId)} />
-            <div className="min-w-0 break-words text-xs leading-relaxed text-pw-text-muted flex-1">
-              <span className="font-medium">{sent ? "You" : message.sender || label}</span>
-              {knownDate ? <> · <time dateTime={knownDate.toISOString()}>{knownDate.toLocaleString()}</time></> : " · Date unknown"}
-            </div>
-          </label>
-          <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere] sm:col-span-2 sm:col-start-2">{message.body || (message.record_type === 2 ? "MMS without text" : "SMS without text")}</p>
+          <div className="min-w-0 break-words text-xs leading-relaxed text-pw-text-muted">
+            <span className="font-medium">{sent ? "You" : message.sender || label}</span>
+            {knownDate ? <> · <time dateTime={knownDate.toISOString()}>{knownDate.toLocaleString()}</time></> : " · Date unknown"}
+          </div>
+          <p className="whitespace-pre-wrap text-sm leading-relaxed [overflow-wrap:anywhere]">{message.body || (message.record_type === 2 ? "MMS without text" : "SMS without text")}</p>
         </li>;
       })}
     </ol>
@@ -78,8 +58,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
     }
   }
   const [choices, setChoices] = useState(new Map<string, SmsChoice>());
-  const [printSelection, setPrintSelection] = useState(new Set<string>()); // thread keys for full-thread export
-  const [selectedMessages, setSelectedMessages] = useState(new Set<string>()); // message IDs for per-message export
+  const [printSelection, setPrintSelection] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const left = [...pending.keys()].filter(key => !choices.has(key)).length;
@@ -109,31 +88,17 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
     }
   }
   async function exportPrint() {
-    // If per-message selection exists, use those IDs; otherwise fall back to thread keys
-    if (selectedMessages.size > 0) {
-      setBusy(true);
-      try {
-        const messageIds = [...selectedMessages];
-        const table = "sms_raw";
-        const { export_id } = await createSmsExport(table, messageIds, "Selected messages", "");
-        window.open(`/workspace/sms/print/${export_id}`, "_blank");
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Export failed");
-      } finally {
-        setBusy(false);
-      }
-    } else if (printSelection.size > 0) {
-      setBusy(true);
-      try {
-        const threadKeys = [...printSelection];
-        const table = "sms_raw";
-        const { export_id } = await createSmsExport(table, [], "Selected conversations", "", threadKeys);
-        window.open(`/workspace/sms/print/${export_id}`, "_blank");
-      } catch (error) {
-        setNotice(error instanceof Error ? error.message : "Export failed");
-      } finally {
-        setBusy(false);
-      }
+    if (printSelection.size === 0) return;
+    setBusy(true);
+    try {
+      const threadKeys = [...printSelection];
+      const table = "sms_raw";
+      const { export_id } = await createSmsExport(table, [], "Selected conversations", "", threadKeys);
+      window.open(`/workspace/sms/print/${export_id}`, "_blank");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Export failed");
+    } finally {
+      setBusy(false);
     }
   }
   function togglePrintThread(threadKey: string) {
@@ -141,14 +106,6 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       const next = new Set(prev);
       if (next.has(threadKey)) next.delete(threadKey);
       else next.add(threadKey);
-      return next;
-    });
-  }
-  function togglePrintMessage(msgId: string) {
-    setSelectedMessages(prev => {
-      const next = new Set(prev);
-      if (next.has(msgId)) next.delete(msgId);
-      else next.add(msgId);
       return next;
     });
   }
@@ -167,8 +124,8 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
         <Button size="sm" disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
           {busy ? "Saving…" : !ready.length ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
         </Button>
-        <Button size="sm" variant="outline" disabled={(printSelection.size === 0 && selectedMessages.size === 0) || busy} onClick={exportPrint}>
-          Print {printSelection.size + selectedMessages.size}
+        <Button size="sm" variant="outline" disabled={printSelection.size === 0 || busy} onClick={exportPrint}>
+          Print {printSelection.size}
         </Button>
       </div>
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
@@ -221,7 +178,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
                   }}>{value === "keep" ? "Keep" : "Drop"}</Button>)}
             </div>
           </div>
-          <Exchange thread={thread} label={label} onToggleMessage={togglePrintMessage} selectedMessages={selectedMessages} />
+          <Exchange thread={thread} label={label} />
         </li>;
       })}
     </ul>
