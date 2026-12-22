@@ -103,6 +103,40 @@
   color: var(--pw-color-text-primary);
 }
 
+.print-sender-name {
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--pw-color-text-primary);
+  margin-bottom: 2px;
+  text-align: inherit;
+}
+
+.print-sender-number {
+  font-size: 9px;
+  color: var(--pw-color-text-muted);
+  margin-bottom: 2px;
+  text-align: inherit;
+}
+
+.print-message.sent .print-sender-name,
+.print-message.sent .print-sender-number {
+  text-align: right;
+}
+
+.print-message.received .print-sender-name,
+.print-message.received .print-sender-number {
+  text-align: left;
+}
+
+@media print {
+  .print-sender-name {
+    color: #000;
+  }
+  .print-sender-number {
+    color: #666;
+  }
+}
+
 .print-message-media {
   margin-bottom: 3px;
 }

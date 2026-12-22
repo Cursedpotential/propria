@@ -19,6 +19,7 @@ import { Empty, ErrorBox, LoadMore, Loading } from "@/components/mobile/mobile-u
 import { MessageBubble } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
 import { importedApi, type ImportedSource } from "@/lib/imported-client";
+import { createSmsExport } from "@/lib/platform-workbench-api";
 import { useBrowserSearchParams } from "@/lib/router-compat";
 
 const SOURCE_COLUMNS: ImportedColumn<ImportedSource>[] = [
@@ -110,8 +111,11 @@ function Messages({ threadId }: { threadId: string }) {
     getNextPageParam: (last) => last.older_cursor ?? undefined,
   });
   const messages = useMemo(() => [...(query.data?.pages ?? [])].reverse().flatMap((page) => page.items), [query.data]);
+  const [printSelection, setPrintSelection] = useState(new Set<string>());
+
   if (query.isPending) return <Loading />;
   if (query.isError) return <ErrorBox error={query.error} onRetry={() => void query.refetch()} />;
+  
   return (
     <div className="space-y-1.5 px-3 py-3" aria-label="Conversation">
       {query.hasNextPage ? (
@@ -124,15 +128,49 @@ function Messages({ threadId }: { threadId: string }) {
         <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>
       )}
       {messages.map((message, index) => (
-        <MessageBubble
-          key={message.id}
-          row={toMessageRow(message, index)}
-          previewHandle=""
-          mode="LIVE"
-          showSenderLabel={!message.outgoing}
-          highlighted={false}
-        />
+        <div key={message.id} className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={printSelection.has(message.id)}
+            onChange={() => setPrintSelection(prev => {
+              const next = new Set(prev);
+              if (next.has(message.id)) next.delete(message.id);
+              else next.add(message.id);
+              return next;
+            })}
+          />
+          <MessageBubble
+            key={message.id}
+            row={toMessageRow(message, index)}
+            previewHandle=""
+            mode="LIVE"
+            showSenderLabel={!message.outgoing}
+            highlighted={false}
+          />
+          <span className="text-xs text-pw-text-muted">
+            {message.outgoing ? "You" : message.sender?.label || "Other"}
+          </span>
+        </div>
       ))}
+      <div className="mt-3">
+        <Button 
+          type="button" 
+          variant="outline" 
+          disabled={printSelection.size === 0 || query.isFetchingNextPage}
+          onClick={async () => {
+            if (printSelection.size === 0) return;
+            try {
+              const table = "sms_raw";
+              const { export_id } = await createSmsExport(table, [...printSelection], "Selected messages", "");
+              window.open(`/workspace/sms/print/${export_id}`, "_blank");
+            } catch (error) {
+              console.error("Export failed:", error);
+            }
+          }}
+        >
+          Print {printSelection.size}
+        </Button>
+      </div>
     </div>
   );
 }

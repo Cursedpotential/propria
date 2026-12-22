@@ -136,6 +136,37 @@ function NormalizedAnnotation({ message }) {
 const LOAD_SIZES = [75, 150, 250]
 
 function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal, tableSelector }) {
+  const [printSelection, setPrintSelection] = useState(new Set());
+  const [exportBusy, setExportBusy] = useState(false);
+
+  const handlePrintSelected = async () => {
+    if (printSelection.size === 0) return;
+    setExportBusy(true);
+    try {
+      const selectedMessages = [];
+      for (const item of items) {
+        const message = item.type === 'message' && item.message ? item.message : (item.type === 'call' ? item.call : item);
+        if (!message) continue;
+        if (message.id && printSelection.has(String(message.id))) {
+          selectedMessages.push(message);
+        }
+      }
+      const table = "sms_raw";
+      const ids = selectedMessages.map(m => String(m.id));
+      const res = await fetch(`${API_BASE}/v1/sms/exports`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ table, ids, title: "Selected messages", notes: "" }),
+      });
+      if (!res.ok) throw new Error("Export failed");
+      const data = await res.json();
+      window.open(`/workspace/sms/print/${data.export_id}`, "_blank");
+    } catch (error) {
+      console.error("Print export failed:", error);
+    } finally {
+      setExportBusy(false);
+    }
+  };
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
@@ -845,6 +876,17 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               </svg>
               <span className="d-none d-md-inline">Export PDF</span>
             </button>}
+            {printSelection.size > 0 && <button
+              onClick={handlePrintSelected}
+              disabled={exportBusy}
+              className="btn btn-sm btn-success d-flex align-items-center gap-1"
+              title="Print selected messages"
+            >
+              <svg style={{width: '1rem', height: '1rem'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+              </svg>
+              <span className="d-none d-md-inline">Print {printSelection.size}</span>
+            </button>}
           </div>}
         </div>
       </div>
@@ -960,11 +1002,24 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               const isMessenger = conversationKeyRule === 'messenger-adopted-thread-v1'
               const showSenderLabel = timelineUrl ? Boolean(message.sender) : isMessenger || (isGroupConversation && !isSent)
 
+              const isSelected = printSelection.has(String(message.id));
+
               return (
                 <div
                   key={message.id}
-                  className={`d-flex ${isSent ? 'justify-content-end' : 'justify-content-start'}`}
+                  className={`d-flex align-items-start ${isSent ? 'justify-content-end' : 'justify-content-start'}`}
                 >
+                  <input
+                    type="checkbox"
+                    className="btn-check position-absolute start-0 mt-2 ms-1"
+                    checked={isSelected}
+                    onChange={() => setPrintSelection(prev => {
+                      const next = new Set(prev);
+                      if (next.has(String(message.id))) next.delete(String(message.id));
+                      else next.add(String(message.id));
+                      return next;
+                    })}
+                  />
                   <div className={pagedReader ? "sbv-table-message" : undefined}
                     style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: timelineUrl ? '90%' : '70%' }}>
                     {/* Sender label for received messages in group conversations */}

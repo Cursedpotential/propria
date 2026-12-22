@@ -181,10 +181,15 @@ export default function SmsPrintPage() {
           const isSent = message.type === 2;
           const messageClass = isSent ? "print-message sent" : "print-message received";
           const hasBody = message.body != null && message.body !== "";
+          // For received messages: show both name and number
+          const senderName = message.sender || message.contact_name;
+          const senderNumber = formatPhoneNumber(message.addresses?.[0]);
 
           return (
             <div key={message.id} className={messageClass}>
               <div className="print-message-bubble">
+                {!isSent && senderName && <div className="print-sender-name">{senderName}</div>}
+                {!isSent && senderNumber && <div className="print-sender-number">{senderNumber}</div>}
                 {hasBody && <div className="print-message-body">{message.body}</div>}
                 {message.media_type && (
                   <div className="print-message-media">
