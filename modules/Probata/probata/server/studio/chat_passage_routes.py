@@ -331,10 +331,18 @@ def passage_router(studio) -> APIRouter:
     async def open_passage(package_id: str, body: ChatOpenRequest) -> OpenedChatPassage:
         approved, selectors = await checked(package_id, body)
         scope = _scope(body.scope)
-        pieces = await _go("resolve", approved.pin, chunk_id=body.citation.chunk_id, selectors=selectors, scope=scope)
+        chunk_id = body.citation.chunk_id
         export_hash = hashlib.sha256()
-        original = await sources.reopen(approved, body.citation.chunk_id, exact_pieces=pieces,
-                                        include_neighbors=not scope, export_hash=export_hash)
+        resolution = _go("resolve", approved.pin, chunk_id=chunk_id, selectors=selectors, scope=scope)
+        if scope:
+            original = await sources.reopen(approved, chunk_id, exact_pieces=await resolution,
+                                            include_neighbors=False, export_hash=export_hash)
+        else:
+            # Both reads use the same checked pin. Compare their coordinates before returning anything.
+            pieces, (rows, native) = await asyncio.gather(
+                resolution, sources._materialize(approved, [approved.chunks[chunk_id]], export_hash=export_hash),
+            )
+            original = sources._reopen_materialized(approved, rows[0], native, pieces, include_neighbors=True)
         return OpenedChatPassage(
             source=approved.pin, pieces=original["pieces"], neighbors=original["neighbors"],
             export_sha256=export_hash.hexdigest(), matter_id=approved.registered.matter_id,

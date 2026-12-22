@@ -506,18 +506,21 @@ class SurrealWorkspace:
             # the existing platform's intake/analysis schemas by default.
             # SurrealDB 3 raises NotFoundError on SELECT of a never-defined table, so every
             # internal table is declared before first use (ported from the desktop 0.3.0 fix).
-            for name in TABLES:
-                kind = " TYPE RELATION" if name == "cs_edge" else ""
-                self._query(f"DEFINE TABLE IF NOT EXISTS {name}{kind};")
+            self._schema_batch([
+                f"DEFINE TABLE IF NOT EXISTS {name}" + (" TYPE RELATION" if name == "cs_edge" else "") + ";"
+                for name in TABLES
+            ])
             self._ensure_relation_table()
-            for name in ("cs_occurrence", "cs_package", "cs_finding"):
-                self._query(f"DEFINE INDEX IF NOT EXISTS {name}_container ON {name} FIELDS container_id CONCURRENTLY;")
-            self._query("DEFINE INDEX IF NOT EXISTS cs_membership_entry_page ON cs_membership_entry "
-                        "FIELDS revision_id, unit_id;")
-            self._query("DEFINE INDEX IF NOT EXISTS cs_occurrence_enumeration ON cs_occurrence "
-                        "FIELDS enumeration_id, unit_id;")
-            for statement in NAME_KEY_DDL:
-                self._query(statement)
+            indexes = [
+                f"DEFINE INDEX IF NOT EXISTS {name}_container ON {name} FIELDS container_id CONCURRENTLY;"
+                for name in ("cs_occurrence", "cs_package", "cs_finding")
+            ]
+            self._schema_batch([
+                *indexes,
+                "DEFINE INDEX IF NOT EXISTS cs_membership_entry_page ON cs_membership_entry FIELDS revision_id, unit_id;",
+                "DEFINE INDEX IF NOT EXISTS cs_occurrence_enumeration ON cs_occurrence FIELDS enumeration_id, unit_id;",
+                *NAME_KEY_DDL,
+            ])
             self._write("cs_meta", "schema", {"schema_version": SCHEMA_VERSION, "unit_contract": UNIT_CONTRACT,
                                               "store_schema_version": STORE_SCHEMA_VERSION})
             self._connected = True
@@ -659,6 +662,17 @@ class SurrealWorkspace:
             obj = obj[0] if obj else None
         return json_safe(obj) if obj is not None else None
 
+    def _schema_batch(self, statements) -> None:
+        """Send each ordered group once. The SDK raises on any failed statement."""
+        if self.config.mode != "hosted":
+            for statement in statements:
+                self._query(statement)
+            return
+        batch = self._client.query("\n".join(statements), {})
+        results = batch.results if hasattr(batch, "results") else batch.execute()
+        if len(results) != len(statements):
+            raise WorkspaceUnavailable("Incomplete workspace schema response")
+
     def _ensure_relation_table(self) -> None:
         """Guarantee cs_edge is a genuine relation table, repairing it only while empty.
 
@@ -697,8 +711,7 @@ class SurrealWorkspace:
         directly to define the tables on an embedded store you know supports them. Prefer it over editing
         DOCUMENT_DDL statements one by one.
         """
-        for statement in DOCUMENT_DDL:
-            self._query(statement)
+        self._schema_batch(DOCUMENT_DDL)
 
     def _doc_rid(self, table: str, key: str) -> Any:
         """A typed record ID in one of the document tables (DOC_TABLES); any other table is refused."""
