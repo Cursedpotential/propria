@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Materialize Seafile Pro storage classes from the same gateway settings as Filestash."""
+"""Materialize Seafile Pro storage classes from the configured block store."""
 import base64
 import configparser
 import json
@@ -11,16 +11,17 @@ from pathlib import Path
 base = Path("/shared/seafile")
 conf = base / "conf"
 classes = conf / "seafile_storage_classes.json"
-gateway = {key.removeprefix("FILESTASH_SEAFILE_S3_"): value
-           for key, value in os.environ.items() if key.startswith("FILESTASH_SEAFILE_S3_")}
+prefix = "SEAFILE_BLOCK_S3_" if "SEAFILE_BLOCK_S3_HOST" in os.environ else "FILESTASH_SEAFILE_S3_"
+store = {key.removeprefix(prefix): value
+           for key, value in os.environ.items() if key.startswith(prefix)}
 blocks = {
     "backend": "s3",
-    "host": gateway["HOST"],
-    "bucket": gateway["BUCKET"],
-    "key_id": gateway["ACCESS_KEY_ID"],
-    "key": gateway["SECRET_ACCESS_KEY"],
-    "aws_region": gateway["REGION"],
-    "use_https": False,
+    "host": store["HOST"],
+    "bucket": store["BUCKET"],
+    "key_id": store["ACCESS_KEY_ID"],
+    "key": store["SECRET_ACCESS_KEY"],
+    "aws_region": store["REGION"],
+    "use_https": prefix == "SEAFILE_BLOCK_S3_",
     "use_v4_signature": True,
     "path_style_request": True,
 }

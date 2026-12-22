@@ -33,7 +33,7 @@ services:
       - |
         set -a
         . /run/seafile.env
-        . /run/filestash.env
+        . /run/seafile-blocks.env
         python3 /run/propria-seahub-navigation.py
         exec /sbin/my_init -- /scripts/enterpoint.sh
     environment:
@@ -64,7 +64,7 @@ services:
         bind:
           create_host_path: false
       - /data/probata/config/seafile/runtime.env:/run/seafile.env:ro
-      - /data/probata/secrets/filestash/seafile-s3.env:/run/filestash.env:ro
+      - /data/probata/secrets/seafile/blocks.env:/run/seafile-blocks.env:ro
       - type: bind
         source: /data/probata/volumes/seafile/state/shared
         target: /shared
