@@ -17,7 +17,7 @@ from propria_containerkit.preview import PinnedPreviewUnavailable
 class CellVault:
     """Resolve server-side placement pins, never client paths or provider roots."""
 
-    def __init__(self, workspace, cell, *, head=None):
+    def __init__(self, workspace, cell, *, head=None, receipt_package=None):
         self.cell = cell
         self._membership = MembershipStore(workspace)
         self.head = head if head is not None else self._membership._head(cell)
@@ -31,7 +31,9 @@ class CellVault:
         self.latest = {}
         self.moves = {}
         self.verified = {}
-        for file in Path(os.environ["PROPRIA_CELL_RECEIPTS"]).glob("*.jsonl"):
+        ledger = Path(os.environ["PROPRIA_CELL_RECEIPTS"])
+        files = ledger.glob("*.jsonl") if receipt_package is None else self._package_files(ledger, receipt_package)
+        for file in files:
             with file.open(encoding="utf8") as rows:
                 for line in rows:
                     if not line.endswith("\n"):
@@ -49,6 +51,27 @@ class CellVault:
                         self.verified[operation] = row
                         if row.get("source"):
                             self.copies[self.identity(row["source"])] = row
+
+    def _package_files(self, ledger, package):
+        """Follow the writer's package journal and only its verified operation receipts."""
+        name = "move-" + hashlib.sha256((self.cell + "/" + package).encode()).hexdigest() + ".jsonl"
+        journal = ledger / name
+        if not journal.is_file():
+            # The older ledger predates deterministic move journals.
+            yield from ledger.glob("*.jsonl")
+            return
+        yield journal
+        move = self.moves.get(package)
+        if not move or move.get("event") != "completed move":
+            raise PinnedPreviewUnavailable("Package move is incomplete", 409)
+        for item in [move["manifest"], *move["members"]]:
+            operation = item["operation"]
+            if not isinstance(operation, str) or not re.fullmatch(r"[a-f0-9]{32}", operation):
+                raise PinnedPreviewUnavailable("Invalid file receipt identity", 409)
+            receipt = ledger / (operation + ".jsonl")
+            if not receipt.is_file():
+                raise PinnedPreviewUnavailable("Missing file receipt", 409)
+            yield receipt
 
     def require_completed(self, package_id):
         """Read only ledger metadata. The storage worker verifies the actual bytes."""
