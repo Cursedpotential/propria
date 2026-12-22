@@ -240,7 +240,7 @@ def _package_vault(workspace, package_id):
 
     package = workspace.package_summary(package_id)
     if package and package.get("adopted"):
-        return CellVault(workspace, package["owner_container_id"])
+        return CellVault(workspace, package["owner_container_id"], receipt_package=package_id)
     return None
 
 
