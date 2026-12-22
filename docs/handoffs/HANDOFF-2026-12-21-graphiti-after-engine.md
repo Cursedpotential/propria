@@ -56,3 +56,45 @@ The Gemini discussion concerned adapting Graphiti. No Gemini model fork was conf
 - Historical baseline only. Main d004339f1 and 97f2a45b2, worker c7fd86c1e and API 6e203a0d5. Six histories replayed. The private Go command reopened an existing two-window receipt. The Workbench request instead expanded to seven and returned 500 after submission. The test was canceled and cancellation confirmed. Some work may have run. The correction returned 409 on changed pins. A clean new end-to-end run remained unverified. Avoid automatic retries or a new cost merely to prove a point.
 - Keep the paused 15/34 comparison separate from the older whole-chat parent. [Recovery receipt](HANDOFF-2026-12-21-studio-window-recovery.md) records the original 33/34, 277 drafts and recovered projection of 34/34, 278 distinct drafts. Do not rerun the recovered window. Distinguish queue delay from provider time.
 - The two compiled artifacts were verified in private Docker Hub. Sanitized runtime backup and restore proof remain open. The API image contained sensitive build metadata and a filesystem match. Keep raw layers private and coordinate remediation. No runtime upload by this lane. No new work on that during the pause.
+
+## Resumption update · embedding coverage · December 21 evening
+
+Matt reported the other agent finished and authorized a small, efficient follow-up. This supersedes the wait above for this check. [The live handoff](HANDOFF-2026-12-21-langchaingo-processing-plan.md) at 43f4e7295 records five concurrent processing windows, 118 cited drafts and zero new review waiters. It leaves embedding coverage open. No new extraction, provider call, deployment, schema change or backfill was made for this check.
+
+**Live result.** Workbench had vector search enabled. The deployed unified search queried chat_passage. The registry selected Nemotron 3.5 Embed 1B with 2,048 dimensions and its configured compatible cache identity. Analysis held 63 passages in one package and 63 window rows. Of 943 cited AI-chat candidates, all 44 distinct source chunk pins matched. There were zero vector length and window byte-count mismatches. Five neighbors came back and included the stored seed. This checks index access and source identities. It cannot establish fresh query embedding, semantic quality, exact span correctness, complete corpus coverage or cross-source recall. The live message, claim and analysis_candidate schemas had no direct vector fields. A separate index elsewhere remains possible.
+
+**Next integration.** Reuse the existing index and agent infrastructure. Inventory native-message retrieval and current writers before adding any persistence. First measure one reviewed message against its multiple RAW occurrences. Key reusable embedding computation by authorized scope, exact input bytes and full embedding configuration including model revision, query versus passage role, dimensions and preprocessing. Reference its result from every source occurrence and version. Recheck permissions, corrections and as-of dates per occurrence. Fourteen backups of one statement still represent one statement. Keep independent corroboration separate.
+
+Add segments, summaries, claims, events, document sections, entity descriptions and attachment content as their source contracts are ready. Join lexical, vector, relationship and timeline matches before reranking and verifying original sources. The current graph search in unified_search.py searches claim quotations. It cannot alone demonstrate who knew about an appointment before denying notice. Test that question across sources with cited earlier knowledge, the later account, contrary context and unknowns. Reuse deterministic Go functions where possible. Treat the suggested agent list as roles on shared infrastructure. The supplied cross-conversation section ended mid-sentence.
+
+### Repeat the check
+
+Run this in an authorized Analysis session. A match checks the complete chunk pin. Counts exclude candidates without a citation chunk. The binary length check assumes the current float32 window encoding.
+
+```surql
+-- Read-only coverage check for the authorized Analysis database.
+-- Returns aggregate counts only. No provider requests or writes.
+-- Run for the current corpus. For large deployments, scope both sources to the same authorized package.
+LET $p = SELECT package_id, occurrence_id, version_id, generation_id, plan_ref, plan_revision, plan_digest, archive_member, chunk_id FROM chat_passage;
+LET $c = SELECT VALUE payload.citation FROM analysis_candidate WHERE source_kind = 'ai_conversation' AND payload.citation.chunk_id != NONE;
+LET $refs = array::distinct($c.map(|$r| {package_id:$r.package_id, occurrence_id:$r.occurrence_id, version_id:$r.version_id, generation_id:$r.generation_id, plan_ref:$r.plan_ref, plan_revision:$r.plan_revision, plan_digest:$r.plan_digest, archive_member:$r.archive_member, chunk_id:$r.chunk_id}));
+LET $bad = SELECT VALUE id FROM chat_passage WHERE array::len(embedding) != embedding_dim;
+LET $bad_windows = SELECT VALUE id FROM chat_passage_window WHERE window_count < 1 OR bytes::len(window_vectors) != window_count * embedding_dim * 4;
+LET $seed = SELECT id, embedding FROM ONLY chat_passage LIMIT 1;
+LET $nearest = IF $seed != NONE {
+    SELECT id, vector::distance::knn() AS distance FROM chat_passage
+    WHERE embedding <|5,100|> $seed.embedding ORDER BY distance
+} ELSE { [] };
+RETURN {
+    cited_candidates: array::len($c),
+    distinct_cited_chunks: array::len($refs),
+    matched_source_pins: array::len(array::intersect($refs,$p)),
+    unmatched_source_pins: array::len(array::complement($refs,$p)),
+    indexed_packages: array::len(array::distinct($p.package_id)),
+    stored_passages: array::len($p),
+    dimension_mismatches: array::len($bad),
+    malformed_window_rows: array::len($bad_windows),
+    neighbors_returned: array::len($nearest),
+    self_in_top_five: IF $seed != NONE { $seed.id IN $nearest.id } ELSE { NONE }
+};
+```
