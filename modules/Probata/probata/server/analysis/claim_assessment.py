@@ -292,6 +292,7 @@ def read_assessment(db, cid, rev=None):
             raise ValueError("A linked message changed or is unavailable")
         messages.append({**message, "revision": pin["revision_id"]})
     return {"card_id": str(card), "state": "ready", "stage": "Draft ready", "rev": claim["rev"],
+            "workflow_id": (saved.get("provenance") or {}).get("run") or f"claim-review-{cid}",
             "proposition": prop["text"], "assessment": saved["assessment"], "reasoning": saved["reasoning"],
             "said_at": saved.get("said_at"), "occurred": saved["occurred"], "occurred_stated": saved["occurred_stated"],
             "knowledge_as_of": saved.get("knowledge_as_of"), "discovered_at": saved.get("discovered_at"),

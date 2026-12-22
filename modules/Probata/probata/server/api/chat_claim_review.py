@@ -779,7 +779,7 @@ def chat_claim_router(studio) -> APIRouter:
         revision, saved = await asyncio.to_thread(_assessment_state, candidate_id)
         workflow_id = f"claim-assessment-{candidate_id}-{revision}"
         if saved:
-            return ClaimAssessment(workflow_id=workflow_id, **saved)
+            return ClaimAssessment(**saved)
         try:
             run = await temporal_bridge.describe(workflow_id)
         except temporal_bridge.BridgeError as error:
@@ -796,7 +796,7 @@ def chat_claim_router(studio) -> APIRouter:
                                    attempt=pending[0].get("attempt"))
         saved = await asyncio.to_thread(_saved, candidate_id)
         if saved:
-            return ClaimAssessment(workflow_id=workflow_id, **saved)
+            return ClaimAssessment(**saved)
         return ClaimAssessment(workflow_id=workflow_id, state="failed", stage="Assessment interrupted")
 
     @router.get(
