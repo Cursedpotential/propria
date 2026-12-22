@@ -8,7 +8,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import {
-  ArrowUpRight,
   Home,
   Inbox,
   Maximize2,
@@ -24,7 +23,6 @@ import { AgentChat } from "@/components/agent-chat/agent-chat";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import { queryClient } from "@/lib/query-client";
-import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
 import { WorkspaceSearchButton } from "@/app/search/workspace-search";
 import type { SearchScope } from "@/lib/search-model";
@@ -138,38 +136,27 @@ export function WorkspaceRail({
   open,
   current,
   container,
-  messageSourceLinked = false,
   onSelect,
 }: {
   open: boolean;
   current: RailPlace | null;
   container?: string;
-  messageSourceLinked?: boolean;
   onSelect?: (place: WorkspaceSection | "overview") => void;
 }) {
   const byId = new Map(navigationSections.map((section) => [section.id, section]));
   const entry = (place: RailPlace, Icon: LucideIcon, label: string, title?: string) => {
     const active = current === place;
-    const externalMessages = place === "viewer" && !messageSourceLinked;
     const shared = {
       className: active ? "pw-nav-active" : "",
       "aria-current": active ? ("page" as const) : undefined,
-      title: externalMessages ? "Opens SBV message tables" : title,
+      title,
     };
     const body = (
       <>
         <Icon size={20} />
         <span>{label}</span>
-        {externalMessages && <ArrowUpRight size={14} aria-hidden="true" className="pw-nav-external" />}
       </>
     );
-    if (externalMessages) {
-      return (
-        <a key={place} href={messageTablesHref(container)} {...shared}>
-          {body}
-        </a>
-      );
-    }
     if (place === "search" && !active) {
       return (
         <WorkspaceSearchButton key={place} scope={current === "package" ? "external" : "file_system"}>
