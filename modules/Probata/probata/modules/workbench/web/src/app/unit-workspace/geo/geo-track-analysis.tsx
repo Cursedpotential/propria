@@ -1,18 +1,13 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { readTimelinePage } from "@/lib/analysis-timeline-client";
-import { formatTimeBound, readTimelineState, timelineQuery, timelineStateHref } from "@/lib/analysis-timeline";
+import { graphAxisTime, graphTime } from "@/lib/graph-time";
+import { readTimelineState, timelineQuery, timelineStateHref } from "@/lib/analysis-timeline";
 import { useGeoWindow, type GeoPath } from "@/lib/geo-client";
 import { AppLink, useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { addDays, easternMidnightUtc, type ScopeState } from "./geo-scope";
 
-const eastern = new Intl.DateTimeFormat("en-US", {
-  timeZone: "America/New_York",
-  dateStyle: "medium",
-  timeStyle: "short",
-});
-export const presentTime = (value: string | null | undefined) =>
-  value && Number.isFinite(Date.parse(value)) ? eastern.format(new Date(value)) : "Time unavailable";
+export const presentTime = (value: string | null | undefined) => graphTime(value).label;
 
 type SmsTable = { id: string; label: string; kind: string };
 type SavedMessage = {
@@ -271,9 +266,7 @@ export function GeoTrackComparison({ selection }: { selection: ReturnType<typeof
                         <strong>{item.kind_label || "Statement"}</strong>
                         <span className="pw-summary-description">
                           {" · "}
-                          {timeline.axis === "said"
-                            ? presentTime(item.time.said_at)
-                            : formatTimeBound(item.time.occurred)}
+                          {graphAxisTime(item.time, timeline.axis).label}
                         </span>
                         <p>{item.quote || item.proposition}</p>
                       </li>

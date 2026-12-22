@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { specialistReviewApi } from "@/lib/behavior-review";
 import { chatClaimApi, chatClaimReviewHref } from "@/lib/chat-claim-review";
+import { graphTime } from "@/lib/graph-time";
 import { AppLink } from "@/lib/router-compat";
 import { GraphModule } from "./graph-module";
 import type { GraphNode } from "./relationship-graph";
@@ -37,6 +38,8 @@ export function SmsObservationGraph({ candidateId }: { candidateId: string }) {
   const links = originals.map(({ id }) => ({ source: id, target: candidateId, label: "source for" }));
   const turn = observation.turns.find((source) => source.source_id === selected);
 
+  const stamp = graphTime(turn?.date);
+
   return (
     <section className="ag" aria-label="Reviewed SMS observation graph">
       <div className="ag-split">
@@ -55,7 +58,9 @@ export function SmsObservationGraph({ candidateId }: { candidateId: string }) {
             <>
               <p>
                 <strong>{turn.speaker || turn.direction || "Speaker unknown"}</strong>
-                {" · "}<time dateTime={turn.date}>{new Date(turn.date).toLocaleString()}</time>
+                {" · "}{stamp.epochMs == null ? stamp.label : (
+                  <time dateTime={turn.date} data-epoch-ms={stamp.epochMs}>{stamp.label}</time>
+                )}
               </p>
               <blockquote className="whitespace-pre-wrap break-words">{turn.body}</blockquote>
               <details className="break-all">

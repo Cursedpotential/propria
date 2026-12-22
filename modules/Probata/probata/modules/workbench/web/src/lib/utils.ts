@@ -16,15 +16,19 @@ export function humanizeBytes(bytes: number) {
   return `${bytes.toFixed(1)} TB`;
 }
 
-export function formatDate(dateStr: string) {
-  return new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York",
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    second: "2-digit",
-    timeZoneName: "short",
-  }).format(new Date(dateStr));
+export const WORKBENCH_TIME_ZONE = "America/New_York";
+
+const workbenchDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: WORKBENCH_TIME_ZONE,
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "numeric",
+  minute: "2-digit",
+  second: "2-digit",
+  timeZoneName: "short",
+});
+
+export function formatDate(dateStr: string | number) {
+  return workbenchDate.format(new Date(dateStr));
 }
