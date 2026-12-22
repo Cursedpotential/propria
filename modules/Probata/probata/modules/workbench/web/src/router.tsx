@@ -176,6 +176,7 @@ const routeTree = rootRoute.addChildren([
   mobileTree,
   unitWorkspaceRoute,
   createRoute({ getParentRoute: () => rootRoute, path: "sms", component: lazyRouteComponent(() => import("@/app/sms/page")) }),
+  createRoute({ getParentRoute: () => rootRoute, path: "sms/print/$exportId", component: lazyRouteComponent(() => import("@/app/sms/print-page")) }),
   proposalsRoute,
   proposalRoute,
   processingRoute,

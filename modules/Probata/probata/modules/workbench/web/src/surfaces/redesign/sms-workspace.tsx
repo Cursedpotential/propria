@@ -3,6 +3,7 @@ import { Button } from "@/components/ui/button";
 import {
   smsParticipants, type CursorPage, type SmsSource, type SmsThreadPage, type SmsThread,
   type SmsChoice, type SmsRunView, type PlatformError,
+  createSmsExport,
 } from "@/lib/platform-workbench-api";
 
 export type SmsWorkspaceData = {
@@ -57,6 +58,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
     }
   }
   const [choices, setChoices] = useState(new Map<string, SmsChoice>());
+  const [printSelection, setPrintSelection] = useState(new Set<string>());
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const left = [...pending.keys()].filter(key => !choices.has(key)).length;
@@ -85,6 +87,28 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       setBusy(false);
     }
   }
+  async function exportPrint() {
+    if (printSelection.size === 0) return;
+    setBusy(true);
+    try {
+      const threadKeys = [...printSelection];
+      const table = "sms_raw";
+      const { export_id } = await createSmsExport(table, [], "Selected conversations", "", threadKeys);
+      window.open(`/workspace/sms/print/${export_id}`, "_blank");
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : "Export failed");
+    } finally {
+      setBusy(false);
+    }
+  }
+  function togglePrintThread(threadKey: string) {
+    setPrintSelection(prev => {
+      const next = new Set(prev);
+      if (next.has(threadKey)) next.delete(threadKey);
+      else next.add(threadKey);
+      return next;
+    });
+  }
 
   return <section className="mx-auto w-full min-w-0 max-w-5xl px-3 py-2" aria-label="Message review">
     {live?.importControls && (busy || choices.size > 0
@@ -96,9 +120,14 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
         <h1 className="text-sm font-semibold">{left ? `${left} left to review` : ready.length ? "Ready to export" : "Review decisions"}</h1>
         <p className="text-xs text-pw-text-muted">{backups.length} backups · {ready.length} ready</p>
       </div>
-      <Button size="sm" disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
-        {busy ? "Saving…" : !ready.length ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
-      </Button>
+      <div className="flex gap-1">
+        <Button size="sm" disabled={!live || busy || (!ready.length && !choices.size)} onClick={save}>
+          {busy ? "Saving…" : !ready.length ? "Save progress" : fresh ? "Save and export" : "Save and clear cache"}
+        </Button>
+        <Button size="sm" variant="outline" disabled={printSelection.size === 0 || busy} onClick={exportPrint}>
+          Print {printSelection.size}
+        </Button>
+      </div>
       {notice && <p role="status" className="w-full text-sm">{notice}</p>}
     </header>
     <details className="border-b border-pw-border-subtle py-1.5 text-xs">
@@ -119,6 +148,7 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
       {[...pending.values()].map(({thread, files}) => {
         const label = smsParticipants(thread).map(p => p.name).join(", ") || thread.thread_key;
         const choice = choices.get(thread.thread_key);
+        const isPrintSelected = printSelection.has(thread.thread_key);
         return <li key={thread.thread_key} className="py-2">
           <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
             <div className="min-w-0 flex-1 break-words">
@@ -132,6 +162,10 @@ export function SmsWorkspace({ data, live }: { data?: SmsWorkspaceData; live?: S
               </details>
             </div>
             <div role="group" aria-label={`Decision for ${label}`} className="flex shrink-0 gap-1">
+              <label className="flex items-center gap-1 text-xs">
+                <input type="checkbox" checked={isPrintSelected} onChange={() => togglePrintThread(thread.thread_key)} />
+                Print
+              </label>
               {(["keep", "always_remove"] as const).map(value =>
                 <Button key={value} size="sm" variant={choice === value ? "default" : "outline"}
                   disabled={!live || busy || !thread.preview?.length} aria-pressed={choice === value}

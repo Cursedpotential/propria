@@ -449,7 +449,6 @@ export type ReviewCandidate = ReviewCandidateSummary & {
 export type ReviewDecisionRequest =
   | { action: "accept" | "reject" | "defer"; note?: string }
   | { action: "edit"; edited: Record<string, unknown>; note?: string };
-
 export type ReviewDecisionReceipt = {
   decision_id: string;
   subject: string;
@@ -462,4 +461,20 @@ export type ReviewDecisionReceipt = {
 
 export function reviewDecisionRequest(action: "edit", edited: Record<string, unknown>): ReviewDecisionRequest {
   return { action, edited };
+}
+
+export async function createSmsExport(table: string, ids: string[], title?: string, notes?: string, threads?: string[]) {
+  const res = await fetch("/v1/sms/exports", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ table, ids, threads, title, notes }),
+  });
+  if (!res.ok) throw new Error((await res.json()).detail || "Export failed");
+  return res.json() as Promise<{ export_id: string; message_count: number; attachment_count: number }>;
+}
+
+export async function fetchSmsExport(exportId: string) {
+  const res = await fetch(`/v1/sms/exports/${exportId}`);
+  if (!res.ok) throw new Error("Export not found");
+  return res.json();
 }
