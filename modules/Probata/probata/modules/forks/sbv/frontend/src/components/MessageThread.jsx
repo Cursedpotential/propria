@@ -142,7 +142,7 @@ function NormalizedAnnotation({ message }) {
 
 const LOAD_SIZES = [75, 150, 250]
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal }) {
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal, tableSelector }) {
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
@@ -757,14 +757,14 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             )}
           </div>}
           <div className="flex-fill sbv-thread-heading">
-            <h2 className="thread-header-title fw-bold mb-1">
+            {tableSelector ?? <h2 className="thread-header-title fw-bold mb-1">
               {timelineUrl ? 'Message timeline' : getDisplayName(conversation)}
-            </h2>
+            </h2>}
             {pagedReader && <form className="sbv-table-filters" onSubmit={event => { event.preventDefault(); setFilter({ from: draftFrom, to: draftTo, q: draftQuery.trim() }); jump(0) }}>
-              <label className="sbv-table-search">Search<input className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
-              <label className="small">From (Eastern)<input className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
-              <label className="small">To (Eastern)<input className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
-              <button className="btn btn-sm btn-primary">Apply</button>
+              <label className="sbv-table-search"><input type="search" aria-label="Search messages" placeholder="Search messages" className="form-control form-control-sm" value={draftQuery} onChange={event => setDraftQuery(event.target.value)} /></label>
+              <label className="date-field">From<input aria-label="From (Eastern)" className="form-control form-control-sm" type="date" value={draftFrom} onChange={event => setDraftFrom(event.target.value)} /></label>
+              <label className="date-field">To<input aria-label="To (Eastern)" className="form-control form-control-sm" type="date" value={draftTo} onChange={event => setDraftTo(event.target.value)} /></label>
+              <button className="btn btn-sm btn-primary">Search</button>
               <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => { setDraftFrom(''); setDraftTo(''); setDraftQuery(''); setFilter({ from: '', to: '', q: '' }); jump(0) }}>Clear</button>
             </form>}
             {/* Display phone numbers for conversations with addresses */}
@@ -787,15 +787,15 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
             })()}
             {pagedReader ? (
               <nav className="sbv-table-pagination" aria-label="Message pages">
-                <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages total · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
+                <span className="small text-muted" aria-live="polite">{timelineCount.toLocaleString()} messages · {items.length ? `${timelineOffset + 1}–${timelineOffset + items.length}` : '0'} shown</span>
                 <select className="form-select form-select-sm w-auto" aria-label="Messages per load"
                   value={batchSize} onChange={event => { setBatchSize(Number(event.target.value)); jump(timelineOffset) }}>
                   {LOAD_SIZES.map(size => <option key={size} value={size}>{size}</option>)}
                 </select>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(0)}>First</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(Math.max(0, timelineOffset - batchSize))}>Previous</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(endOffset)}>Next</button>
-                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(Math.floor(Math.max(0, timelineCount - 1) / batchSize) * batchSize)}>Last</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(0)} aria-label="First page" title="First page">⇤</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || !timelineOffset} onClick={() => jump(Math.max(0, timelineOffset - batchSize))} aria-label="Previous page" title="Previous page">‹</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(endOffset)} aria-label="Next page" title="Next page">›</button>
+                <button type="button" className="btn btn-sm btn-outline-secondary" disabled={loading || endOffset >= timelineCount} onClick={() => jump(Math.floor(Math.max(0, timelineCount - 1) / batchSize) * batchSize)} aria-label="Last page" title="Last page">⇥</button>
               </nav>
             ) : <div className="d-flex align-items-center gap-2">
               <span className="badge bg-primary" style={{fontSize: '0.7rem'}}>
