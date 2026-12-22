@@ -28,9 +28,10 @@ type activityPolicy struct {
 
 type admission struct {
 	interceptor.WorkerInterceptorBase
-	policy activityPolicy
-	slots  *semaphore.Weighted
-	used   atomic.Int64
+	policy  activityPolicy
+	slots   *semaphore.Weighted
+	used    atomic.Int64
+	windows atomic.Int64
 }
 
 func installBudget(options *worker.Options, path string) error {
@@ -91,6 +92,12 @@ func (h *weightedHandler) ExecuteActivity(ctx context.Context, in *interceptor.E
 		weight = a.policy.Units
 	}
 	start := time.Now()
+	if name == "process_chat_window" {
+		if err := a.reserveWindow(ctx, weight); err != nil {
+			return nil, err
+		}
+		defer a.windows.Add(-1)
+	}
 	fields := []any{"activity", name, "run", info.WorkflowExecution.RunID, "weight", weight, "capacity", a.policy.Units}
 	if !a.slots.TryAcquire(weight) {
 		// Bound the time spent waiting inside a polled task. Never replace a
