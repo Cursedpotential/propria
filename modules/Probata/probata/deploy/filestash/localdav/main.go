@@ -155,6 +155,7 @@ func approvedMount(root string, fd uintptr, expected [sha256.Size]byte, requireS
 	}
 	mountID := strconv.FormatUint(stat.Mnt_id, 10)
 	contents, err := readMounts()
+	contents, err := os.ReadFile("/proc/self/mountinfo")
 	if err != nil {
 		return result, false
 	}
