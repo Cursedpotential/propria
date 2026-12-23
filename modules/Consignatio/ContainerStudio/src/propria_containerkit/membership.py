@@ -315,7 +315,15 @@ def container_path(source_path: str | None, package_paths: list[str] | None = No
         return None
 
 
-def placement_preview(definition: dict, folder: str | None = None) -> list[dict]:
+def _placement_path(source_path: str | None, paths: list[str], folder: str | None,
+                    destinations: dict[str, str] | None) -> str | None:
+    if destinations and source_path in destinations and folder:
+        return relative_path(f"{folder}/{destinations[source_path]}")
+    return container_path(source_path, paths, folder)
+
+
+def placement_preview(definition: dict, folder: str | None = None,
+                      destinations: dict[str, str] | None = None) -> list[dict]:
     """Where each physical file of a saved package definition would land in the container (read-only).
 
     Input: a package definition (``cs_package.payload``) and the package/folder name Matt approved, if any. Output:
@@ -334,7 +342,7 @@ def placement_preview(definition: dict, folder: str | None = None) -> list[dict]
         seen.add(key)
         rows.append({"package_id": definition.get("id"), "member_id": member_key(definition.get("id") or "", member),
                      "source_path": member.get("path"), "source_uri": member.get("uri"),
-                     "container_relative_path": container_path(member.get("path"), paths, folder)})
+                     "container_relative_path": _placement_path(member.get("path"), paths, folder, destinations)})
     return rows
 
 
@@ -458,6 +466,12 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             if not enumeration or enumeration.get("kind") != "membership_enumeration":
                 raise MembershipError("enumeration_not_found", "Unknown enumeration basis", 404)
         cid, home_folder = self.new_cell_location(rid, label.strip())
+        from .listing import stored_home_folder
+
+        rows = self.ws._query("SELECT unit_id, payload FROM cs_container WHERE record_kind = 'working';") or []
+        if any(stored_home_folder(row, row["unit_id"]).casefold() == home_folder.casefold() for row in rows):
+            raise MembershipError("duplicate_home_folder", "A Cell already uses this home folder", 409,
+                                  folder=home_folder)
         head = {"unit_id": cid, "container_id": cid, "record_kind": "working",
                 "membership_revision": 0, "label": label.strip(), "basis_enumeration_id": basis,
                 # The home folder is computed here, once, and stored (Matt 2026-11-23 08:36); readers never recompute it.
@@ -531,21 +545,16 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             definition = dict(package.get("payload") or {})
             definition["id"] = definition.get("id") or pin.get("proposal_id")
             try:
-                folder = package_folder(pin.get("label"))
-                # The folder adoption gives it (2026-11-23): the typed name, else the label made safe, under
-                # <service>/<account>/ for an AI chat (a clash suffix, if any, is added at adoption).
-                from .naming import chat_service_path, package_folder_name
-
-                chat = chat_service_path(definition | ({"package_format": pin["package_format"]}
-                                                       if pin.get("package_format") else {}))
-                folder = package_folder_name(folder or definition.get("group_key") or "", definition["id"], (),
-                                             chat["path"] if chat else None)
+                label = package_folder(pin.get("label")) or definition.get("group_key") or ""
+                if pin.get("package_format"):
+                    definition["package_format"] = pin["package_format"]
+                folder, _, destinations = self._home_folder(label, definition["id"], {}, {}, {}, definition)
             except MembershipError:
-                folder = None  # an invalid name is refused at approval; the preview shows the unnamed layout
+                folder, destinations = None, None
             excluded = set(pin.get("exclude_member_ids") or [])
             rows += [row | {"container_id": container_id, "collisions": [], "label": folder,
                             "excluded": row["member_id"] in excluded}
-                     for row in placement_preview(definition, folder)]
+                     for row in placement_preview(definition, folder, destinations)]
         removed = {e.get("package_id") for e in request.get("edits") or [] if e.get("operation") == "remove_package"}
         proposed = {r["package_id"] for r in rows}
         existing = []
@@ -663,17 +672,9 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
 
     @staticmethod
     def _home_folder(name: str, package_id: str, decisions: dict, packages: dict, folders: dict,
-                     definition: dict) -> tuple[str, dict | None]:
-        """The folder an adopted package gets in its container home (``naming.package_folder_name``). Pure.
-
-        An AI-chat package sits under ``<service>/<account>/`` (``naming.chat_service_path``; the service folder alone
-        when the account is unknown); any other package at the top of the home. Paths already taken, ignoring case:
-        every other package's stored ``folder`` (this revision and this command) and the first path segment of each
-        included loose file. Output: ``(folder, chat path or None)``; the chat path is stored on the definition as
-        ``folder_basis`` so an unknown account is said, not hidden. Byline: Claude Code · Opus 5.5 · 2026-11-23 (Matt
-        17:03-17:05: the package folder is the package's name).
-        """
-        from .naming import chat_service_path, package_folder_name
+                     definition: dict) -> tuple[str, dict | None, dict[str, str] | None]:
+        """Choose the physical layout once, using the same naming rules in review and adoption."""
+        from .naming import chat_service_path, dated_package_layout, package_folder_name
 
         taken = {item["container_relative_path"].split("/")[0] for item in decisions.values()
                  if not item.get("package_id") and item.get("decision") == "include"
@@ -681,11 +682,16 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
         taken |= {(entry.get("definition") or {}).get("folder") or "" for pid, entry in packages.items()
                   if pid != package_id}
         taken |= {value for pid, value in folders.items() if pid != package_id}
+        layout = dated_package_layout(definition, name)
+        if layout:
+            folder, destinations = layout
+            return package_folder_name(folder, taken, dated=True), None, destinations
         chat = chat_service_path(definition)
-        return package_folder_name(name, package_id, taken - {""}, chat["path"] if chat else None), chat
+        return package_folder_name(name, taken, chat["path"] if chat else None), chat, None
 
     def _decision(self, row: dict, package: str | None, decision: str = "include", *,
-                  package_paths: list[str] | None = None, folder: str | None = None) -> dict:
+                  package_paths: list[str] | None = None, folder: str | None = None,
+                  destinations: dict[str, str] | None = None) -> dict:
         """Construct an association from a server-owned observation, preserving identity beyond paths.
 
         ``package_paths`` are the paths of every member of the package (its saved definition); the container path is
@@ -702,7 +708,8 @@ Byline: ``approved_by`` required, no default: Claude Code · Fable 5.2 · 2026-1
             source = apply_pin(source, self._pins[source["observation_id"]])
         role = row.get("role") or "support"
         aid = digest_id(package or "support", fingerprint(source), role)
-        path = container_path(row.get("path"), package_paths if package else None, folder if package else None)
+        path = _placement_path(row.get("path"), package_paths if package else None,
+                               folder if package else None, destinations)
         return {"association_id": aid, "package_id": package, "source": source, "role": role,
                 "required": bool(package), "decision": decision, "decision_origin": "owner",
                 "container_relative_path": path}
@@ -877,8 +884,9 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
             # guard refuses is refused here (422), so Matt names the package before it moves.
             typed = folder
             chosen_format = {"package_format": selected["package_format"]} if selected.get("package_format") else {}
-            folder, chat = self._home_folder(typed or row["payload"].get("group_key") or "", pid, decisions,
-                                             packages, folders, row["payload"] | chosen_format)
+            folder, chat, destinations = self._home_folder(typed or row["payload"].get("group_key") or "", pid,
+                                                            decisions, packages, folders,
+                                                            row["payload"] | chosen_format)
             folders[pid] = folder
             # The package root comes from the saved definition, read here at approve time (owner, 2026-11-13).
             package_paths = [item.get("path") for item in row["payload"].get("members", [])]
@@ -886,7 +894,7 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 unticked = member["unit_id"] in excluded
                 member = self._pinned(member, by_uri)
                 item = self._decision(member, pid, "exclude" if unticked else "include",
-                                      package_paths=package_paths, folder=folder)
+                                      package_paths=package_paths, folder=folder, destinations=destinations)
                 # Existing explicit exclusion is not overwritten by adoption.
                 decisions.setdefault(item["association_id"], item)
             definition = copy.deepcopy(row["payload"])
@@ -896,6 +904,8 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 definition["detected_group_key"] = definition.get("group_key")
                 definition["group_key"] = typed
             definition["folder"] = folder
+            if destinations:
+                definition["folder_basis"] = {"kind": "dated_backup", "destinations": destinations}
             if chat:
                 definition["folder_basis"] = chat
             # One field for the package type (2026-11-21): Matt's choice, else what the detector sniffed.
@@ -998,11 +1008,6 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
             from .naming import check_unique
             check_unique(self.ws, new_folder, "package", kind="package")
         pid = "pkg_" + digest_id(rid, str(index))
-        # Its folder in the container home is named after the package (Matt 2026-11-23): the folder named
-        # here, else the package's label.
-        new_folder, chat = self._home_folder(new_folder or label, pid, decisions, packages, folders,
-                                             {"kind": "unresolved",
-                                              "package_format": edit.get("package_format")})
         members, rows = [], []
         pins: dict[str, dict] = {}
         for oid in observations:
@@ -1012,6 +1017,9 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
             if observation.get("record_pointer"):
                 raise MembershipError("whole_files_required", "Choose the whole source file, not an internal record", 409)
             rows.append(observation)
+        new_folder, chat, destinations = self._home_folder(
+            new_folder or label, pid, decisions, packages, folders,
+            {"kind": "unresolved", "package_format": edit.get("package_format"), "members": rows})
         package_paths = [observation.get("path") for observation in rows]
         for observation in rows:
             # A detector's member observation takes its physical pin (exact B2 version), as adoption does.
@@ -1022,7 +1030,8 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                 pinned = self._pinned(observation, pins[found_in])
             else:
                 pinned = observation
-            item = self._decision(pinned, pid, package_paths=package_paths, folder=new_folder)
+            item = self._decision(pinned, pid, package_paths=package_paths, folder=new_folder,
+                                  destinations=destinations)
             decisions[item["association_id"]] = item
             members.append({"uri": observation["uri"], "path": observation["path"],
                             "role": item["role"], "record_pointer": observation.get("record_pointer")})
@@ -1030,6 +1039,8 @@ unticked files: Claude Code · Opus 5.5 · 2026-11-16; ``approved_by`` required:
                       "group_key": label, "confidence": "needs_review", "selection": "keep",
                       "members": members, "representation": "logical", "identity": {}, "stats": {}}
         definition["folder"] = new_folder
+        if destinations:
+            definition["folder_basis"] = {"kind": "dated_backup", "destinations": destinations}
         if chat:
             definition["folder_basis"] = chat
         folders[pid] = new_folder
@@ -1169,7 +1180,10 @@ Byline: ``approved_by`` required: Claude Code · Fable 5.2 · 2026-11-19.
             definition = packages[pid]["definition"]
             old_folder = definition.get("folder")
             # An AI-chat package keeps its <service>/<account>/ parent; only its own folder takes the new name.
-            new_folder = f"{old_folder.rsplit('/', 1)[0]}/{name}" if old_folder and "/" in old_folder else name
+            if (definition.get("folder_basis") or {}).get("kind") == "dated_backup":
+                new_folder = old_folder
+            else:
+                new_folder = f"{old_folder.rsplit('/', 1)[0]}/{name}" if old_folder and "/" in old_folder else name
             if definition.get("group_key") == name and old_folder == new_folder:
                 continue
             check_unique(self.ws, name, "package", kind="package", exclude=set(renames))

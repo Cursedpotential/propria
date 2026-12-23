@@ -694,20 +694,24 @@ def selection_files(ws, block: dict) -> list[dict]:
     is where it lands under the block's name (``membership.container_path``). Byline: Claude Code · Opus 5.5 ·
     2026-11-21.
     """
-    from .membership import container_path
+    from .membership import _placement_path
+    from .naming import dated_package_layout
     from .selection import enumeration_files
 
     rows = enumeration_files(ws, block["enumeration_id"])
     folder = block.get("folder") or ""
     chosen = [(i.get("path") or "").strip("/") for i in block.get("items") or []]
     paths = [r.get("path") for r in rows]
+    label = block.get("label") or ""
+    layout = dated_package_layout({"members": rows, "package_format": block.get("package_format")}, label)
+    package_folder, destinations = layout or (label or None, None)
     out = []
     for row in rows:
         rooted = "/".join(p for p in (folder, row.get("path") or "") if p)
         out.append({"package_id": block.get("selection_id"), "member_id": row["unit_id"], "source_path": rooted,
                     "source_uri": row.get("uri"), "size": (row.get("payload") or {}).get("size"),
                     "dependent": not any(rooted == c or rooted.startswith(c + "/") for c in chosen),
-                    "container_relative_path": container_path(row.get("path"), paths, block.get("label") or None)})
+                    "container_relative_path": _placement_path(row.get("path"), paths, package_folder, destinations)})
     return out
 
 

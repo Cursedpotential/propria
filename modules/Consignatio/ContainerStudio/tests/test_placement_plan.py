@@ -212,15 +212,16 @@ def test_package_scope_plans_only_the_approved_packages():
         build_plan(bundle, "fixture", volume(), [], package_ids=["not-here"])
 
 
-def test_package_folder_is_the_package_name_with_an_id_suffix_only_on_a_clash():
+def test_package_folder_requires_a_distinct_name():
     from propria_containerkit.naming import package_folder_name
 
-    assert package_folder_name("SMS-KK-8102689630-021825", "pkg_0123456789ab", set()) == "SMS-KK-8102689630-021825"
-    assert package_folder_name("notes", "pkg_0123456789ab", {"NOTES", "other"}) == "notes__pkg_01234567"
-    assert package_folder_name("chat 1", "pkg_0123456789ab", set(),
+    assert package_folder_name("SMS-KK-8102689630-021825", set()) == "SMS-KK-8102689630-021825"
+    with pytest.raises(MembershipError, match="unavailable"):
+        package_folder_name("notes", {"NOTES", "other"})
+    assert package_folder_name("chat 1", set(),
                                "chatgpt/mattsalem85") == "chatgpt/mattsalem85/chat_1"
     with pytest.raises(MembershipError):
-        package_folder_name("...", "pkg_0123456789ab", set())
+        package_folder_name("...", set())
 
 
 def test_ai_chat_service_and_account_come_from_the_package():
