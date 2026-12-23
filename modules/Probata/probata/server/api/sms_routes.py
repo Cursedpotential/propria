@@ -957,7 +957,10 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(409, "The backup's Cell no longer exists")
         holder = HOLDER_BY_CELL.get(head["label"])
         index["holder"] = holder
-        if holder == "matt":
+        return await current_decisions(index)
+
+    async def current_decisions(index: dict) -> dict:
+        if index["holder"] == "matt":
             rows, = await _sql("SELECT thread_key, decision FROM sms_thread_decision")
             decisions = {row["thread_key"]: row["decision"] for row in rows}
             index["keep_total"] = sum(value == "keep" for value in decisions.values())
@@ -995,7 +998,7 @@ def register_sms_routes(app: FastAPI) -> None:
         raise HTTPException(409, "Repair needs a new verified revision in this Package")
 
     @app.post("/v1/sms/sources/{source_id}/process", tags=["sms"], summary="Process one backup: cache it and list its threads")
-    async def process_source(source_id: str, body: ProcessRequest | None = None) -> Any:
+    async def process_source(source_id: str, http_request: Request, body: ProcessRequest | None = None) -> Any:
         """Process the current vault revision and publish its verified thread index."""
         pin = await _pinned(app, source_id)
         if body is None:
@@ -1016,14 +1019,14 @@ def register_sms_routes(app: FastAPI) -> None:
             if not result["pending_review"]:
                 result["export"] = await submit_copy(RunRequest(
                     source_id=source_id, cell_id=pin.cell_id, reviewed_version=pin.version, use_kept_threads=True,
-                ), pin, index)
+                ), pin, index, http_request)
         return result
 
     def undecided(index: dict) -> int:
         return sum(t["decision"] == "review" for t in index["threads"])
 
     @app.post("/v1/sms/runs", status_code=202, tags=["sms"], summary="Copy chosen threads to a new run (Send to Surreal)")
-    async def start_run(body: RunRequest) -> Any:
+    async def start_run(body: RunRequest, request: Request) -> Any:
         """Returns {run_id, status, counts, tables}. The copy runs on as workflow <run_id>; GET the run for status and final counts."""
         if body.use_kept_threads == bool(body.thread_keys):
             raise HTTPException(422, "Provide thread_keys or use_kept_threads, exactly one")
@@ -1032,9 +1035,9 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(409, "Backup changed. Reload and review the current version.")
         if body.cell_id != pin.cell_id:
             raise HTTPException(409, "The backup belongs to a different Cell")
-        return await submit_copy(body, pin, await reviewed_index(pin))
+        return await submit_copy(body, pin, await reviewed_index(pin), request)
 
-    async def submit_copy(body: RunRequest, pin: PinnedBackup, index: dict) -> Any:
+    async def submit_copy(body: RunRequest, pin: PinnedBackup, index: dict, http_request: Request) -> Any:
         if await _known_failed_lint(pin):
             raise HTTPException(409, "Process this backup's repair before copying threads")
         holder = index["holder"]
@@ -1049,6 +1052,9 @@ def register_sms_routes(app: FastAPI) -> None:
                                                          "source_store": pin.store}
         if holder:
             request["backup_holder"] = holder
+        if body.use_kept_threads:
+            from server.api.cell_routes import owner
+            request["cleanup_actor"] = owner(http_request).subject
         return await _workflow(NAMES["start_workflow"], request, int(_setting("SMSRAW_COPY_SECONDS")),
                                timeout=float(NAMES["prepare_seconds"]))
 
@@ -1255,6 +1261,56 @@ def register_sms_routes(app: FastAPI) -> None:
             addresses = [_source_address(key, scheme, bucket) for scheme, bucket in sorted(stores)]
             where = f" WHERE vault_source.key = {json.dumps(key)} OR source_b2_address IN {json.dumps(addresses)}"
         return {"items": (await _sql(f"SELECT * OMIT id FROM run{where} ORDER BY created_at DESC;"))[0]}
+
+    @app.post("/v1/sms/runs/{run_id}/retire-duplicate", tags=["sms"])
+    async def retire_duplicate(run_id: str, source_id: str, request: Request, apply: bool = False):
+        """Backfill through the same file worker as a new reviewed export."""
+        from server.api.cell_routes import owner
+
+        actor = owner(request).subject
+        pin = await _pinned(app, source_id)
+        return await _worker_info("retire_duplicate", pin, query=_run_id(run_id),
+                                  actor=actor, apply=apply)
+
+    @app.post("/v1/sms/runs/{run_id}/duplicate-receipt", include_in_schema=False)
+    async def duplicate_receipt(run_id: str, request: Request):
+        """File worker callback. Do not dispatch nested activities on its own queue."""
+        from propria_containerkit.documents import APPROVER
+        from propria_containerkit.membership import MembershipStore
+        from server.api.vault_worker import require_worker
+        from server.api.sms_duplicates import assess
+
+        require_worker(request)
+        rid = _run_id(run_id)
+        body = await request.json()
+        pin = await _placed_source(_placement_service(app), body["key"])
+        if pin.proof != body["pin"] or not body["actor"]:
+            raise HTTPException(409, "Backup changed during retirement")
+        index = body["index"]
+        if index.get("schema") != "propria.sms-threads/v1" or index.get("source") not in (
+                pin.address + "@" + pin.version, "@".join(pin.original) if pin.original else ""):
+            raise HTTPException(409, "Thread index does not match the original")
+        index["holder"] = pin.proof["holder"]
+        reason = await assess(pin, rid, await current_decisions(index), RAW_TABLE, _sql)
+        if reason:
+            return {"retired": False, "reason": reason}
+        pid = pin.proof["package"]
+        workspace = _placement_service(app).workspace
+        store = MembershipStore(workspace)
+        head = await run_in_threadpool(store._head, pin.cell_id)
+        saved = body.get("receipt")
+        if not saved:
+            return {"eligible": True, "revision": head["membership_revision"], "package": pid}
+        if saved.get("operation") != "duplicate-" + rid or not saved.get("directory_id"):
+            raise HTTPException(409, "Missing recovery folder receipt")
+        command = {"request_key": "sms-duplicate-" + rid,
+                   "expected_membership_revision": body["revision"],
+                   "edits": [{"operation": "remove_package", "package_id": pid}]}
+        await run_in_threadpool(store.edit, pin.cell_id, command, actor=body["actor"], approved_by=APPROVER)
+        _, _, packages = await run_in_threadpool(store.snapshot, pin.cell_id)
+        if pid in packages:
+            raise HTTPException(409, "Package removal not verified")
+        return {"retired": True, "package": pid, "receipt": saved}
 
     @app.get("/v1/sms/runs/{run_id}", tags=["sms"], summary="One run")
     async def get_run(run_id: str) -> Any:
