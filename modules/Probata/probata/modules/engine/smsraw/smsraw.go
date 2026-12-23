@@ -222,6 +222,7 @@ type Started struct {
 
 // Prepared is a run ready to copy: what POST /runs answers, plus the source key and the copy options (which carry the cell).
 type Prepared struct {
+	CleanupActor   string          `json:"cleanup_actor,omitempty"`
 	Started        Started         `json:"started"`
 	Key            string          `json:"key"`
 	ReadKey        string          `json:"read_key,omitempty"`
@@ -263,6 +264,8 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	extra := map[string]interface{}{"cell_id": r.CellID, "source_b2_version_id": r.VersionID}
 	if r.SourceStore != nil && r.SourceStore.Pin != nil {
 		extra["vault_source"] = r.SourceStore.Pin
+		extra["package_dir"] = path.Base(path.Dir(key)) + "/"
+		extra["source_file_size"] = r.SourceSize
 	}
 	if readKey != key {
 		extra["source_read_key"] = readKey
@@ -278,7 +281,7 @@ func (s *Service) Prepare(r StartRequest) (*Prepared, error) {
 	if readKey != key {
 		preparedReadKey = readKey
 	}
-	return &Prepared{Key: key, ReadKey: preparedReadKey, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, SourceStore: r.SourceStore, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
+	return &Prepared{Key: key, ReadKey: preparedReadKey, VersionID: r.VersionID, Options: opts, UseKeptThreads: r.UseKeptThreads, CleanupActor: r.CleanupActor, SourceStore: r.SourceStore, Started: Started{RunID: run, Status: "running", Counts: map[string]int{"messages": 0, "attachments": 0},
 		Tables: []string{rawTable}}}, nil
 }
 
@@ -432,7 +435,10 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 			return fmt.Errorf("raw copy completed, but the SQLite cache could not be flushed: %w", err)
 		}
 		_, err := s.query(ctx, fmt.Sprintf("UPDATE type::record('run', %s) SET cache_flushed_at = time::now();", lit(p.Started.RunID)))
-		return err
+		if err != nil {
+			return err
+		}
+		return retireDuplicate(ctx, p)
 	}
 	p.Options.Threads = selected
 	p.Options.ArtifactWriter = s.artifactWriter(ctx, p.Key)
@@ -457,9 +463,18 @@ func (s *Service) Copy(ctx context.Context, p Prepared) error {
 		return err
 	}
 	if p.UseKeptThreads && summary.RowsAdded == 0 {
-		return nil
+		return retireDuplicate(ctx, p)
 	}
 	return s.normalizeKeptThreads(ctx, p.Started.RunID)
+}
+
+func retireDuplicate(ctx context.Context, p Prepared) error {
+	if p.CleanupActor == "" || !p.UseKeptThreads || p.SourceStore == nil || p.SourceStore.Pin == nil {
+		return nil
+	}
+	_, err := (vaultRequest{Action: "retire_duplicate", Query: p.Started.RunID, Pin: p.SourceStore.Pin,
+		Actor: p.CleanupActor, Apply: true}).metadata(ctx)
+	return err
 }
 
 func (s *Service) artifactWriter(ctx context.Context, sourceKey string) rawcopy.ArtifactWriter {
