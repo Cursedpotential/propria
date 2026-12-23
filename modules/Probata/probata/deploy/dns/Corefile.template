@@ -1,0 +1,26 @@
+# Internal zone - serves Tailscale clients via Tailscale IP
+${COREDNS_DOMAIN}:53 {
+    errors
+    file /int.mitechconsult.com.zone
+    reload 30s
+}
+
+# Public ACME challenge zone - serves Let's Encrypt validation
+${COREDNS_ACME_ZONE}:53 {
+    file /zones/${COREDNS_ACME_ZONE}.db
+    transfer {
+        # RFC 2136 dynamic updates for ACME client (lego/cert-manager)
+        key acme-updater {
+            algorithm hmac-sha256;
+            secret ${COREDNS_TSIG_SECRET};
+        }
+    }
+    reload 30s
+    log
+    errors
+}
+
+# DNS over TLS (port 853) - serves both zones over TLS
+.:853 {
+    tls /certs/server.crt /certs/server.key
+}

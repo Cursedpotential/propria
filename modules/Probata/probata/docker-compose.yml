@@ -1,0 +1,80 @@
+version: "3.8"
+
+services:
+  obot:
+    image: ghcr.io/obot-platform/obot:latest
+    container_name: obot
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Server configuration
+      OBOT_SERVER_HOSTNAME: "${OBOT_SERVER_HOSTNAME:?required}"
+      OBOT_SERVER_ENABLE_AUTHENTICATION: "true"
+      OBOT_BOOTSTRAP_TOKEN: "${OBOT_BOOTSTRAP_TOKEN:?required}"
+      OBOT_SERVER_DSN: "${OBOT_SERVER_DSN:?required}"
+      OBOT_SERVER_DATABASE_URL: "${OBOT_SERVER_DATABASE_URL:?required}"
+      OBOT_SERVER_LOG_LEVEL: "info"
+      OBOT_SERVER_METRICS_ENABLED: "true"
+      OBOT_SERVER_UI_ENABLED: "true"
+      OBOT_SERVER_API_DOCS_ENABLED: "true"
+      OBOT_SERVER_TRUSTED_PROXIES: "${OBOT_SERVER_TRUSTED_PROXIES:-100.64.0.0/10,fd7a:115c:a1e0::/48}"
+      OBOT_SERVER_CORS_ORIGINS: "${OBOT_SERVER_CORS_ORIGINS:?required}"
+      OBOT_SERVER_CORS_ALLOW_CREDENTIALS: "true"
+      OBOT_SERVER_CORS_ALLOWED_HEADERS: "Authorization,Content-Type,X-Request-ID,X-MCP-Resource"
+      OBOT_SERVER_CORS_ALLOWED_METHODS: "GET,POST,PUT,DELETE,OPTIONS"
+      OBOT_SERVER_CORS_MAX_AGE: "86400"
+      OBOT_SERVER_CORS_ALLOW_PRIVATE_NETWORK: "true"
+
+      # MCP Gateway
+      OBOT_SERVER_ENABLE_MCP_GATEWAY: "true"
+      OBOT_SERVER_MCPGATEWAY_UI_ENABLED: "true"
+      OBOT_SERVER_MCPGATEWAY_ADMIN_API_ENABLED: "true"
+      OBOT_SERVER_MCPGATEWAY_CATALOG_ENABLED: "true"
+      OBOT_SERVER_MCPGATEWAY_CATALOG_FILE: "/app/mcp-catalog.yml"
+
+      # LLM Gateway
+      OBOT_SERVER_ENABLE_LLM_GATEWAY: "true"
+
+      # Hosted MCP Servers
+      OBOT_SERVER_ENABLE_HOSTED_MCP: "true"
+      OBOT_SERVER_HOSTED_MCP_MAX_CONTAINERS: "100"
+      OBOT_SERVER_HOSTED_MCP_DEFAULT_CPU_LIMIT: "1"
+      OBOT_SERVER_HOSTED_MCP_DEFAULT_MEMORY_LIMIT: "512m"
+
+      # MCP Tunnels
+      OBOT_SERVER_ENABLE_TUNNELS: "true"
+      OBOT_SERVER_TUNNEL_PEER_TOKEN: "${OBOT_SERVER_TUNNEL_PEER_TOKEN:?required}"
+
+      # Claude Environments (disabled for now)
+      OBOT_SERVER_ENABLE_CLAUDE_ENVIRONMENTS: "false"
+
+      # Sentry (disabled for now)
+      OBOT_SERVER_ENABLE_SENTRY: "false"
+
+    volumes:
+      - obot-data:/data
+      - /var/run/docker.sock:/var/run/docker.sock
+
+    networks:
+      - probata
+      - public
+
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://localhost:8080/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+networks:
+  probata:
+    external: true
+    name: probata
+  public:
+    external: true
+    name: coolify
+
+volumes:
+  obot-data:
+    external: true

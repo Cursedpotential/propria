@@ -367,6 +367,16 @@ DEPLOYMENT_HOST = re.compile(
 TASK346_DNS_CONFIG_PATHS = {
     "modules/Probata/probata/deploy/dns/check_routes.py",
     "modules/Probata/probata/deploy/dns/route-targets.json",
+    "modules/Probata/probata/deploy/dns/.env.example",
+    "modules/Probata/probata/deploy/dns/Corefile.template",
+    "modules/Probata/probata/deploy/dns/deploy.sh",
+    "modules/Probata/probata/deploy/dns/docker-compose.yml",
+    "modules/Probata/probata/deploy/dns/zones/_acme-challenge.int.mitechconsult.com.db",
+    "modules/Probata/probata/deploy/obot/.env.example",
+    "modules/Probata/probata/deploy/obot/deploy.sh",
+    "modules/Probata/probata/deploy/obot/docker-compose.yml",
+    "docker-compose.yml",
+    "modules/Probata/probata/docker-compose.yml",
 }
 
 URL_DEFAULT = re.compile(
