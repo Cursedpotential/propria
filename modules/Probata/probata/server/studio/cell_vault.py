@@ -27,6 +27,17 @@ class CellVault:
         self._snapshots = {self.revision: (entries, packages)}
         self.included_associations = [m for m in entries if m["decision"] == "include"]
         self.members = {m["association_id"]: m.get("package_id") for m in self.included_associations}
+        store = MembershipStore(workspace)
+        self.store = store
+        self.head = head if head is not None else store._head(cell)
+        self.home = home_of(cell, stored_home_folder(self.head, cell))
+        self.revision = self.head["membership_revision"]
+        current = store.snapshot(cell, self.revision)
+        self._snapshots = {self.revision: current}
+        self._rollovers = {}
+        _, entries, _ = current
+        self.members = {m["association_id"]: m.get("package_id")
+                        for m in entries if m["decision"] == "include"}
         self.copies = {}
         self.latest = {}
         self.moves = {}
@@ -80,13 +91,97 @@ class CellVault:
         if not expected or not receipt or receipt.get("event") != "completed move":
             raise PinnedPreviewUnavailable("Package move is incomplete", 409)
         try:
-            self._check_move(receipt, expected)
+            revision = receipt["membership_revision"]
+            if revision != self.revision and not self._removal_only_rollover(receipt, package_id, expected):
+                raise ValueError("Membership changed outside removal-only revisions")
+            self._check_move(receipt, expected, allow_removal_rollover=revision != self.revision)
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise PinnedPreviewUnavailable("Package move does not match the current vault inventory", 409) from exc
         return receipt
 
     def _check_move(self, receipt, expected):
         if (receipt["contract"] != "studio.vault-move/v1"
+    def _snapshot(self, revision):
+        """Load an immutable membership snapshot once per revision during a bounded rollover check."""
+        if revision not in self._snapshots:
+            self._snapshots[revision] = self.store.snapshot(self.cell, revision)
+        return self._snapshots[revision]
+
+    @staticmethod
+    def _entries_by_package(entries):
+        grouped = {}
+        for entry in entries:
+            grouped.setdefault(entry.get("package_id"), []).append(entry)
+        return {package: sorted(rows, key=lambda row: row["association_id"])
+                for package, rows in grouped.items()}
+
+    def _removal_only_rollover(self, receipt, package_id, expected):
+        """Accept an older move only across contiguous pure package removals.
+
+        Each transition must preserve every retained package definition and every one of its complete membership
+        entries. The target package must exist unchanged in every intermediate revision, so remove-then-readd can
+        never make a receipt current again. Memoized snapshots prevent per-package duplicate history reads.
+        """
+        source_revision = receipt["membership_revision"]
+        cache_key = (package_id, source_revision, self.revision)
+        if cache_key in self._rollovers:
+            return self._rollovers[cache_key]
+        if (type(source_revision) is not int or source_revision < 1 or source_revision >= self.revision):
+            self._rollovers[cache_key] = False
+            return False
+
+        previous_header, previous_entries, previous_packages = self._snapshot(source_revision)
+        if previous_header["revision"] != source_revision:
+            self._rollovers[cache_key] = False
+            return False
+        if package_id not in previous_packages:
+            self._rollovers[cache_key] = False
+            return False
+        previous_grouped = self._entries_by_package(previous_entries)
+        baseline_entries = previous_grouped.get(package_id, [])
+        if {entry["association_id"] for entry in baseline_entries if entry["decision"] == "include"} != expected:
+            self._rollovers[cache_key] = False
+            return False
+        baseline_package = previous_packages[package_id]
+
+        for revision in range(source_revision + 1, self.revision + 1):
+            header, entries, packages = self._snapshot(revision)
+            if (header["revision"] != revision
+                    or header.get("parent_revision_id") != previous_header["unit_id"]):
+                self._rollovers[cache_key] = False
+                return False
+            if package_id not in packages or packages[package_id] != baseline_package:
+                self._rollovers[cache_key] = False
+                return False
+            if not set(packages).issubset(previous_packages):
+                self._rollovers[cache_key] = False
+                return False
+            if any(packages[pid] != previous_packages[pid] for pid in packages):
+                self._rollovers[cache_key] = False
+                return False
+
+            grouped = self._entries_by_package(entries)
+            # A removal-only step drops the removed package's rows. Every retained package and unowned association
+            # remains byte-for-byte equal as decoded JSON; changed pins, paths, decisions or IDs are rejected.
+            retained = set(packages)
+            for retained_package in retained:
+                if grouped.get(retained_package, []) != previous_grouped.get(retained_package, []):
+                    self._rollovers[cache_key] = False
+                    return False
+            if grouped.get(None, []) != previous_grouped.get(None, []):
+                self._rollovers[cache_key] = False
+                return False
+            if any(grouped.get(removed, []) for removed in set(previous_packages) - retained):
+                self._rollovers[cache_key] = False
+                return False
+            previous_header, previous_packages, previous_grouped = header, packages, grouped
+
+        self._rollovers[cache_key] = True
+        return True
+
+    def _check_move(self, receipt, expected, *, allow_removal_rollover=False):
+        if (receipt["contract"] != "studio.vault-move/v1"
+                or (not allow_removal_rollover and receipt["membership_revision"] != self.revision)
                 or not all(receipt[k] for k in ("library", "operation", "actor", "time", "commit"))):
             raise ValueError("Incomplete move")
         revision = receipt["membership_revision"]
