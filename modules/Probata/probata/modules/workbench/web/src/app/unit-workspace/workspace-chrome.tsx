@@ -164,6 +164,13 @@ export function WorkspaceRail({
         </WorkspaceSearchButton>
       );
     }
+    if (place === "search" && !active) {
+      return (
+        <WorkspaceSearchButton key={place} scope={current === "package" ? "external" : "file_system"}>
+          {body}
+        </WorkspaceSearchButton>
+      );
+    }
     return onSelect && place !== "search" && place !== "proposals" && place !== "sms" && place !== "workflow" ? (
       <button type="button" key={place} {...shared} onClick={() => onSelect(place)}>
         {body}
