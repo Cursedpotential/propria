@@ -175,6 +175,8 @@ class ProcessingInput:
             # The container's stored home folder: workers write derived output under it (Matt 2026-11-23 08:36).
             "home_folder": await self.home_folder(cid),
             "package_id": package_id,
+            # The completed manifest sits at <cell>/<package>/.PACK/manifest.json.
+            "package_folder": move["manifest"]["path"].split("/", 2)[2].rsplit("/", 2)[0],
             "membership_revision": selected["membership_revision"],
             "thread_identity": thread_identity,
             "members": members,

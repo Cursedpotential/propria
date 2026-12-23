@@ -189,6 +189,7 @@ class B2ContainerArtifact:
         relative_name: str = "native-rows.ndjson",
         area: str = "derived/elt",
         operation_ref: str | None = None,
+        package_folder: str | None = None,
         content_type: str = "application/x-ndjson",
     ):
         from propria_containerkit.listing import home_of
@@ -214,11 +215,13 @@ class B2ContainerArtifact:
         attempt = operation_ref or uuid4().hex
         if re.fullmatch(r"[A-Za-z0-9_-]{1,128}", attempt) is None:
             raise ValueError("Artifact operation reference is invalid")
-        self.key = (
-            home["prefix"]
-            + f"{area}/{package_id}/{generation_id}/{attempt}/"
-            + safe_key(relative_name)
+        if package_folder is not None and area != "extracted":
+            raise ValueError("Package-relative materialization is only for archive extraction")
+        directory = (
+            safe_key(package_folder) if package_folder is not None
+            else f"{area}/{package_id}/{generation_id}/{attempt}"
         )
+        self.key = f'{home["prefix"]}{directory}/{safe_key(relative_name)}'
         self.content_type = content_type
         self.buffer = bytearray()
         self.parts = []
