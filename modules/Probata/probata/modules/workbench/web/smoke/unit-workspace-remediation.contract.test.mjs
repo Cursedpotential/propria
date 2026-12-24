@@ -24,11 +24,16 @@ test("F1/F2: expanded Timeline/Claims rows use .pw-record-card (no nested .pw-ca
 
 test("F3: open('viewer') and WorkspaceRail preserve source-pinned readers and never call location.replace", () => {
   assert.match(pageTsx, /const messageSourceLinked = Boolean\(\s*native\.kind !== "none" \|\|/);
-  assert.match(pageTsx, /if\s*\(section === "viewer" && !messageSourceLinked\)/);
+  // Global message tables now open in-place, not via an external launcher.
+  // An explicit source pin must still use the exact source-specific reader.
+  assert.match(pageTsx, /section\.id === "viewer" && !messageSourceLinked \? \(\s*<TanStackMessageViewer selection=\{null\}/);
+  assert.match(pageTsx, /if \(selection\) \{[\s\S]*?<ContextMessageReader\s+selection=\{selection\}/);
+  assert.match(pageTsx, /section === "viewer" && raw\)[\s\S]*?<SourceMessagePreview selection=\{raw\}/);
+  assert.match(pageTsx, /void navigate\.push\(workspaceHref\(params, section\)\)/);
   assert.doesNotMatch(pageTsx, /window\.location\.replace\(/);
-  assert.match(pageTsx, /ArrowUpRight/);
-  assert.match(chromeTsx, /const externalMessages = place === "viewer" && !messageSourceLinked;/);
-  assert.match(chromeTsx, /ArrowUpRight/);
+  assert.match(pageTsx, /onSelect=\{\(place\) => \(place === "overview" \? backToCards\(\) : open\(place\)\)\}/);
+  assert.match(chromeTsx, /onClick=\{\(\) => onSelect\(place\)\}/);
+  assert.doesNotMatch(chromeTsx, /window\.location\.replace\(/);
 });
 
 test("F4/F6: Provenance/Native summaries have real Copy buttons, valid <dl> around lineage, and no inert glyphs or MediaSummary", () => {

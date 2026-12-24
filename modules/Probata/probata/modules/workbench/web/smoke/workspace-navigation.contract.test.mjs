@@ -138,3 +138,24 @@ test("legacy navigation retains its source and workflow state when native parame
   assert.equal(opened.get("view"), "metadata");
   for (const [key, value] of query) assert.equal(opened.get(key), value);
 });
+
+
+test("Messages open and return retain exact catalog and raw provider coordinates", () => {
+  const catalog = new URLSearchParams({
+    view: "reader", context_unit: "u1", occurrence: "o1", version: "v1", generation: "g1", record: "0",
+  });
+  const raw = new URLSearchParams({
+    raw_message_source: "fixture://source", root: "vault", key: "messages.xml", etag: "etag1",
+    source_version: "v1", bytes: "42",
+  });
+  for (const original of [catalog, raw]) {
+    const opened = queryFrom(workspaceHref(original, "viewer"));
+    const overview = queryFrom(workspaceHref(opened, null));
+    const reopened = queryFrom(workspaceHref(overview, "viewer"));
+    assert.equal(reopened.get("view"), "messages");
+    for (const [key, value] of original) {
+      if (key !== "view") assert.equal(reopened.get(key), value, key);
+    }
+  }
+  assert.equal(rawMessageSelection(queryFrom(workspaceHref(raw, "viewer")))?.provider_version_id, "v1");
+});

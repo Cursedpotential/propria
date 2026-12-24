@@ -484,8 +484,8 @@ function WorkspaceSession({
                     <div className="pw-chat-mount" ref={setExpandedChatHost} />
                   </section>
                 </div>
-              ) : section.id === "viewer" ? (
-                <TanStackMessageViewer selection={selection ?? null} />
+              ) : section.id === "viewer" && !messageSourceLinked ? (
+                <TanStackMessageViewer selection={null} />
               ) : section.id === "package" && native.kind === "none" ? (
                 <SourcesView active={expanded === "package"} />
               ) : (
@@ -691,9 +691,6 @@ function ExpandedModule(
         </div>
       );
     if (selection) {
-      if (section === "viewer") {
-        return <TanStackMessageViewer selection={selection} />;
-      }
       const rawStart = props.params.get("context_start"),
         start = rawStart === null ? undefined : Number(rawStart);
       return (
@@ -778,5 +775,8 @@ function ExpandedModule(
 /** Endpoint registry panel for workspace - shows all endpoints by category */
 function EndpointRegistryPanel() {
   return (
-    <div className="pw-module-content">      <EndpointRegistryCard />    </div>  );
+    <div className="pw-module-content">
+      <EndpointRegistryCard />
+    </div>
+  );
 }
