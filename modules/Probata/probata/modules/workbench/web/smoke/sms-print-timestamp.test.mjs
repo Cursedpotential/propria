@@ -15,6 +15,8 @@ const {
   printAttachmentLabel,
   printParticipants,
   printDateSpan,
+  printImageReadiness,
+  isPrintableImage,
 } = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
 
 test("prints the three-character Eastern weekday, date, and time", () => {
@@ -58,7 +60,7 @@ test("only explicitly flagged evidence preview renders source lineage", async ()
   assert.equal(evidencePrint(true), true);
   const page = await readFile(new URL("../src/app/sms/print-page.tsx", import.meta.url), "utf8");
   assert.match(page, /\{evidence\s*&&\s*\(?\s*<div className="text-xs break-all">\s*\{message\.id\}/);
-  assert.match(page, /part\.mime\?\.startsWith\("image\/"\)/);
+  assert.match(page, /isPrintableImage\(part\)/);
 });
 
 test("From/To use actual participants and device line only in the correct direction", () => {
@@ -89,4 +91,27 @@ test("print header uses actual min/max Eastern day, not creation timestamp", () 
     "Tue 8/26/2025 - Wed 8/27/2025"
   );
   assert.equal(printDateSpan([]), "Dates unavailable");
+});
+
+test("only streamable image previews gate normal print; each actual load or error settles readiness", () => {
+  const image = { mime: "image/png", href: "/media/fixture", streamable: true };
+  assert.equal(isPrintableImage(image), true);
+  assert.equal(isPrintableImage({ ...image, mime: "audio/mpeg" }), false);
+  assert.equal(isPrintableImage({ ...image, streamable: false }), false);
+  assert.deepEqual(printImageReadiness(["a", "b"], {}), { pending: ["a", "b"], failed: [], ready: false });
+  assert.deepEqual(printImageReadiness(["a", "b"], { a: "loaded" }), { pending: ["b"], failed: [], ready: false });
+  assert.deepEqual(printImageReadiness(["a", "b"], { a: "loaded", b: "failed" }), {
+    pending: [],
+    failed: ["b"],
+    ready: true,
+  });
+});
+test("print readiness requires actual loaded pixels and explicit omission before native print", async () => {
+  const page = await readFile(new URL("../src/app/sms/print-page.tsx", import.meta.url), "utf8");
+  assert.match(page, /disabled=\{!readiness\.ready\}/);
+  assert.match(page, /naturalWidth\s*>\s*0/);
+  assert.match(page, /Print without pending images/);
+  assert.match(page, /flushSync\(\(\)\s*=>\s*setOmittedImages/);
+  assert.match(page, /Retry failed images/);
+  assert.match(page, /not included: preview still loading/);
 });

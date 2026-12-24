@@ -150,3 +150,13 @@ export function printDateSpan(messages: readonly { date?: string | null }[]): st
   const end = label(last);
   return start === end ? start : `${start} - ${end}`;
 }
+
+export type PrintImageState = "loaded" | "failed";
+export function isPrintableImage(part: { mime?: string; href?: string; streamable?: boolean }): boolean {
+  return !!part.href && !!part.streamable && !!part.mime?.startsWith("image/");
+}
+export function printImageReadiness(expected: readonly string[], settled: Readonly<Record<string, PrintImageState>>) {
+  const pending = expected.filter((key) => settled[key] === undefined);
+  const failed = expected.filter((key) => settled[key] === "failed");
+  return { pending, failed, ready: pending.length === 0 };
+}

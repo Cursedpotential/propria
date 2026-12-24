@@ -347,3 +347,15 @@
     width: auto;
   }
 }
+
+/* Native printing via the browser also must not silently include a blank pending image. */
+.print-image-pending {
+  display: block;
+  font-size: 9pt;
+  color: #555;
+}
+@media print {
+  .print-message-media[data-preview-state="pending"] img {
+    display: none;
+  }
+}
