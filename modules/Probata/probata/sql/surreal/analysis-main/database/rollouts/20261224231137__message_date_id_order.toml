@@ -1,0 +1,104 @@
+id = "20261224231137__message_date_id_order"
+name = "message_date_id_order"
+source_schema_hash = "89444dc650ec1262b13c0645d7c9389dc040cf419b937ca8c46e382c475c7a8f"
+target_schema_hash = "2d1b4baa4ec98a4cae40a465c967c4550279c42a3ff606dbc0b118b2d7fd7bf4"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_message_date_id_absent"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR TABLE message).indexes.message_date_id = NONE;"
+expect = "true"
+
+[[steps]]
+id = "build_message_date_id"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/message_date_id.surql"
+hash = "5327d75d9233f350f6ff4de9053f358541f4c6b7f3840dd4689c11b2158f4093"
+
+[[steps]]
+id = "wait_message_date_id"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { SLEEP 10s; };
+LET $state = INFO FOR INDEX message_date_id ON message;
+IF $state.building.status != 'ready' { THROW 'message_date_id index did not become ready; inspect its status before resuming' };
+'''
+
+[[steps]]
+id = "assert_message_date_id_ready"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR INDEX message_date_id ON message).building.status = 'ready' AND string::contains((INFO FOR TABLE message).indexes.message_date_id, 'FIELDS date, id');"
+expect = "true"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_date_id"

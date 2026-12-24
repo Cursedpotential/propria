@@ -29228,6 +29228,14 @@
     {
       "kind": "index",
       "scope": "message",
+      "name": "message_date_id",
+      "source_path": "schema/tables/message_date_id.surql",
+      "statement_hash": "e4c316fd3776abf8bf60a605174162fa77b24436496017a9dec41d9cc2869d4f",
+      "file_hash": "fed80bf5427ac87211efeb110f61d92f7fd7190739fb203c52323b0954ff02aa"
+    },
+    {
+      "kind": "index",
+      "scope": "message",
       "name": "message_raw_link",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "8888185c879af971807e5ea7532bb9c6ddca8712cef8a181cfb43e7dbd983dc1",

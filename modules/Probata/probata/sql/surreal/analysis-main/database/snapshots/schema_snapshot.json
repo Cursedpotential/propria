@@ -362,6 +362,10 @@
       "hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
+      "path": "schema/tables/message_date_id.surql",
+      "hash": "fed80bf5427ac87211efeb110f61d92f7fd7190739fb203c52323b0954ff02aa"
+    },
+    {
       "path": "schema/tables/message_embedding_budget.surql",
       "hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
     },
