@@ -246,6 +246,14 @@ async def _attach_original_evidence(app: FastAPI, items: list[dict[str, Any]]) -
         item["raw_record"] = original
 
 
+def _export_contact_name(item: dict[str, Any], names: dict[str, str]) -> str | None:
+    """Retain the reader's explicit annotation/name and native sender before any thread label."""
+    return ((item.get("annotation") or {}).get("display_name")
+            or (item.get("annotation") or {}).get("contact_name")
+            or item.get("contact_name") or item.get("sender")
+            or names.get(_message_thread(item) or ""))
+
+
 async def _thread_names(table: str, items: list[dict[str, Any]]) -> dict[str, str]:
     """One contact label per thread id (normalized) or thread key (raw)."""
     if table == NORMALIZED_MESSAGE_TABLE:
@@ -351,7 +359,7 @@ def register_sms_export_routes(app: FastAPI) -> None:
                 group_names = await _thread_names(group.table, part)
                 for item in part:
                     item["table"] = group.table
-                    item["contact_name"] = group_names.get(_message_thread(item) or "")
+                    item["contact_name"] = _export_contact_name(item, group_names)
                 names.update(group_names)
                 items.extend(part)
             if len({item["id"] for item in items}) != len(items):
@@ -362,7 +370,7 @@ def register_sms_export_routes(app: FastAPI) -> None:
             names = await _thread_names(body.table, items)
             for item in items:
                 item["table"] = body.table
-                item["contact_name"] = names.get(_message_thread(item) or "")
+                item["contact_name"] = _export_contact_name(item, names)
         if not items:
             raise HTTPException(422, "Nothing selected")
         if body.evidence:
