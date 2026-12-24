@@ -22,7 +22,8 @@ export type WorkspaceSection =
   | "claims"
   | "workflow"
   | "media"
-  | "document";
+  | "document"
+  | "endpoints";
 
 const sectionViews: Record<WorkspaceSection, string> = {
   package: "units",
@@ -39,6 +40,7 @@ const sectionViews: Record<WorkspaceSection, string> = {
   workflow: "process",
   media: "media",
   document: "reader",
+  endpoints: "endpoints",
 };
 const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"];
 

@@ -7,6 +7,7 @@ import {
   Clock3,
   FileText,
   GitBranch,
+  Globe,
   Layers3,
   Lightbulb,
   Link2,
@@ -100,6 +101,13 @@ export const sections: WorkspaceCard[] = [
     icon: Video,
     detail: "Read recordings alongside generated and corrected transcripts.",
   },
+  {
+    id: "endpoints",
+    title: "Endpoint Registry",
+    compact: "Endpoints",
+    icon: Globe,
+    detail: "Complete inventory of all endpoints, connections, pipes, databases, ports, and internal addresses.",
+  },
 ];
 export const documentSection: WorkspaceCard = {
   id: "document",
@@ -123,13 +131,14 @@ export const navLabels: Partial<Record<WorkspaceSection, string>> = {
   claims: "Claims",
   workflow: "Activity",
   media: "Media",
+  endpoints: "Endpoints",
 };
 export const navigationSections = [...sections.slice(0, 4), contextSection, ...sections.slice(4)];
 
 /** Visual groups for the left rail (preserving settled section labels per the Dec 10 delivery plan). */
-export const railGroups: Array<{ label: string; ids: (WorkspaceSection | "sms" | "proposals" | "search")[] }> = [
+export const railGroups: Array<{ label: string; ids: (WorkspaceSection | "sms" | "proposals" | "search" | "endpoints")[] }> = [
   { label: "Messages", ids: ["sms", "viewer", "proposals"] },
   { label: "Sources & Readers", ids: ["package", "context", "media"] },
   { label: "Analysis", ids: ["chunks", "timeline", "geo", "graph", "claims", "chat"] },
-  { label: "Operations", ids: ["workflow", "search"] },
+  { label: "Operations", ids: ["workflow", "search", "endpoints"] },
 ];

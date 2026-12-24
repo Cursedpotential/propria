@@ -1,6 +1,11 @@
-FROM coredns/coredns:1.12.0
-COPY Corefile /Corefile
-COPY int.mitechconsult.com.zone /int.mitechconsult.com.zone
-COPY zones /zones
-COPY certs /certs
-CMD ["-conf", "/Corefile"]
+FROM technitium/dns-server:latest
+
+# Technitium is configured through its web UI (port 5380)
+# Zone data and settings persist in /data volume
+# No Corefile needed - configuration is managed via the Technitium admin interface
+
+VOLUME ["/data"]
+
+EXPOSE 53/tcp 53/udp 853/tcp 5380/tcp
+
+CMD []

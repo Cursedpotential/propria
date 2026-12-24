@@ -90,6 +90,7 @@ const mobileTree = mobileRoute.addChildren([
   mobileChild("search", () => import("@/app/m/search-page")),
   mobileChild("review", () => import("@/app/m/review-page")),
   mobileChild("review/$handle", () => import("@/app/m/review-detail-page")),
+  mobileChild("endpoints", () => import("@/app/m/endpoints-page")),
 ]);
 
 const desktopTree = desktopRoute.addChildren([

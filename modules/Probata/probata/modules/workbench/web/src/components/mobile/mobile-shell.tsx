@@ -3,7 +3,7 @@
 // Step 5 of the six steps (Preview). Read-only except the existing Review decision.
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { Outlet } from "@tanstack/react-router";
-import { ClipboardCheck, Inbox, Phone, Search } from "lucide-react";
+import { ClipboardCheck, Inbox, Phone, Search, Globe } from "lucide-react";
 
 import { CaseHeader } from "@/components/mobile/case-header";
 import { importedApi } from "@/lib/imported-client";
@@ -26,6 +26,7 @@ const TABS = [
   },
   { href: "/m/search", match: (path: string) => path.startsWith("/m/search"), label: "Search", Icon: Search },
   { href: "/m/review", match: (path: string) => path.startsWith("/m/review"), label: "Review", Icon: ClipboardCheck },
+  { href: "/m/endpoints", match: (path: string) => path.startsWith("/m/endpoints"), label: "Endpoints", Icon: Globe },
 ] as const;
 
 function TabBar() {
@@ -39,7 +40,7 @@ function TabBar() {
   return (
     <nav
       aria-label="Sections"
-      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 border-t border-pw-border-subtle bg-pw-surface pb-[env(safe-area-inset-bottom)]"
+      className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-pw-border-subtle bg-pw-surface pb-[env(safe-area-inset-bottom)]"
     >
       {TABS.map(({ href, match, label, Icon }) => {
         const active = match(path);

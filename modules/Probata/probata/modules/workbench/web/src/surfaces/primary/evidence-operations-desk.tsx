@@ -8,6 +8,7 @@ import { AppLink } from "@/lib/router-compat";
 import { getHealth, listFiles, listFlags, listRuns } from "@/lib/api-client";
 import { useFixedCase } from "@/lib/fixed-case-context";
 import type { RunSummary } from "@/lib/shared/types";
+import { EndpointRegistryCard } from "@/components/endpoint-registry/EndpointRegistryCard";
 
 interface DeskSnapshot {
   staged: number;
@@ -263,6 +264,8 @@ export function EvidenceOperationsDesk() {
           </div>
         </div>
       </section>
+
+      <section className="mt-6" aria-label="Endpoint registry">        <EndpointRegistryCard />      </section>
     </div>
   );
 }

@@ -1,28 +1,32 @@
 version: "3.8"
 
 services:
-  coredns:
-    image: coredns/coredns:1.12.0
-    container_name: coredns-public
+  technitium:
+    image: technitium/dns-server:latest
+    container_name: dns-technitium
     restart: unless-stopped
     cap_add:
       - NET_BIND_SERVICE
     volumes:
-      - ./Corefile:/Corefile
-      - ./int.mitechconsult.com.zone:/int.mitechconsult.com.zone
-      - ./zones:/zones
+      - ./data:/data
       - ./certs:/certs:ro
     ports:
-      # Public DNS (UDP/TCP 53)
-      - "53:53/udp"
-      - "53:53/tcp"
-      # DoT (port 853)
-      - "853:853/tcp"
+      # Alternate ports for parallel run with CoreDNS
+      # Production ports 53/853/5380 used after cutover
+      - "5353:5353/tcp"
+      - "5353:5353/udp"
+      - "8535:8535/tcp"
+      - "5381:5381/tcp"
     networks:
       - public
+    environment:
+      - TECHNITIUM_HTTP_PORT=5381
+      - TECHNITIUM_DNS_PORT=5353
+      - TECHNITIUM_DOT_PORT=8535
+      - TECHNITIUM_DATA_PATH=/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "coredns", "-plugins"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5381/"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -32,4 +36,3 @@ networks:
   public:
     external: true
     name: coolify
-
