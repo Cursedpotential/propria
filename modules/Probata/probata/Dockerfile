@@ -12,15 +12,6 @@ RUN npm ci --no-audit --no-fund
 COPY modules/workbench/web/ ./
 RUN npm run build
 
-# SBV's actual Messages view, served on the same host as the Platform API.
-FROM node:22-alpine AS sbvbuild
-WORKDIR /src/modules/forks/sbv/frontend
-COPY modules/forks/sbv/frontend/package.json modules/forks/sbv/frontend/package-lock.json ./
-RUN npm ci --no-audit --no-fund
-COPY modules/forks/sbv/frontend/ ./
-COPY modules/workbench/web/src/donors/dremio/ /src/modules/workbench/web/src/donors/dremio/
-RUN npm run build -- --base=/sbv/
-
 FROM golang:1.26-bookworm AS chatsbuild
 WORKDIR /src/modules/engine
 COPY modules/engine/go.mod modules/engine/go.sum ./
@@ -77,7 +68,6 @@ COPY . .
 COPY --from=webbuild /web/dist /app/static
 COPY --from=chatsbuild /out/chat-history /usr/local/bin/chat-history
 COPY --from=chatsbuild /out/proffer-history /usr/local/bin/proffer-history
-COPY --from=sbvbuild /src/modules/forks/sbv/frontend/dist /app/sbv-static
 # Container Studio kit (propria_containerkit), imported as a library by server/studio (plan D9).
 # It lives in modules/Consignatio/ContainerStudio, outside this build context, so deploy/exec.yaml
 # passes it as the named build context "containerstudio". Its runtime deps are pinned in requirements.txt.

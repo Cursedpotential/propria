@@ -8,14 +8,6 @@
  */
 import type { ContextSelection } from "./context-reader-client";
 
-/** Open the same-origin table reader without a backup, run or review selection. */
-export function messageTablesHref(container?: string, table?: string | null): string {
-  const query = new URLSearchParams();
-  if (container) query.set("container", container);
-  if (table) query.set("table", table);
-  return query.size ? "/sbv/?" + query : "/sbv/";
-}
-
 /** The tailnet address the viewer is served on today (ovh-app, tool-runtime). */
 export const DEFAULT_SBV_WEB_ORIGIN = "http://100.72.169.40:8085";
 
