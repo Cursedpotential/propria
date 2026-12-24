@@ -20,7 +20,7 @@ def main():
     tables = (viewer / "PlatformMessages.jsx").read_text(encoding="utf-8")
     if (tables.count("<MessageThread ") != 2 or "messagesUrl=" not in tables or "timelineUrl=" not in tables
             or reader.count("axios.get(timelineUrl || messagesUrl,") != 1
-            or any(reader.count(f">{label}</button>") != 1 for label in ("First", "Previous", "Next", "Last"))):
+            or any(reader.count(f'aria-label="{label} page"') != 1 for label in ("First", "Previous", "Next", "Last"))):
         raise SystemExit("RAW and normalized messages must use one page request and one pager")
     for source in viewer.rglob("*.jsx"):
         if "import.meta.env.VITE_API_URL" in source.read_text(encoding="utf-8"):
