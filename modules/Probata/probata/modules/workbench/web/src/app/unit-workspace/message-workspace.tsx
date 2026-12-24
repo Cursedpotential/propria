@@ -196,7 +196,7 @@ function NavigationPanel({items, selected, choose, close}: {items:Conversation[]
   const filtered=items.filter(item=>!search||`${item.contact_name||""} ${item.address}`.toLowerCase().includes(search.toLowerCase()));
   return <><div className="mw-panel-head"><strong>Conversations</strong><Control onClick={close}>Hide</Control></div><div className="mw-panel-content"><input aria-label="Find conversation" placeholder="Find conversation" value={search} onChange={event=>setSearch(event.target.value)} className="mw-control"/><div className="mw-nav-list"><button type="button" aria-pressed={!selected} onClick={()=>choose("")}>All conversations</button>{filtered.map(item=><button type="button" key={item.address} aria-pressed={selected===item.address} onClick={()=>choose(item.address)} title={item.address}>{item.contact_name||item.address} <small>({item.message_count})</small></button>)}</div>{!filtered.length&&<p>No conversations found.</p>}</div></>;
 }
-type ImportReceipt={status:string;result?:{package?:string;native?:{added:number;already_present:number;normalized:number}};failure?:string;task?:{format?:string}};
+type ImportReceipt={run_id:string;status:string;pending_activities?:{activity_type:string}[];result?:{package?:string;native?:{added:number;already_present:number;normalized:number}};failure?:string;task?:{format?:string}};
 function ImportReceipts() {
   const [items,setItems]=useState<ImportReceipt[]>([]);
   const [state,setState]=useState("Connecting");
@@ -213,7 +213,9 @@ function ImportReceipts() {
     visibility();document.addEventListener("visibilitychange",visibility);
     return()=>{disconnect();document.removeEventListener("visibilitychange",visibility);};
   },[]);
-  return <details className="mw-pop"><summary className="mw-control">Imports Â· {state==="Live"?items.filter(item=>item.status==="running").length+" running":state}</summary><div className="mw-pop-panel">{items.map((item,index)=><div key={index}><strong>{item.result?.package||item.task?.format||"Message import"}</strong><p>{item.status} {item.result?.native?`Â· ${item.result.native.added} RAW Â· ${item.result.native.already_present} duplicates Â· ${item.result.native.normalized} normalized`:item.failure||""}</p></div>)}{!items.length&&<p>No recent receipts.</p>}</div></details>;
+  const running=items.filter(item=>item.status==="running").length;
+  const failed=items.filter(item=>!["running","completed"].includes(item.status)).length;
+  return <details className="mw-pop"><summary className="mw-control">Imports Â· {state==="Live"?running?`${running} running`:items[0]?.status||"Idle":state}</summary><div className="mw-pop-panel">{failed>0&&<strong>{failed} failed</strong>}{items.map(item=><div key={item.run_id}><strong>{item.result?.package||item.task?.format||"Message import"}</strong><p>{item.status} {item.result?.native?`Â· ${item.result.native.added} RAW Â· ${item.result.native.already_present} duplicates Â· ${item.result.native.normalized} normalized`:item.failure||item.pending_activities?.[0]?.activity_type||""}</p></div>)}{!items.length&&<p>No recent receipts.</p>}</div></details>;
 }
 
 // One reactive in-memory collection for the bounded current query window.
