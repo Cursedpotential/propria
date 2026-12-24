@@ -58,6 +58,7 @@ from server.api.sms_routes import (
     _raw_conversation_names,
     _raw_caller_id_aliases,
     _raw_thread_keys,
+    _blocked_caller_target,
     _timeline_items,
 )
 
@@ -429,10 +430,18 @@ def _html_message_time(value: Any) -> str:
 
 
 def _print_phone(value: Any) -> str:
+    if suppressed := _blocked_caller_target(value):
+        return suppressed[2:]
     if not isinstance(value, str) or not re.fullmatch(r"\+?[0-9 ().-]+", value.strip()):
         return ""
     value = value.strip()
     digits = re.sub(r"[^0-9]", "", value)
+    # Only presentation of valid NANP numbers changes. Raw/JSON/CSV/SQLite
+    # and evidence retain the exact source dial string.
+    if (len(digits) == 11 and digits.startswith("1")) or (len(digits) == 10 and not value.startswith("+")):
+        local = digits[-10:]
+        if re.fullmatch(r"[2-9][0-9]{2}[2-9][0-9]{6}", local):
+            return local
     if value.startswith("+"):
         return value if 7 <= len(digits) <= 15 else ""
     return value if len(digits) == 10 or (len(digits) == 11 and digits.startswith("1")) else ""

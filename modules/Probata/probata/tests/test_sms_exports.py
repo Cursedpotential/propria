@@ -162,10 +162,10 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
             elif fmt == "html":
                 assert "&lt;b&gt;sample&lt;/b&gt;" in download.text and "<b>sample</b>" not in download.text
                 assert '<time datetime="2026-01-01T00:00:00Z">Wed 12/31/2025 7:00 PM</time>' in download.text
-                assert "Fixture Person" in download.text and "+15555550100" in download.text
+                assert "Fixture Person" in download.text and "5555550100" in download.text and "+15555550100" not in download.text
                 assert "Received" in download.text and "1 attachment" in download.text
                 assert 'class="received"' in download.text and "2 messages" in download.text
-                assert "<dt>From</dt><dd>Fixture Person (+15555550100)</dd>" in download.text
+                assert "<dt>From</dt><dd>Fixture Person (5555550100)</dd>" in download.text
                 assert "<dt>To</dt><dd>Unknown</dd>" in download.text
                 for internal in ("sms_raw:first", "message:projection", "v1", "raw note", "projection note",
                                  "internal-media-id", "abcdef0123456789abcdef0123456789", "/hidden/source"):
@@ -204,7 +204,7 @@ def test_standard_html_metadata_omits_internal_labels_and_facebook_ids():
         "annotation": {"display_name": "Human Name", "contact_id": "person:other"},
     })
     assert name == "Human Name"
-    assert ("From", "Human Name (+1 (555) 555-0100)") in fields
+    assert ("From", "Human Name (5555550100)") in fields
     assert ("To", "Unknown") in fields
 
 def test_standard_html_party_roles_do_not_guess_owner():
@@ -213,12 +213,18 @@ def test_standard_html_party_roles_do_not_guess_owner():
         "device_line": "+15555550101", "addresses": ["+15555550102"]
     })
     assert name == "Peer Name"
-    assert ("From", "+15555550101") in fields
-    assert ("To", "Peer Name (+15555550102)") in fields
+    assert ("From", "5555550101") in fields
+    assert ("To", "Peer Name (5555550102)") in fields
     _, fields = sms_export._standard_html_metadata({
         "table": "sms_raw", "direction": "received", "sender": "Actual Sender",
         "contact_name": "Group Name", "device_line": "+15555550101",
         "sender_number": "+15555550103"
     })
-    assert ("From", "Actual Sender (+15555550103)") in fields
-    assert ("To", "+15555550101") in fields
+    assert ("From", "Actual Sender (5555550103)") in fields
+    assert ("To", "5555550101") in fields
+
+def test_standard_phone_display_only_formats_valid_nanp_and_explicit_blocked_dial():
+    assert sms_export._print_phone("+1 (555) 555-0100") == "5555550100"
+    assert sms_export._print_phone("*6715555550100") == "5555550100"
+    assert sms_export._print_phone("+447700900001") == "+447700900001"
+    assert sms_export._print_phone("675555550100") == ""
