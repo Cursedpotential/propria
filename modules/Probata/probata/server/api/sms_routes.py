@@ -95,7 +95,7 @@ NORMALIZED_TIMELINE_COLUMNS = (
     "device.model_name ?? raw.device_name ?? device.native_key AS device_name, "
     "raw.address ?? raw.metadata.telephone ?? raw.thread_key AS counterpart, "
     "raw.sender_number ?? (IF direction = 'received' { "
-    "(raw.addrs.filter(|$a: any| $a.type = '137'))[0].address ?? raw.metadata.telephone ?? raw.address "
+    "((raw.addrs ?? []).filter(|$a: any| $a.type = '137'))[0].address ?? raw.metadata.telephone ?? raw.address "
     "} ELSE { NONE }) AS sender_number, "
     "raw.contact_name AS native_contact_name, thread.counterparts.name AS counterpart_names, "
     "raw AS source_record, raw.source_position ?? raw.source.pos ?? raw.ordinal AS source_position, "
