@@ -164,6 +164,9 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
                 assert '<time datetime="2026-01-01T00:00:00Z">Wed 12/31/2025 7:00 PM</time>' in download.text
                 assert "Fixture Person" in download.text and "+15555550100" in download.text
                 assert "Received" in download.text and "1 attachment" in download.text
+                assert 'class="received"' in download.text and "2 messages" in download.text
+                assert "<dt>From</dt><dd>Fixture Person (+15555550100)</dd>" in download.text
+                assert "<dt>To</dt><dd>Unknown</dd>" in download.text
                 for internal in ("sms_raw:first", "message:projection", "v1", "raw note", "projection note",
                                  "internal-media-id", "abcdef0123456789abcdef0123456789", "/hidden/source"):
                     assert internal not in download.text
@@ -185,8 +188,8 @@ def test_html_message_time_eastern_weekday_and_precise_source():
         '<time datetime="2025-08-26T13:27:00.123Z">Tue 8/26/2025 9:27 AM</time>'
     )
     assert sms_export._html_message_time(None) == "Unknown timestamp"
-    assert sms_export._html_message_time("2025-08-26T09:27:00") == "2025-08-26T09:27:00"
-    assert sms_export._html_message_time("<invalid>") == "&lt;invalid&gt;"
+    assert sms_export._html_message_time("2025-08-26T09:27:00") == '<time datetime="2025-08-26T09:27:00">Tue 8/26/2025 9:27 AM</time>'
+    assert sms_export._html_message_time("<invalid>") == "Unknown timestamp"
 
 def test_standard_html_metadata_omits_internal_labels_and_facebook_ids():
     name, fields = sms_export._standard_html_metadata({
@@ -194,11 +197,28 @@ def test_standard_html_metadata_omits_internal_labels_and_facebook_ids():
         "addresses": ["1234567890", "person:other"], "platform": "facebook",
         "device_name": "01234567-1234-1234-1234-0123456789ab",
     })
-    assert name == "Contact unavailable"
-    assert fields == [("Platform", "facebook")]
+    assert name == "Unknown contact"
+    assert fields == [("From", "Unknown"), ("To", "Unknown"), ("Platform", "facebook")]
     name, fields = sms_export._standard_html_metadata({
-        "table": "sms_raw", "sender": "+1 (555) 555-0100", "contact_name": "person:fixture",
+        "table": "sms_raw", "direction": "received", "sender": "+1 (555) 555-0100", "contact_name": "person:fixture",
         "annotation": {"display_name": "Human Name", "contact_id": "person:other"},
     })
     assert name == "Human Name"
-    assert ("Phone", "+1 (555) 555-0100") in fields
+    assert ("From", "Human Name (+1 (555) 555-0100)") in fields
+    assert ("To", "Unknown") in fields
+
+def test_standard_html_party_roles_do_not_guess_owner():
+    name, fields = sms_export._standard_html_metadata({
+        "table": "sms_raw", "direction": "sent", "contact_name": "Peer Name",
+        "device_line": "+15555550101", "addresses": ["+15555550102"]
+    })
+    assert name == "Peer Name"
+    assert ("From", "+15555550101") in fields
+    assert ("To", "Peer Name (+15555550102)") in fields
+    _, fields = sms_export._standard_html_metadata({
+        "table": "sms_raw", "direction": "received", "sender": "Actual Sender",
+        "contact_name": "Group Name", "device_line": "+15555550101",
+        "sender_number": "+15555550103"
+    })
+    assert ("From", "Actual Sender (+15555550103)") in fields
+    assert ("To", "+15555550101") in fields

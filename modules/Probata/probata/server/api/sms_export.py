@@ -397,20 +397,24 @@ def _export_text(value: Any) -> str:
     return str(value)
 
 
-def _html_message_time(value: Any) -> str:
-    """Present Eastern civil time while preserving the exact stored timestamp."""
+def _eastern_print_time(value: Any) -> datetime | None:
     if not isinstance(value, str) or not value:
-        return "Unknown timestamp"
-    exact = html.escape(value)
+        return None
     try:
         instant = datetime.fromisoformat(value)
-        if instant.tzinfo is None:
-            return exact
-        local = instant.astimezone(ZoneInfo("America/New_York"))
+        # A saved local wall time has no zone to convert; preserve its wall time.
+        return instant.astimezone(ZoneInfo("America/New_York")) if instant.tzinfo else instant
     except ValueError:
-        return exact
+        return None
+
+
+def _html_message_time(value: Any) -> str:
+    """Present civil time to minute precision; keep the exact stored value in the attribute."""
+    local = _eastern_print_time(value)
+    if local is None:
+        return "Unknown timestamp"
     display = f"{local:%a} {local.month}/{local.day}/{local.year} {local.hour % 12 or 12}:{local:%M %p}"
-    return f'<time datetime="{exact}">{display}</time>'
+    return f'<time datetime="{html.escape(value)}">{display}</time>'
 
 
 def _print_phone(value: Any) -> str:
@@ -438,35 +442,65 @@ def _print_label(value: Any) -> str:
     return value
 
 
+def _print_party(name: Any, *numbers: Any) -> str:
+    label = _print_label(name)
+    phones = list(dict.fromkeys(phone for number in numbers if (phone := _print_phone(number))))
+    if label and phones:
+        return f"{label} ({', '.join(phones)})"
+    return label or ", ".join(phones) or "Unknown"
+
+
 def _standard_html_metadata(item: dict[str, Any]) -> tuple[str, list[tuple[str, str]]]:
     annotation = item.get("annotation") or {}
-    name = next((label for value in (
-        annotation.get("display_name"), annotation.get("contact_name"),
-        item.get("contact_name"), item.get("sender")
-    ) if (label := _print_label(value))), "Contact unavailable")
+    peer_name = next((label for value in (
+        annotation.get("display_name"), annotation.get("contact_name"), item.get("contact_name"),
+        item.get("native_contact_name")
+    ) if (label := _print_label(value))), "")
     table = item.get("table")
     platform = _print_label(item.get("platform")) or EXPORT_MESSAGE_TABLES.get(table)
     if not platform and table in MESSAGE_TABLES and table != NORMALIZED_MESSAGE_TABLE:
         platform = "SMS"
-    # Raw Facebook conversation IDs are not phone numbers. Prefer actual phone
-    # fields and avoid promoting its generic numeric conversation address.
-    candidates = [item.get("sender_number"), item.get("device_line")]
     raw_table = str((item.get("source") or {}).get("record", "")).partition(":")[0]
-    if ("facebook_raw" not in {table, raw_table}
-            and str(platform).lower().replace("_", " ") not in {"facebook", "facebook messenger", "messenger"}):
-        candidates.extend([item.get("sender"), *(item.get("addresses") or [])])
-    phones = list(dict.fromkeys(phone for value in candidates if (phone := _print_phone(value))))
+    phone_conversation = ("facebook_raw" not in {table, raw_table}
+                          and str(platform).lower().replace("_", " ") not in {"facebook", "facebook messenger", "messenger"})
+    address_values = [address.get("normalized_value") if isinstance(address, dict) else address
+                      for address in item.get("addresses") or []]
+    if not peer_name:
+        peer_name = ", ".join(dict.fromkeys(label for address in item.get("addresses") or []
+                              if isinstance(address, dict) and (label := _print_label(address.get("name")))))
+    peer_numbers = [item.get("counterpart"), *address_values] if phone_conversation else []
+    explicit_recipients = item.get("recipients") or []
+    sender_name = _print_label(item.get("sender"))
+    sender_number = item.get("sender_number")
+    device_line = item.get("device_line")
+    device_name = _print_label(item.get("device_name"))
     direction = {"received": "Received", "sent": "Sent", "inbound": "Received",
                  "outbound": "Sent"}.get(item.get("direction"))
-    details = []
-    if phones:
-        details.append(("Phone", ", ".join(phones)))
+    if direction == "Received":
+        # An actual sender takes precedence over a possibly multi-party thread label.
+        from_party = _print_party(sender_name or peer_name, sender_number,
+                                  item.get("sender") if phone_conversation else None,
+                                  *([] if sender_number or sender_name else peer_numbers))
+        to_party = _print_party(device_name, device_line, *explicit_recipients)
+        name = peer_name or sender_name or "Unknown contact"
+    elif direction == "Sent":
+        # Sender and the thread peer are different roles; never infer the former
+        # from a generic contact_name fallback.
+        if sender_name and sender_name == peer_name and not annotation.get("display_name") and not annotation.get("contact_name"):
+            # Snapshot contact fallback can be the native sender; this is not a recipient.
+            peer_name = ""
+        from_party = _print_party(sender_name or device_name, sender_number, device_line)
+        to_party = _print_party(peer_name, *(explicit_recipients or peer_numbers))
+        name = peer_name or "Unknown contact"
+    else:
+        from_party = _print_party(sender_name, sender_number)
+        to_party = _print_party("", *explicit_recipients)
+        name = peer_name or sender_name or "Unknown contact"
+    details = [("From", from_party), ("To", to_party)]
     if direction:
         details.append(("Direction", direction))
     if platform:
         details.append(("Platform", platform))
-    if device := _print_label(item.get("device_name")):
-        details.append(("Device", device))
     if attachments := item.get("attachments"):
         count = len(attachments)
         details.append(("Attachments", f"{count} attachment" + ("s" if count != 1 else "")))
@@ -500,16 +534,33 @@ def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tup
         else:
             name, fields = _standard_html_metadata(item)
             details = "".join(f"<dt>{escape(key)}</dt><dd>{escape(value)}</dd>" for key, value in fields)
-        rows.append(f"<article><h2>{escape(name)} · {_html_message_time(item.get('date'))}</h2>"
+        alignment = ({"received": "received", "inbound": "received", "sent": "sent", "outbound": "sent"}
+                     .get(item.get("direction"), "") if snapshot.get("evidence") != "true" else "")
+        rows.append(f'<article class="{alignment}"><h2>{escape(name)} · {_html_message_time(item.get("date"))}</h2>'
                     f"<p>{escape(item.get('body'))}</p><dl>{details}</dl></article>")
     title = escape(snapshot.get("title"))
     notes = escape(snapshot.get("notes"))
     attachment_notice = escape(snapshot.get("attachment_bytes", "Attachment references only; bytes not copied"))
+    dates = sorted((local.date() for item in snapshot["items"]
+                    if (local := _eastern_print_time(item.get("date"))) is not None))
+    date_span = ""
+    if dates:
+        def civil_date(value):
+            return f"{value:%a} {value.month}/{value.day}/{value.year}"
+        date_span = civil_date(dates[0])
+        if dates[-1] != dates[0]:
+            date_span += f" through {civil_date(dates[-1])}"
+    count = len(snapshot["items"])
+    header = escape(f"{count} message" + ("s" if count != 1 else "") + (f" · {date_span}" if date_span else ""))
+
     page = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
             f"<title>{title}</title><style>body{{font:16px system-ui;max-width:64rem;margin:2rem auto;padding:0 1rem}}"
-            "article{border-bottom:1px solid #888;padding:0.75rem 0;break-inside:avoid}"
+            "body{color:#111;background:#fff}article{border:1px solid #aaa;padding:0.75rem;margin:0.8rem 0;break-inside:avoid;border-radius:0.5rem}"
+            "article.sent{margin-left:auto;max-width:85%;background:#eee}article.received{margin-right:auto;max-width:85%;background:#fff}"
+            "h2{font-size:1rem;margin:0 0 0.5rem}dl{display:grid;grid-template-columns:max-content 1fr;gap:0.1rem 0.75rem}dd{margin:0}"
+            "@media print{body{margin:0;padding:0}article{background:#fff!important}article.sent{border-color:#555}}"
             "p,dd{white-space:pre-wrap;overflow-wrap:anywhere}dt{font-weight:600}</style>"
-            f"<main><h1>{title}</h1><p>{notes}</p><p>{attachment_notice}</p>{''.join(rows)}</main></html>")
+            f"<main><header><h1>{title}</h1><p>{header}</p></header><p>{notes}</p><p>{attachment_notice}</p>{''.join(rows)}</main></html>")
     return page, "text/html"
 
 
