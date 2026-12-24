@@ -3,8 +3,7 @@
 // TanStack Router for navigation, TanStack Query for server state,
 // TanStack Table for message rows with selection,
 // TanStack Virtual for windowing large message tables (140k+ messages),
-// TanStack React Form for print-selection state, TanStack Store for
-// cross-component selection. Each message has a visible print check mark.
+// TanStack Table owns thread-scoped selection; Query owns the original fetched records.
 "use client";
 
 import { useInfiniteQuery } from "@tanstack/react-query";
@@ -202,7 +201,7 @@ function Messages({ threadId }: { threadId: string }) {
     try {
       const groups = groupExportIds(selectedIds);
       const { export_id } = await createSmsExport(
-        groups[0].table, groups[0].ids, "Selected messages", "", undefined, groups,
+        groups[0].table, [], "Selected messages", "", undefined, groups,
       );
       window.open(`/sms/print/${encodeURIComponent(export_id)}`, "_blank", "noopener,noreferrer");
     } catch (error) {
