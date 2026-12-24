@@ -99,8 +99,6 @@ class CellVault:
             raise PinnedPreviewUnavailable("Package move does not match the current vault inventory", 409) from exc
         return receipt
 
-    def _check_move(self, receipt, expected):
-        if (receipt["contract"] != "studio.vault-move/v1"
     def _snapshot(self, revision):
         """Load an immutable membership snapshot once per revision during a bounded rollover check."""
         if revision not in self._snapshots:
