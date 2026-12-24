@@ -1,0 +1,101 @@
+id = "20261224214159__message_passage"
+name = "message_passage"
+source_schema_hash = "0233e32d6cd473dafbd9f03379b6bef9e0cc62cc0103bfa4c6d0459c2b3f47f7"
+target_schema_hash = "3406ca5317e7522672afebb5fb09c9acbd52fab2d1e0624c8c5c373de9d350be"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_message_passage_absent"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).tables.message_passage = NONE;"
+expect = "true"
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/message_passage.surql"
+hash = "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+
+[[steps]]
+id = "assert_message_passage_native_index"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector, 'HNSW DIMENSION 2048 DIST COSINE TYPE F32') AND string::contains((INFO FOR TABLE message_passage).fields.thread_ref, 'record<thread>') AND string::contains((INFO FOR TABLE message_passage).fields.message_refs, 'array<record<message>>');"
+expect = "true"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "embedding"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "embedding_dim"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "embedding_model"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "embedding_space"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "message_refs"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "pieces_json"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "recipe"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "source_hash"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "thread_ref"
+
+[[steps.entities]]
+kind = "index"
+scope = "message_passage"
+name = "message_passage_thread"
+
+[[steps.entities]]
+kind = "index"
+scope = "message_passage"
+name = "message_passage_vector"
+
+[[steps.entities]]
+kind = "table"
+name = "message_passage"
+
+
+[[steps]]
+id = "assert_message_passage_removed"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).tables.message_passage = NONE;"
+expect = "true"

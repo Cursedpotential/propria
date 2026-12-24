@@ -362,6 +362,10 @@
       "hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
     },
     {
+      "path": "schema/tables/message_passage.surql",
+      "hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
       "path": "schema/tables/narrows.surql",
       "hash": "68788cc4ca6d5843261ce67f4d9ee72ca2339e052dff1ff626a37e435d04f1c9"
     },

@@ -18251,6 +18251,78 @@
     },
     {
       "kind": "field",
+      "scope": "message_passage",
+      "name": "embedding",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "7c55c53cebcc42cec4d3342eab2e3116d58c131953f10430dfbaeceffbcaa3af",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "embedding_dim",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "23ecaebc6814e4c85cfee4dd62d7fd4b09d63da446378f033482e3cffa4d3a9f",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "embedding_model",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "9bf8de16572a6b35040ce55831043dd2e8982d8a10e82f4286206687fffeedd1",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "embedding_space",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "543fcd0c7786de0e82c0ded449bc1481a7a17174e9c4446936e601e5eec78b90",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "message_refs",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "431606bb84e17c82204c467e33969ed3db0afb02ab13f9e5a2450f0fb4ab4b09",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "pieces_json",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "6372ba7c05dadbece508328c08a940461bc3b127ae48cd897db83b9695b6fa20",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "recipe",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "a030b46d0b756005a93809ee25e5da4ab8094b70ec9f153e90e81affc8045d5a",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "source_hash",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "320acc369447800162de598ea93a3ada13b8ab45d343295404a7b3f3932c9c1d",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "thread_ref",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "a083d98e96bc81b6481ea63dd7ad7a168d45b15ea219a14912bec6f9336746a3",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "field",
       "scope": "narrows",
       "name": "applies",
       "source_path": "schema/tables/narrows.surql",
@@ -28971,6 +29043,22 @@
     },
     {
       "kind": "index",
+      "scope": "message_passage",
+      "name": "message_passage_thread",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "66b80d59fc3c57639f5388b0668451dbbf012712f341fc5bad8e6a9a2fc16e58",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "index",
+      "scope": "message_passage",
+      "name": "message_passage_vector",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "2141888c23ed7db737a154d90c8bbb17fa6e20052679c38632de5da97aa453a1",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+    },
+    {
+      "kind": "index",
       "scope": "narrows",
       "name": "narrows_pair",
       "source_path": "schema/tables/narrows.surql",
@@ -30184,6 +30272,14 @@
       "source_path": "schema/tables/message.surql",
       "statement_hash": "a5be55d130af86071bc14895b5cd7ae3df49c763054517bf8f466da1bd13bc46",
       "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "message_passage",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "92093102b71f9c830a146b37ac36d4422ba057d1b531b3a5990c7afef3e4c41e",
+      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
     },
     {
       "kind": "table",
