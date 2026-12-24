@@ -986,6 +986,10 @@ function Inspector({
     </>
   );
 }
+function sourceTableLabel(table?: MessageTable) {
+  return table?.kind === "normalized" ? "Katrina Unified" : (table?.label ?? "Select source");
+}
+
 function NavigationPanel({
   tables,
   current,
@@ -1030,7 +1034,7 @@ function NavigationPanel({
             {!current && <option value="">Select source table</option>}
             {tables.map((table) => (
               <option key={table.id} value={table.id}>
-                {table.kind === "normalized" ? "Katrina Unified" : table.label} ({table.total.toLocaleString()})
+                {sourceTableLabel(table)} ({table.total.toLocaleString()})
               </option>
             ))}
           </select>
@@ -1625,7 +1629,7 @@ export function MessageWorkspace() {
         <div className="mw-controls">
           <strong>Messages</strong>
           <span className="mw-subtitle">
-            {current?.total.toLocaleString() ?? "-"} records | {current?.kind === "normalized" ? "Katrina Unified" : (current?.label ?? "Select source")}
+            {current?.total.toLocaleString() ?? "-"} records | {sourceTableLabel(current)}
           </span>
         </div>
         <div className="mw-controls">
