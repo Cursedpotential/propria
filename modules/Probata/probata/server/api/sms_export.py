@@ -413,6 +413,66 @@ def _html_message_time(value: Any) -> str:
     return f'<time datetime="{exact}">{display}</time>'
 
 
+def _print_phone(value: Any) -> str:
+    if not isinstance(value, str) or not re.fullmatch(r"\+?[0-9 ().-]+", value.strip()):
+        return ""
+    value = value.strip()
+    digits = re.sub(r"[^0-9]", "", value)
+    if value.startswith("+"):
+        return value if 7 <= len(digits) <= 15 else ""
+    return value if len(digits) == 10 or (len(digits) == 11 and digits.startswith("1")) else ""
+
+
+def _print_label(value: Any) -> str:
+    """A display label, not a record reference, path, hash or account number."""
+    if not isinstance(value, str) or not value.strip():
+        return ""
+    value = value.strip()
+    if value.casefold() in {"null", "none", "unknown", "(unknown)", "n/a"}:
+        return ""
+    if (re.search(r"[a-f0-9]{24,}|[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", value, re.I)
+            or re.search(r"\b[a-z_][a-z0-9_]*:", value, re.I)
+            or "/" in value or "\\" in value
+            or not any(char.isalpha() for char in value)):
+        return ""
+    return value
+
+
+def _standard_html_metadata(item: dict[str, Any]) -> tuple[str, list[tuple[str, str]]]:
+    annotation = item.get("annotation") or {}
+    name = next((label for value in (
+        annotation.get("display_name"), annotation.get("contact_name"),
+        item.get("contact_name"), item.get("sender")
+    ) if (label := _print_label(value))), "Contact unavailable")
+    table = item.get("table")
+    platform = _print_label(item.get("platform")) or EXPORT_MESSAGE_TABLES.get(table)
+    if not platform and table in MESSAGE_TABLES and table != NORMALIZED_MESSAGE_TABLE:
+        platform = "SMS"
+    # Raw Facebook conversation IDs are not phone numbers. Prefer actual phone
+    # fields and avoid promoting its generic numeric conversation address.
+    candidates = [item.get("sender_number"), item.get("device_line")]
+    raw_table = str((item.get("source") or {}).get("record", "")).partition(":")[0]
+    if ("facebook_raw" not in {table, raw_table}
+            and str(platform).lower().replace("_", " ") not in {"facebook", "facebook messenger", "messenger"}):
+        candidates.extend([item.get("sender"), *(item.get("addresses") or [])])
+    phones = list(dict.fromkeys(phone for value in candidates if (phone := _print_phone(value))))
+    direction = {"received": "Received", "sent": "Sent", "inbound": "Received",
+                 "outbound": "Sent"}.get(item.get("direction"))
+    details = []
+    if phones:
+        details.append(("Phone", ", ".join(phones)))
+    if direction:
+        details.append(("Direction", direction))
+    if platform:
+        details.append(("Platform", platform))
+    if device := _print_label(item.get("device_name")):
+        details.append(("Device", device))
+    if attachments := item.get("attachments"):
+        count = len(attachments)
+        details.append(("Attachments", f"{count} attachment" + ("s" if count != 1 else "")))
+    return name, details
+
+
 def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tuple[str, str]:
     snapshot = _read_export(path)
     if format == "json":
@@ -430,12 +490,16 @@ def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tup
     escape = lambda value: html.escape(_export_text(value))
     rows = []
     for item in snapshot["items"]:
-        name = item.get("contact_name") or item.get("sender") or ""
-        details = "".join(f"<dt>{escape(key)}</dt><dd>{escape(item.get(key))}</dd>"
-                          for key in _DOWNLOAD_COLUMNS if key not in {"body", "contact_name", "raw_record"}
-                          and item.get(key) is not None)
-        if item.get("raw_record") is not None:
-            details += f"<dt>Original raw record</dt><dd>{escape(item['raw_record'])}</dd>"
+        if snapshot.get("evidence") == "true":
+            name = item.get("contact_name") or item.get("sender") or ""
+            details = "".join(f"<dt>{escape(key)}</dt><dd>{escape(item.get(key))}</dd>"
+                              for key in _DOWNLOAD_COLUMNS if key not in {"body", "contact_name", "raw_record"}
+                              and item.get(key) is not None)
+            if item.get("raw_record") is not None:
+                details += f"<dt>Original raw record</dt><dd>{escape(item['raw_record'])}</dd>"
+        else:
+            name, fields = _standard_html_metadata(item)
+            details = "".join(f"<dt>{escape(key)}</dt><dd>{escape(value)}</dd>" for key, value in fields)
         rows.append(f"<article><h2>{escape(name)} · {_html_message_time(item.get('date'))}</h2>"
                     f"<p>{escape(item.get('body'))}</p><dl>{details}</dl></article>")
     title = escape(snapshot.get("title"))

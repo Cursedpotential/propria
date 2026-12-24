@@ -47,6 +47,10 @@ def test_mixed_selection_preserves_exact_records_and_cleanup(monkeypatch, tmp_pa
             assert conn.execute("SELECT count(*) FROM original_records").fetchone() == (2,)
             assert conn.execute("SELECT href FROM attachments").fetchone() == ("/fixture/attachment",)
         assert client.get(f"/v1/sms/exports/{export_id}/pack").status_code == 200
+        evidence_html = client.get(f"/v1/sms/exports/{export_id}/download?format=html").text
+        assert "Original raw record" in evidence_html and "fixture-version" in evidence_html
+        assert "fixture-digest" in evidence_html and "fixture:cell/source" in evidence_html
+
         assert client.delete(f"/v1/sms/exports/{export_id}").status_code == 200
         assert client.get(f"/v1/sms/exports/{export_id}").status_code == 404
 
@@ -117,6 +121,9 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
 
     monkeypatch.setenv("SMS_EXPORT_DIR", str(tmp_path))
     raw = {"id": "sms_raw:first", "date": "2026-01-01T00:00:00Z", "body": "<b>sample</b>",
+           "contact_name": "Fixture Person", "sender_number": "+15555550100", "direction": "received",
+           "attachments": [{"media_id": "internal-media-id", "original_name": "abcdef0123456789abcdef0123456789.png",
+                            "href": "/hidden/source", "mime": "image/png"}],
            "annotation": {"notes": "raw note"}, "source": {"record": "sms_raw:first", "version": "v1"}}
     normalized = {**raw, "id": "message:projection", "annotation": {"notes": "projection note"}}
     independent = {**raw, "id": "sms_raw:second", "source": {"record": "sms_raw:second", "version": "v1"}}
@@ -155,6 +162,11 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
             elif fmt == "html":
                 assert "&lt;b&gt;sample&lt;/b&gt;" in download.text and "<b>sample</b>" not in download.text
                 assert '<time datetime="2026-01-01T00:00:00Z">Wed 12/31/2025 7:00 PM</time>' in download.text
+                assert "Fixture Person" in download.text and "+15555550100" in download.text
+                assert "Received" in download.text and "1 attachment" in download.text
+                for internal in ("sms_raw:first", "message:projection", "v1", "raw note", "projection note",
+                                 "internal-media-id", "abcdef0123456789abcdef0123456789", "/hidden/source"):
+                    assert internal not in download.text
             elif fmt == "csv":
                 assert "sms_raw:second" in download.text
             else:
@@ -175,3 +187,18 @@ def test_html_message_time_eastern_weekday_and_precise_source():
     assert sms_export._html_message_time(None) == "Unknown timestamp"
     assert sms_export._html_message_time("2025-08-26T09:27:00") == "2025-08-26T09:27:00"
     assert sms_export._html_message_time("<invalid>") == "&lt;invalid&gt;"
+
+def test_standard_html_metadata_omits_internal_labels_and_facebook_ids():
+    name, fields = sms_export._standard_html_metadata({
+        "table": "facebook_raw", "contact_name": "person:fixture", "sender": "a" * 64,
+        "addresses": ["1234567890", "person:other"], "platform": "facebook",
+        "device_name": "01234567-1234-1234-1234-0123456789ab",
+    })
+    assert name == "Contact unavailable"
+    assert fields == [("Platform", "facebook")]
+    name, fields = sms_export._standard_html_metadata({
+        "table": "sms_raw", "sender": "+1 (555) 555-0100", "contact_name": "person:fixture",
+        "annotation": {"display_name": "Human Name", "contact_id": "person:other"},
+    })
+    assert name == "Human Name"
+    assert ("Phone", "+1 (555) 555-0100") in fields
