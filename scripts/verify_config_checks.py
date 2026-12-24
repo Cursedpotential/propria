@@ -22,6 +22,18 @@ def main():
             or reader.count("axios.get(timelineUrl || messagesUrl,") != 1
             or any(reader.count(f'aria-label="{label} page"') != 1 for label in ("First", "Previous", "Next", "Last"))):
         raise SystemExit("RAW and normalized messages must use one page request and one pager")
+    # The native SBV fallback remains required until authenticated replacement acceptance.
+    probata = Path("modules/Probata/probata")
+    dockerfile = (probata / "Dockerfile").read_text(encoding="utf-8")
+    api = (probata / "server/api/main.py").read_text(encoding="utf-8")
+    if ("AS sbvbuild" not in dockerfile or "workspace-tokens.css" not in dockerfile
+            or "COPY --from=sbvbuild" not in dockerfile or 'app.mount("/sbv"' not in api):
+        raise SystemExit("Required native SBV build, theme and static reader must remain available")
+    web = probata / "modules/workbench/web/src"
+    if (web / "lib/surrealdb-client.ts").exists() or "surrealdb-client" in (
+        web / "app/unit-workspace/tanstack-message-viewer.tsx"
+    ).read_text(encoding="utf-8"):
+        raise SystemExit("Message viewer authentication must stay in the Platform API")
     for source in viewer.rglob("*.jsx"):
         if "import.meta.env.VITE_API_URL" in source.read_text(encoding="utf-8"):
             raise SystemExit(f"{source}: use the shared SBV API base")
