@@ -75,7 +75,7 @@ IF $state.building.status != 'ready' { THROW 'Index textnow_raw_body_fts did not
 id = "verify_textnow_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX textnow_raw_body_fts ON textnow_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -148,7 +148,7 @@ IF $state.building.status != 'ready' { THROW 'Index google_voice_raw_body_fts di
 id = "verify_google_voice_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -221,7 +221,7 @@ IF $state.building.status != 'ready' { THROW 'Index katrina_sms_raw_body_fts did
 id = "verify_katrina_sms_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -294,7 +294,7 @@ IF $state.building.status != 'ready' { THROW 'Index katrina_sms_raw_parts_fts di
 id = "verify_katrina_sms_raw_parts_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -367,7 +367,7 @@ IF $state.building.status != 'ready' { THROW 'Index sms_raw_body_fts did not bec
 id = "verify_sms_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX sms_raw_body_fts ON sms_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -440,7 +440,7 @@ IF $state.building.status != 'ready' { THROW 'Index sms_raw_parts_fts did not be
 id = "verify_sms_raw_parts_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX sms_raw_parts_fts ON sms_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -513,7 +513,7 @@ IF $state.building.status != 'ready' { THROW 'Index imessage_raw_body_fts did no
 id = "verify_imessage_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX imessage_raw_body_fts ON imessage_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
@@ -586,7 +586,7 @@ IF $state.building.status != 'ready' { THROW 'Index facebook_raw_body_fts did no
 id = "verify_facebook_raw_body_fts"
 phase = "start"
 kind = "assert_sql"
-sql = "LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw; RETURN $state.building.status = 'ready';"
+sql = "RETURN (INFO FOR INDEX facebook_raw_body_fts ON facebook_raw).building.status = \'ready\';"
 expect = "true"
 
 [[steps]]
