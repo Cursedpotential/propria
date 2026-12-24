@@ -23,10 +23,20 @@ test("F1/F2: expanded Timeline/Claims rows use .pw-record-card (no nested .pw-ca
 });
 
 test("F3: open('viewer') and WorkspaceRail preserve source-pinned readers and never call location.replace", () => {
-  assert.match(pageTsx, /const messageSourceLinked = Boolean\(\s*native\.kind !== "none" \|\|/);
+  assert.match(
+    pageTsx,
+    /const messageSourceLinked = Boolean\(\s*native\.kind !== "none" \|\|\s*selection \|\|\s*raw \|\|\s*handle \|\|\s*packageId \|\|\s*legacyParams\.has\("raw_message_source"\) \|\|\s*legacyParams\.has\("occurrence"\) \|\|\s*legacyParams\.has\("version"\) \|\|\s*legacyParams\.has\("generation"\) \|\|\s*legacyParams\.get\("view"\) === "reader"\s*\);/
+  );
   // Global message tables now open in-place, not via an external launcher.
   // An explicit source pin must still use the exact source-specific reader.
-  assert.match(pageTsx, /section\.id === "viewer" && !messageSourceLinked \? \(\s*params\.get\("mw_legacy"\) === "1" \? \(\s*<TanStackMessageViewer selection=\{null\} \/>\s*\) : \(\s*<MessageWorkspace \/>/);
+  assert.match(
+    pageTsx,
+    /section\.id === "viewer" && !messageSourceLinked \? \(\s*params\.get\("mw_legacy"\) === "1" \? \(\s*<TanStackMessageViewer selection=\{null\} \/>\s*\) : \(\s*<MessageWorkspace aiHostRef=\{setMessageAiHost\} onAiScopeChange=\{setMessageAiScope\} \/>\s*\)\s*\) : section\.id === "package"[\s\S]*?<ExpandedModule\s+\{\.\.\.summaryProps\}\s+section=\{section\.id\}/
+  );
+  // Source-linked viewer routes fall through to the native/context/raw readers,
+  // and incomplete source evidence locators remain a visible failure.
+  assert.match(pageTsx, /<NativeChatGPTViewer selection=\{native\.selection\} onSelectionChange=\{onNativeSelectionChange\}/);
+  assert.match(pageTsx, /section === "viewer"\) \{\s*if \(\["raw_message_source", "occurrence", "version", "generation"\]\.some\(\(key\) => props\.params\.has\(key\)\)\) \{\s*return \(\s*<SummaryState title="Source selection unavailable" error>/);
   assert.match(pageTsx, /if \(selection\) \{[\s\S]*?<ContextMessageReader\s+selection=\{selection\}/);
   assert.match(pageTsx, /section === "viewer" && raw\)[\s\S]*?<SourceMessagePreview selection=\{raw\}/);
   assert.match(pageTsx, /void navigate\.push\(workspaceHref\(params, section\)\)/);
