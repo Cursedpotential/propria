@@ -528,6 +528,101 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
     return filters
 
 
+_CONTACT_FACET_FIELDS = {
+    True: ("sender.name", "sender.canonical_name", "sender.normalized_value", "raw.address",
+           "thread.counterparts.name", "thread.counterparts.normalized_value"),
+    False: ("contact_name", "sender_name", "sender_number", "thread_key"),
+}
+_DEVICE_FACET_FIELDS = {
+    True: ("device.model_name", "raw.device_name", "device.native_key", "device.line.normalized_value"),
+    False: ("device_name", "device_line"),
+}
+
+
+def _facet_values(value: Any, *, address: bool = False) -> list[str]:
+    if isinstance(value, list):
+        return [part for item in value for part in _facet_values(item, address=address)]
+    if not isinstance(value, str):
+        return []
+    parts = re.split(r"[,~]", value) if address else [value]
+    result = []
+    for part in parts:
+        part = part.strip()
+        if (not part or len(part) > 256 or part.casefold() in {"none", "null", "unknown", "(unknown)", "n/a"}
+                or re.search(r"[0-9a-f]{24,}|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}", part, re.I)
+                or re.match(r"^[a-z_][a-z0-9_]*:", part, re.I)):
+            continue
+        if address:
+            digits = re.sub(r"[^0-9]", "", part)
+            is_phone = bool(re.fullmatch(r"\+?[0-9 ().-]+", part)) and (
+                (part.startswith("+") and 7 <= len(digits) <= 15)
+                or len(digits) == 10 or (len(digits) == 11 and digits.startswith("1"))
+            )
+            if not is_phone and not re.fullmatch(r"[^\s@]+@[^\s@]+", part):
+                continue
+        elif re.fullmatch(r"[0-9]{16,}", part):
+            continue
+        result.append(part)
+    return result
+
+
+async def _workspace_facets(table: str, dimension: str, q: str, limit: int, address: str | None) -> dict:
+    """Grouped, bounded read of the same persisted fields the message filters use."""
+    normalized = _message_table(table)
+    if dimension == "platform" and not normalized:
+        raise HTTPException(422, "Platform is available on the normalized message table only.")
+    scope = []
+    variables = {"facet_limit": limit + 1, "facet_search": q.strip().lower()}
+    if address:
+        if normalized and not address.startswith("thread:"):
+            raise HTTPException(404, "Conversation not found")
+        scope.append("thread = type::record($facet_address)" if normalized else "thread_key = $facet_address")
+        variables["facet_address"] = address
+    if dimension == "direction":
+        values = ("received", "sent")
+        statements = []
+        for value in values:
+            predicate = " AND ".join([*scope, *_workspace_filters(table, "", "", "", value)])
+            statements.append(f"SELECT VALUE id FROM {table} WHERE {predicate} LIMIT 1;")
+        rows = await _sql(*statements, **variables)
+        options = [{"value": value, "label": value.title()} for value, found in zip(values, rows, strict=True)
+                   if found and (not q.strip() or q.strip().lower() in value)]
+        return {"items": options[:limit], "has_more": len(options) > limit}
+    fields = (_CONTACT_FACET_FIELDS[normalized] if dimension == "contact" else
+              _DEVICE_FACET_FIELDS[normalized] if dimension == "device" else ("platform",))
+    # A Facebook conversation key is a platform account/thread ID, not a
+    # phone number. It is not a human contact label.
+    if dimension == "contact" and table == "facebook_raw":
+        fields = tuple(field for field in fields if field != "thread_key")
+    statements = []
+    for field in fields:
+        filters = [*scope, f"{field} != NONE"]
+        if q.strip():
+            filters.append(f"string::contains(string::lowercase(type::string({field} ?? '')), $facet_search)")
+        statements.append(f"SELECT {field} AS value, count() AS n FROM {table} WHERE "
+                          + " AND ".join(filters)
+                          + f" GROUP BY {field} ORDER BY n DESC LIMIT $facet_limit;")
+    results = await _sql(*statements, **variables)
+    found: dict[str, tuple[str, int]] = {}
+    for field, rows in zip(fields, results, strict=True):
+        # Address-bearing fields may contain native group keys; expose only
+        # literal phone/email values already accepted by the search predicate.
+        is_address = field in {"sender.normalized_value", "raw.address", "thread.counterparts.normalized_value",
+                               "sender_number", "thread_key", "device.line.normalized_value", "device_line"}
+        for row in rows:
+            for value in _facet_values(row.get("value"), address=is_address):
+                key = value.casefold()
+                if q.strip() and q.strip().casefold() not in key:
+                    continue
+                old = found.get(key)
+                count = row.get("n") or 0
+                if old is None or count > old[1]:
+                    found[key] = (value, count)
+    ordered = sorted(found.values(), key=lambda entry: (-entry[1], entry[0].casefold()))
+    return {"items": [{"value": value, "label": value} for value, _ in ordered[:limit]],
+            "has_more": len(ordered) > limit or any(len(rows) > limit for rows in results)}
+
+
 def _workspace_filters(table: str, contact: str, platform: str, device: str, direction: str) -> list[str]:
     """Filters run against the saved collection before paging, never on a loaded page."""
     normalized = table == NORMALIZED_MESSAGE_TABLE
@@ -536,9 +631,7 @@ def _workspace_filters(table: str, contact: str, platform: str, device: str, dir
     def contains(field: str, value: str) -> str:
         return f"string::contains(string::lowercase(type::string({field} ?? '')), string::lowercase({json.dumps(value, ensure_ascii=False)}))"
     if contact.strip():
-        fields = ("sender.name", "sender.canonical_name", "sender.normalized_value", "raw.address",
-                  "thread.counterparts.name", "thread.counterparts.normalized_value") if normalized else (
-                  "contact_name", "sender_name", "sender_number", "thread_key")
+        fields = _CONTACT_FACET_FIELDS[normalized]
         filters.append("(" + " OR ".join(contains(field, contact.strip()) for field in fields) + ")")
     if platform.strip():
         if normalized:
@@ -548,7 +641,7 @@ def _workspace_filters(table: str, contact: str, platform: str, device: str, dir
         else:
             filters.append(contains("platform", platform.strip()))
     if device.strip():
-        fields = ("device.model_name", "raw.device_name", "device.native_key", "device.line.normalized_value") if normalized else ("device_name", "device_line")
+        fields = _DEVICE_FACET_FIELDS[normalized]
         filters.append("(" + " OR ".join(contains(field, device.strip()) for field in fields) + ")")
     if direction:
         if direction not in ("sent", "received"):
@@ -1312,6 +1405,16 @@ def register_sms_routes(app: FastAPI) -> None:
             {"id": table, "label": label, "kind": kind, "total": count[0] if count else 0}
             for (table, label, kind), count in zip(available, counts, strict=True)
         ]}
+
+    @app.get("/v1/sms/tables/{table}/facets", tags=["sms"], summary="Available persisted message filter values")
+    async def message_table_facets(
+        table: str, request: Request, dimension: Literal["contact", "platform", "device", "direction"],
+        q: str = Query(default="", max_length=256), limit: int = Query(default=100, ge=1, le=100),
+        address: str | None = Query(default=None, min_length=1, max_length=768),
+    ) -> dict:
+        from server.api.cell_routes import owner
+        owner(request)
+        return await _workspace_facets(table, dimension, q, limit, address)
 
     @app.get("/v1/sms/tables/{table}/conversations", tags=["sms"], summary="Conversations in one message table")
     async def message_table_conversations(table: str) -> dict:
