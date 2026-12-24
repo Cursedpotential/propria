@@ -18095,7 +18095,7 @@
       "name": "attachments",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "cf3722e9c4019cca2e7acd50d04631657ff64e07ce553fd7c385c78b6e3cba7d",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18103,7 +18103,7 @@
       "name": "attachments.*",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "9939deeed045d50d0a968f0eaf40cf6e882ef4b12ef2aef6f3c9773fbd0cb40e",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18111,7 +18111,7 @@
       "name": "attachments.*.bytes",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "82d47e21884c4f20d0f0432a40e874a64ce0cccea11fac8e37357763d74f47c1",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18119,7 +18119,7 @@
       "name": "attachments.*.mime",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "b05566f27119da913b366200fc2c6eed6364aed379cdb511c91f48b3d649fc1f",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18127,7 +18127,7 @@
       "name": "attachments.*.path",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "b072861588a608384b62d7a90503ed96d9f83d501a683e66efc769d16293ebcc",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18135,7 +18135,7 @@
       "name": "attachments.*.sha256",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "e32746c4e999e4689138e81c823d77e676bf7cfb3e7bf75aa347131a644d3f68",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18143,7 +18143,7 @@
       "name": "body",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "ddc02c4658e604f31304eee488d179aaa933fb231dd1c7d4a69d0ff3767a4700",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18151,7 +18151,7 @@
       "name": "date",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "ae5fd3c8b47930287088935707d41f73f22846cd9c8062a150faa5f66a37fcad",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18159,7 +18159,7 @@
       "name": "date_raw",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "729e5b58a76110172c7967b43e87493cafeb6502cd8c126078467aad201e6f4a",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18167,7 +18167,7 @@
       "name": "date_sent",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "b8ca427fbb89d3bc99e0c970bab7dbe313e2aa4d417e18f4d89e3782f50118df",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18175,7 +18175,7 @@
       "name": "delivery",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "49f65846c2b72958a3feb842f179ea10b2be5752817506ffaba587e15df4e060",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18183,7 +18183,7 @@
       "name": "device",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "9258e767922f15156f49163b402a6acd7eabbd7f072c57095e490008061f4cd0",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18191,7 +18191,7 @@
       "name": "direction",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "f687e98185e07937b8a88f38df0d8e1b065e149ff07f60e667f65907440e82e6",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18199,7 +18199,7 @@
       "name": "kind",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "5d686518f60b2630fcd977dd5c5cefa3c6b81c720ca0843ffd221515bdfe2e2f",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18207,7 +18207,7 @@
       "name": "platform",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "fbb3f7e6fa76e0918a372cd27b02f3f5cc30edeb0516f0b5b1885e0fb8fb7213",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18215,7 +18215,7 @@
       "name": "raw",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "dcc225a5a00caacf75b177dc9d564bd5e2175a7c738cebdc12374b02c64a096a",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18223,7 +18223,7 @@
       "name": "recipients",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "75c686c93cd6110abdfca9c419dc9ebe6a9a190923316c1c1d83ac4666babb2c",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18231,7 +18231,7 @@
       "name": "recipients.*",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "3252512dafd8cfb1fb5d1c19d170719ac9017a469e8e8133b6f79e6e0564a346",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18239,7 +18239,7 @@
       "name": "sender",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "a587476e78e5b7f83036b9ea1bfa8c9721a79feceddb7636d2d41bea0ed44c3e",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "field",
@@ -18247,7 +18247,103 @@
       "name": "thread",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "5023ef2dd78f7f9cfa9a442aa44f21d280ccd3679bf12ea6a820bb2200b0b02d",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_budget",
+      "name": "automatic_enabled",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "20578e309117152713639cedfd0c3d81863cb073aee45e9bba25ee9ddedf5a3d",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_budget",
+      "name": "embedding_space",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "f5a3ed00092350896ca0f45854361d67edefa011f95cf159814c72ae0155585c",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_budget",
+      "name": "limit",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "90d0d7e9628cf6ac1db97d4d7d6d24762766bab5c8d9301bea6b850520d867be",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_budget",
+      "name": "reserved",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "5eb93a3aa6862d56de5886d50edf45096e3f53f0dd0854268fae8f844978323b",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_budget",
+      "name": "used",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "ebf71a7da4f08c13266e26389529c114258dde8be6be6d10d26da6f4d47deaac",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "budget_ref",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "9564f65d18c732ad7ef03d2b295869ce6ec8b97ed897213f67b838d080970852",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "created_at",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "7e5830eafea35f7c56c859028e463d689ffd560f5db41aaffb672faab4297476",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "settled_at",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "1d6b4861a475417da1cfd09f9226103a5e6dd8012474c3aba45685a04326d612",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "state",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "23508d4d0da36c22642c28eefa5abf1c7fff94778907f4a91f2e5ce9e3197a27",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "upper",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "c8209156611cd94463bf5a1182a5b92849e364f5559347de7c4fc78674e0b7fe",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_embedding_charge",
+      "name": "used",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "8ee986d800f10e8a609f3d0b1703341552d7a476a50e66638f01d5bbab19ff89",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "active",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "9119e26f95160fd8ad5289cb71473d9f2d7c8079279f40072796f1e2385410e5",
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18255,15 +18351,15 @@
       "name": "embedding",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "7c55c53cebcc42cec4d3342eab2e3116d58c131953f10430dfbaeceffbcaa3af",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
       "scope": "message_passage",
       "name": "embedding_dim",
       "source_path": "schema/tables/message_passage.surql",
-      "statement_hash": "23ecaebc6814e4c85cfee4dd62d7fd4b09d63da446378f033482e3cffa4d3a9f",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "statement_hash": "9dae7f4c5afd00a4a790945fef720e34c8af43e40a6a56317cec582cbd76970a",
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18271,7 +18367,7 @@
       "name": "embedding_model",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "9bf8de16572a6b35040ce55831043dd2e8982d8a10e82f4286206687fffeedd1",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18279,7 +18375,7 @@
       "name": "embedding_space",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "543fcd0c7786de0e82c0ded449bc1481a7a17174e9c4446936e601e5eec78b90",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18287,7 +18383,15 @@
       "name": "message_refs",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "431606bb84e17c82204c467e33969ed3db0afb02ab13f9e5a2450f0fb4ab4b09",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
+    },
+    {
+      "kind": "field",
+      "scope": "message_passage",
+      "name": "partition_start",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "5350faff9ad5735a9201fc53032d741774d8d7a7228fb4c5692315aebee40dc0",
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18295,7 +18399,7 @@
       "name": "pieces_json",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "6372ba7c05dadbece508328c08a940461bc3b127ae48cd897db83b9695b6fa20",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18303,7 +18407,7 @@
       "name": "recipe",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "a030b46d0b756005a93809ee25e5da4ab8094b70ec9f153e90e81affc8045d5a",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18311,7 +18415,7 @@
       "name": "source_hash",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "320acc369447800162de598ea93a3ada13b8ab45d343295404a7b3f3932c9c1d",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -18319,7 +18423,7 @@
       "name": "thread_ref",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "a083d98e96bc81b6481ea63dd7ad7a168d45b15ea219a14912bec6f9336746a3",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "field",
@@ -21560,6 +21664,102 @@
       "source_path": "schema/tables/question.surql",
       "statement_hash": "350ecc3f819d19d48924307e36f9362d56ba8e5a42e6a87345573ea25c9681bb",
       "file_hash": "0cf49ba409ef195f904a2860e059b729f7ebcd8da3cadf67de9a6b4e3facee25"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "active",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "846524fefa7467a213397537b37383af0c27be5c7c57c3b07f94e896379334ac",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "embedding",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "277736b4e2d9a29e7ebde010503568254e41ff9c4e5b2aade123c71dba14b984",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "embedding_dim",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "83f8a03dfaa4c8c905feb47337c3f3e20f172ea9512459ccc92365b1749b0299",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "embedding_model",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "1451e9ee7e184bb722d5fc26f7afcbbb8accef2598b1a83057768efca47d2d52",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "embedding_space",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "652eaa7233668418d0b4ae0cfdb184e1292d958d6f8a658aa1937eeb2841b351",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "partition_start",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "24d90a3d9c285c2630d2fc497e767a96e9c05d198820184c4c0f5ffd006a78bd",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "pieces_json",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "a4f3a92497a004ff4524cb09e0326b35ac7ad6295b66f6fb5bcc0ed89ef8f730",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "raw_refs",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "ae3736431d8463415420648006caf3e6bc79e56c534132c8f657b6f4c1b048fc",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "recipe",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "e8020b5ffdb2b8925be07dc63ae17f16658debcb0ec270f14a6ac3f8184dce29",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "source_hash",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "db815f41332d161a3768f9d95c3f6d27a74e541a84f3931307c3f0e64346ef4f",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "source_table",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "b86a30e4d9d27974b30956e0756d89b239f6110d64275a5c5e5f8308ea1eb8ef",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "field",
+      "scope": "raw_message_passage",
+      "name": "thread_key",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "3e84383b7adf1a88329b971ad843f6ccb0a64eb98008c1248fbe75959102329e",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
     },
     {
       "kind": "field",
@@ -29023,7 +29223,15 @@
       "name": "message_body",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "a3cd8d0f1706c3839a947c45bfdba4948ad46365d886550b4a53252d4c2b8b6e",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
+    },
+    {
+      "kind": "index",
+      "scope": "message",
+      "name": "message_raw_link",
+      "source_path": "schema/tables/message.surql",
+      "statement_hash": "8888185c879af971807e5ea7532bb9c6ddca8712cef8a181cfb43e7dbd983dc1",
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "index",
@@ -29031,7 +29239,7 @@
       "name": "message_sender_time",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "f86958916c46e5c0de66e4a3a87bdf7d315ae89a34ac60091a90f4f899bd49d8",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
     },
     {
       "kind": "index",
@@ -29039,7 +29247,15 @@
       "name": "message_thread_time",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "99a631f8b9b44702470e8564fd0550c048c07efb162fe7b7de875feedb954383",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
+    },
+    {
+      "kind": "index",
+      "scope": "message_passage",
+      "name": "message_passage_partition",
+      "source_path": "schema/tables/message_passage.surql",
+      "statement_hash": "10372f258f944c977e1a9cb67a0108b68041fac335ec8394bd3bb608c3495568",
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "index",
@@ -29047,15 +29263,15 @@
       "name": "message_passage_thread",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "66b80d59fc3c57639f5388b0668451dbbf012712f341fc5bad8e6a9a2fc16e58",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "index",
       "scope": "message_passage",
       "name": "message_passage_vector",
       "source_path": "schema/tables/message_passage.surql",
-      "statement_hash": "2141888c23ed7db737a154d90c8bbb17fa6e20052679c38632de5da97aa453a1",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "statement_hash": "e8e6ecee612f248eeded42399980060c08ae55ae76f775f77a053b38ac12d3bd",
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "index",
@@ -29224,6 +29440,30 @@
       "source_path": "schema/tables/question.surql",
       "statement_hash": "85391f4e8a99e126a65fbbd14d3ad4af3ac65463b936a2c00d380db4650816ba",
       "file_hash": "0cf49ba409ef195f904a2860e059b729f7ebcd8da3cadf67de9a6b4e3facee25"
+    },
+    {
+      "kind": "index",
+      "scope": "raw_message_passage",
+      "name": "raw_message_passage_partition",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "584f0d7cb6a54ba74d4b0749c3de89772bb58615664d8af92535506a1ac0d4cc",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "index",
+      "scope": "raw_message_passage",
+      "name": "raw_message_passage_thread",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "ce079ef67f59d9aa2da09e09fc8c206c88fb9a2f98bdefe5bbe0158421b460fa",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+    },
+    {
+      "kind": "index",
+      "scope": "raw_message_passage",
+      "name": "raw_message_passage_vector",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "a06004b03f45acc25cae88cab92d3283dd7e654fdd9df551594a7d8131b3ef94",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
     },
     {
       "kind": "index",
@@ -30271,7 +30511,23 @@
       "name": "message",
       "source_path": "schema/tables/message.surql",
       "statement_hash": "a5be55d130af86071bc14895b5cd7ae3df49c763054517bf8f466da1bd13bc46",
-      "file_hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "file_hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "message_embedding_budget",
+      "source_path": "schema/tables/message_embedding_budget.surql",
+      "statement_hash": "0006bd0a96afcd32477b4b01c42ef40efe448d7c2ce5c8d76e1f58dbc21db266",
+      "file_hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "message_embedding_charge",
+      "source_path": "schema/tables/message_embedding_charge.surql",
+      "statement_hash": "f9c2306cc6bb4bf8e18b8e7428da88070b869ecb460e1ccaeaea3ade8dedbf31",
+      "file_hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
     },
     {
       "kind": "table",
@@ -30279,7 +30535,7 @@
       "name": "message_passage",
       "source_path": "schema/tables/message_passage.surql",
       "statement_hash": "92093102b71f9c830a146b37ac36d4422ba057d1b531b3a5990c7afef3e4c41e",
-      "file_hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "file_hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "kind": "table",
@@ -30368,6 +30624,14 @@
       "source_path": "schema/tables/question.surql",
       "statement_hash": "e2ed3ba812cc5bc6a15f7c9d555cb849ccd26e36763863f12bc74be7ec98616c",
       "file_hash": "0cf49ba409ef195f904a2860e059b729f7ebcd8da3cadf67de9a6b4e3facee25"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "raw_message_passage",
+      "source_path": "schema/tables/raw_message_passage.surql",
+      "statement_hash": "8ba2723d77128ab52a1847d59858a8b66d0f7d32f73b2b0d5c34905d09dd585f",
+      "file_hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
     },
     {
       "kind": "table",

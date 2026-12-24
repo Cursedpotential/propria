@@ -1,6 +1,7 @@
 package packageprocess
 
 import (
+	"github.com/Cursedpotential/probata/engine/chatshistory"
 	"time"
 
 	"go.temporal.io/sdk/temporal"
@@ -45,6 +46,11 @@ func SelectedMessagesWorkflow(ctx workflow.Context, selections []map[string]any)
 			return receipts, err
 		}
 		receipts = append(receipts, receipt)
+		if receipt["status"] == "published" && workflow.GetVersion(ctx, "human-message-facebook-post-accept", workflow.DefaultVersion, 1) == 1 {
+			if run, ok := receipt["run_id"].(string); ok {
+				chatshistory.StartAcceptedMessageRun(ctx, run)
+			}
+		}
 	}
 	return receipts, nil
 }

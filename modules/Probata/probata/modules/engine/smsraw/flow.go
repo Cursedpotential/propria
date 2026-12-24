@@ -14,6 +14,7 @@ import (
 	_ "embed"
 	"encoding/json"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/chatshistory"
 	"time"
 
 	"go.temporal.io/api/enums/v1"
@@ -181,6 +182,9 @@ func ProcessFlow(ctx workflow.Context, r ProcessRequest) (*Processed, error) {
 	if err := workflow.ExecuteActivity(ctx, Names.ProcessActivity, r).Get(ctx, &p); err != nil {
 		return nil, err
 	}
+	if p.Native != nil && workflow.GetVersion(ctx, "human-message-native-post-accept", workflow.DefaultVersion, 1) == 1 {
+		chatshistory.StartAcceptedMessageRun(ctx, p.Native.RunID)
+	}
 	return &p, nil
 }
 
@@ -211,7 +215,13 @@ func CopyFlow(ctx workflow.Context, p Prepared, copySeconds int) error {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{
 		StartToCloseTimeout: seconds(copySeconds), HeartbeatTimeout: seconds(Names.HeartbeatSeconds), RetryPolicy: once,
 	})
-	return workflow.ExecuteActivity(ctx, Names.CopyActivity, p).Get(ctx, nil)
+	if err := workflow.ExecuteActivity(ctx, Names.CopyActivity, p).Get(ctx, nil); err != nil {
+		return err
+	}
+	if workflow.GetVersion(ctx, "human-message-sms-post-accept", workflow.DefaultVersion, 1) == 1 {
+		chatshistory.StartAcceptedMessageRun(ctx, p.Started.RunID)
+	}
+	return nil
 }
 
 // Registrar is what the worker registers on.

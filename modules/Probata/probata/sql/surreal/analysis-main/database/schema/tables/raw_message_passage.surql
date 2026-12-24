@@ -1,0 +1,16 @@
+DEFINE TABLE OVERWRITE raw_message_passage SCHEMAFULL COMMENT 'Separate platform-specific derived passage corpus; source rows remain verbatim.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE source_table ON raw_message_passage TYPE string ASSERT $value INSIDE ['sms_raw', 'katrina_sms_raw', 'imessage_raw', 'google_voice_raw', 'textnow_raw', 'facebook_raw'];
+DEFINE FIELD OVERWRITE thread_key ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE raw_refs ON raw_message_passage TYPE array<record> COMMENT 'Exact native raw record links, versions and offsets in pieces_json';
+DEFINE FIELD OVERWRITE source_hash ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE recipe ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE pieces_json ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_model ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_space ON raw_message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_dim ON raw_message_passage TYPE int ASSERT $value = 1024;
+DEFINE FIELD OVERWRITE embedding ON raw_message_passage TYPE array<float> ASSERT array::len($value) = embedding_dim;
+DEFINE INDEX OVERWRITE raw_message_passage_thread ON raw_message_passage FIELDS source_table, thread_key;
+DEFINE INDEX OVERWRITE raw_message_passage_vector ON raw_message_passage FIELDS embedding HNSW DIMENSION 1024 DIST COSINE TYPE F32;
+DEFINE FIELD OVERWRITE partition_start ON raw_message_passage TYPE datetime;
+DEFINE FIELD OVERWRITE active ON raw_message_passage TYPE bool DEFAULT false;
+DEFINE INDEX OVERWRITE raw_message_passage_partition ON raw_message_passage FIELDS source_table, thread_key, partition_start;

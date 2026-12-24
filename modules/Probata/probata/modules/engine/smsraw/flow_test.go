@@ -5,6 +5,8 @@ package smsraw
 import (
 	"context"
 	"errors"
+	"github.com/Cursedpotential/probata/engine/chatshistory"
+	"github.com/stretchr/testify/mock"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/service/s3"
@@ -23,6 +25,7 @@ func TestStartFlowAnswersThePreparedRun(t *testing.T) {
 		activity.RegisterOptions{Name: Names.PrepareActivity})
 	env.RegisterActivityWithOptions(func(context.Context, Prepared) error { return nil }, activity.RegisterOptions{Name: Names.CopyActivity})
 	env.RegisterWorkflowWithOptions(CopyFlow, workflow.RegisterOptions{Name: Names.CopyWorkflow})
+	env.RegisterWorkflowWithOptions(func(workflow.Context, string) error { return nil }, workflow.RegisterOptions{Name: chatshistory.AcceptedMessageRunWorkflowName})
 	env.ExecuteWorkflow(StartFlow, StartRequest{SourceID: "s", ThreadKeys: []string{"t"}, CellID: "ctr_0a"}, 60)
 	var out Started
 	if err := env.GetWorkflowResult(&out); err != nil || out.RunID != "run_0123456789ab" {
@@ -42,4 +45,25 @@ type fakeS3 struct{}
 
 func (f *fakeS3) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
 	return nil, errors.New("not used")
+}
+
+func TestCopyFlowSemanticChildAfterSuccessAndOldVersion(t *testing.T) {
+	for _, old := range []bool{false, true} {
+		var suite testsuite.WorkflowTestSuite
+		env := suite.NewTestWorkflowEnvironment()
+		run := "run_fixture123456"
+		prep := Prepared{Started: Started{RunID: run}}
+		env.RegisterActivityWithOptions(func(context.Context, Prepared) error { return nil }, activity.RegisterOptions{Name: Names.CopyActivity})
+		env.RegisterWorkflowWithOptions(func(workflow.Context, string) error { return nil }, workflow.RegisterOptions{Name: chatshistory.AcceptedMessageRunWorkflowName})
+		if old {
+			env.OnGetVersion("human-message-sms-post-accept", workflow.DefaultVersion, workflow.Version(1)).Return(workflow.DefaultVersion)
+		} else {
+			env.OnWorkflow(chatshistory.AcceptedMessageRunWorkflowName, mock.Anything, run).Return(nil).Once()
+		}
+		env.ExecuteWorkflow(CopyFlow, prep, 60)
+		if err := env.GetWorkflowError(); err != nil {
+			t.Fatal(err)
+		}
+		env.AssertExpectations(t)
+	}
 }

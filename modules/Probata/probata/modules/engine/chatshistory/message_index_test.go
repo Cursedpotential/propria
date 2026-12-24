@@ -50,7 +50,7 @@ func TestMessagePassagesLongUnicode(t *testing.T) {
 	}
 }
 func TestMessageIndexRequestBounded(t *testing.T) {
-	r := MessageIndexRequest{Thread: "thread:a", BeforeDate: "2026-12-24T00:00:00Z", LimitPages: 2, MaxTokens: 1000}
+	r := MessageIndexRequest{Thread: "thread:a", BeforeDate: "2026-12-24T00:00:00Z", PartitionStart: "2026-12-23T00:00:00Z", LimitPages: 2, MaxTokens: 1000}
 	if r.validate() != nil {
 		t.Fatal("valid request rejected")
 	}
@@ -58,7 +58,7 @@ func TestMessageIndexRequestBounded(t *testing.T) {
 	if r.validate() == nil {
 		t.Fatal("partial cursor accepted")
 	}
-	r.AfterDate = "2026-12-21T00:00:00Z"
+	r.AfterDate = "2026-12-23T00:00:00Z"
 	if r.validate() != nil {
 		t.Fatal("valid cursor rejected")
 	}

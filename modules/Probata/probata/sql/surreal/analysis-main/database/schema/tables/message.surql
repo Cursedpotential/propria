@@ -27,3 +27,4 @@ DEFINE FIELD OVERWRITE acquisition_basis ON message TYPE none | string COMMENT '
 DEFINE FIELD OVERWRITE sentiment_pass1 ON message TYPE none | object FLEXIBLE COMMENT 'Pass 1 sentiment/conduct on both good and bad messages.' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE tz_inferred ON message TYPE none | bool COMMENT 'Inferred device timezone.' PERMISSIONS FULL;
 DEFINE FIELD OVERWRITE block_status ON message TYPE none | string COMMENT 'Message block/status.' PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE message_raw_link ON message FIELDS raw;

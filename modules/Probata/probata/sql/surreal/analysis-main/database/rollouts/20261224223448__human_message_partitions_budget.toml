@@ -1,0 +1,226 @@
+id = "20261224223448__human_message_partitions_budget"
+name = "human_message_partitions_budget"
+source_schema_hash = "7e14df175ebfc018d0afd61ddd7a6e02f27be8ad631df334e94b05ebf15b5763"
+target_schema_hash = "89444dc650ec1262b13c0645d7c9389dc040cf419b937ca8c46e382c475c7a8f"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_empty_1024_and_new_tables_absent"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (SELECT VALUE count() FROM message_passage GROUP ALL)[0]=0 AND (INFO FOR DB).tables.raw_message_passage=NONE AND (INFO FOR DB).tables.message_embedding_budget=NONE AND (INFO FOR DB).tables.message_embedding_charge=NONE AND string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector,'HNSW DIMENSION 1024 DIST COSINE TYPE F32');"
+expect = "true"
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/message.surql"
+hash = "6c14ae8921ee955a73c62f58f5a42d24ea5f8205a3118b0128c8b3e5a72810f3"
+
+[[steps.files]]
+path = "schema/tables/message_embedding_budget.surql"
+hash = "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+
+[[steps.files]]
+path = "schema/tables/message_embedding_charge.surql"
+hash = "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
+
+[[steps.files]]
+path = "schema/tables/message_passage.surql"
+hash = "38f7e2c37445ee43013fa234d655ee86656f24a1baaef4ad9e4b5c5f6488a47a"
+
+[[steps.files]]
+path = "schema/tables/raw_message_passage.surql"
+hash = "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
+
+[[steps]]
+id = "assert_raw_scope_and_budget_shape"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR TABLE raw_message_passage).indexes.raw_message_passage_vector,'HNSW DIMENSION 1024 DIST COSINE TYPE F32') AND (INFO FOR TABLE message_passage).fields.partition_start!=NONE AND (INFO FOR TABLE message_passage).fields.active!=NONE AND (INFO FOR TABLE message_embedding_budget).fields.automatic_enabled!=NONE AND (INFO FOR TABLE message_embedding_charge).fields.state!=NONE AND string::contains((INFO FOR TABLE message).indexes.message_raw_link,'FIELDS raw');"
+expect = "true"
+
+[[steps]]
+id = "assert_raw_and_link_indexes_ready"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR INDEX raw_message_passage_vector ON raw_message_passage).building.status='ready' AND (INFO FOR INDEX message_raw_link ON message).building.status='ready';"
+expect = "true"
+
+[[steps]]
+id = "assert_derived_tables_empty_before_rollback"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN (SELECT VALUE count() FROM message_passage GROUP ALL)[0]=0 AND (SELECT VALUE count() FROM raw_message_passage GROUP ALL)[0]=0 AND (SELECT VALUE count() FROM message_embedding_budget GROUP ALL)[0]=0 AND (SELECT VALUE count() FROM message_embedding_charge GROUP ALL)[0]=0;"
+expect = "true"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_budget"
+name = "automatic_enabled"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_budget"
+name = "embedding_space"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_budget"
+name = "limit"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_budget"
+name = "reserved"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_budget"
+name = "used"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "budget_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "created_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "settled_at"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "state"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "upper"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_embedding_charge"
+name = "used"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "active"
+
+[[steps.entities]]
+kind = "field"
+scope = "message_passage"
+name = "partition_start"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "active"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "embedding"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "embedding_dim"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "embedding_model"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "embedding_space"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "partition_start"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "pieces_json"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "raw_refs"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "recipe"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "source_hash"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "source_table"
+
+[[steps.entities]]
+kind = "field"
+scope = "raw_message_passage"
+name = "thread_key"
+
+[[steps.entities]]
+kind = "index"
+scope = "message"
+name = "message_raw_link"
+
+[[steps.entities]]
+kind = "index"
+scope = "message_passage"
+name = "message_passage_partition"
+
+[[steps.entities]]
+kind = "index"
+scope = "raw_message_passage"
+name = "raw_message_passage_partition"
+
+[[steps.entities]]
+kind = "index"
+scope = "raw_message_passage"
+name = "raw_message_passage_thread"
+
+[[steps.entities]]
+kind = "index"
+scope = "raw_message_passage"
+name = "raw_message_passage_vector"
+
+[[steps.entities]]
+kind = "table"
+name = "message_embedding_budget"
+
+[[steps.entities]]
+kind = "table"
+name = "message_embedding_charge"
+
+[[steps.entities]]
+kind = "table"
+name = "raw_message_passage"

@@ -1,7 +1,7 @@
 package chatshistory
 
 // Human message semantic passages reuse the configured chat embedder, but never
-// share the AI conversation table or index raw copies.
+// share the AI conversation table. Raw native corpora retain their own scope.
 import (
 	"context"
 	"crypto/sha256"
@@ -33,13 +33,16 @@ const (
 // An explicit thread is required. Continue the same thread by exact timestamp
 // and record ID, not an offset that moves when earlier records are inserted.
 type MessageIndexRequest struct {
-	Thread     string `json:"thread"`
-	AfterID    string `json:"after_id,omitempty"`
-	AfterDate  string `json:"after_date,omitempty"`
-	BeforeDate string `json:"before_date"`
-	LimitPages int    `json:"limit_pages"`
-	PlanOnly   bool   `json:"plan_only,omitempty"`
-	MaxTokens  int    `json:"max_tokens,omitempty"`
+	SourceTable    string `json:"source_table,omitempty"`
+	PartitionStart string `json:"partition_start,omitempty"`
+	Finalize       bool   `json:"finalize,omitempty"`
+	Thread         string `json:"thread"`
+	AfterID        string `json:"after_id,omitempty"`
+	AfterDate      string `json:"after_date,omitempty"`
+	BeforeDate     string `json:"before_date"`
+	LimitPages     int    `json:"limit_pages"`
+	PlanOnly       bool   `json:"plan_only,omitempty"`
+	MaxTokens      int    `json:"max_tokens,omitempty"`
 }
 
 type MessageIndexReceipt struct {
@@ -73,15 +76,19 @@ type messageRow struct {
 	Body          string `cbor:"text"`
 	Pin           string `cbor:"pin"`
 	SourceVersion string `cbor:"source_version"`
+	RawOnly       bool   `cbor:"-"`
+	TimeStatus    string `cbor:"time_status"`
 }
 
 type messagePiece struct {
-	Message       string `json:"message"`
+	Message       string `json:"message,omitempty"`
 	Raw           string `json:"raw"`
 	Pin           string `json:"pin"`
 	SourceVersion string `json:"source_version"`
 	Start         int    `json:"start"`
 	End           int    `json:"end"`
+	Date          string `json:"date,omitempty"`
+	TimeStatus    string `json:"time_status,omitempty"`
 }
 
 type messagePassage struct {
@@ -117,7 +124,10 @@ func messagePassages(rows []messageRow) ([]messagePassage, MessageIndexReceipt) 
 			current.Text += "\n"
 		}
 		current.Text += text
-		current.Pieces = append(current.Pieces, messagePiece{r.ID, r.Raw, r.Pin, r.SourceVersion, start, end})
+		if r.RawOnly {
+			r.ID = ""
+		}
+		current.Pieces = append(current.Pieces, messagePiece{Message: r.ID, Raw: r.Raw, Pin: r.Pin, SourceVersion: r.SourceVersion, Start: start, End: end, Date: r.Date, TimeStatus: r.TimeStatus})
 	}
 	for _, r := range rows {
 		if r.Raw == "" || r.Pin == "" || r.SourceVersion == "" {
@@ -160,22 +170,30 @@ func messagePassages(rows []messageRow) ([]messagePassage, MessageIndexReceipt) 
 func tokenUpper(text string) int { return len(text) + 32 }
 
 func (r MessageIndexRequest) validate() error {
-	if !r.PlanOnly && r.MaxTokens < 1 {
+	if !r.PlanOnly && !r.Finalize && r.MaxTokens < 1 {
 		return errors.New("explicit free-token budget required for indexing")
 	}
-	if !strings.HasPrefix(r.Thread, "thread:") || r.LimitPages < 1 || r.LimitPages > 100 {
+	if r.LimitPages < 1 || r.LimitPages > 100 || (r.SourceTable == "" && !strings.HasPrefix(r.Thread, "thread:")) || (r.SourceTable != "" && (!isRawMessageTable(r.SourceTable) || strings.TrimSpace(r.Thread) == "")) {
 		return errors.New("explicit thread and 1-100 page bound required")
 	}
 	end, err := time.Parse(time.RFC3339Nano, r.BeforeDate)
 	if err != nil || end.IsZero() {
 		return errors.New("explicit upper time bound required")
 	}
+	if r.PartitionStart != "" {
+		start, err := time.Parse(time.RFC3339Nano, r.PartitionStart)
+		if err != nil || !start.Equal(start.UTC().Truncate(24*time.Hour)) || !end.Equal(start.Add(24*time.Hour)) {
+			return errors.New("partition must be one UTC day with exclusive end")
+		}
+	} else if !r.PlanOnly {
+		return errors.New("exact daily partition is required for indexing")
+	}
 	if (r.AfterID == "") != (r.AfterDate == "") {
 		return errors.New("incomplete cursor")
 	}
 	if r.AfterID != "" {
 		date, err := time.Parse(time.RFC3339Nano, r.AfterDate)
-		if err != nil || date.After(end) || !strings.HasPrefix(r.AfterID, "message:") {
+		if err != nil || date.After(end) || !strings.HasPrefix(r.AfterID, r.anchorTable()+":") {
 			return errors.New("invalid message cursor")
 		}
 	}
@@ -211,6 +229,7 @@ func MessageIndexWorkflow(ctx workflow.Context, request MessageIndexRequest) (Me
 		total.Dimension = page.Dimension
 		total.Recipe = page.Recipe
 		total.PageHash = page.PageHash
+
 		total.Passages += page.Passages
 		total.PlannedTokenUpper += page.PlannedTokenUpper
 		total.SubmittedTokenUpper += page.SubmittedTokenUpper
@@ -223,6 +242,11 @@ func MessageIndexWorkflow(ctx workflow.Context, request MessageIndexRequest) (Me
 			request.MaxTokens -= page.ActualTokens
 		}
 		if page.Done || (!request.PlanOnly && request.MaxTokens <= 0) {
+			if page.Done && !request.PlanOnly {
+				if err := workflow.ExecuteActivity(ctx, MessageFinalizeActivityName, request).Get(ctx, nil); err != nil {
+					return total, err
+				}
+			}
 			return total, nil
 		}
 		request.AfterID = page.NextID
@@ -257,12 +281,19 @@ const messageSourceVersion = "raw.source_b2_version_id ?? type::record('run', ra
 const messageSourcePin = "crypto::sha256(encoding::json::encode([id, raw, thread, date, body, direction, sender, recipients, attachments, (" + messageSourceVersion + "), raw.source_b2_address, raw.source_ref, raw.source_sha256, raw.record_hash, raw.record_sha256, raw.source_position, raw.source_pos, raw.archive_member]))"
 
 func (s *Store) readMessagePage(ctx context.Context, req MessageIndexRequest) ([]messagePassage, MessageIndexReceipt, error) {
+	if req.SourceTable != "" {
+		return s.readRawMessagePage(ctx, req)
+	}
 	vars := map[string]any{"thread": req.Thread, "before": req.BeforeDate, "limit": messagePageSize}
 	query := "SELECT <string>id AS mid, IF raw.id != NONE THEN <string>raw ELSE '' END AS raw_id, <string>date AS date_text, direction, body ?? '' AS text, <string>(" + messageSourceVersion + ") AS source_version, " + messageSourcePin + " AS pin FROM message WHERE thread=type::record($thread) AND date<=<datetime>$before"
 	if req.AfterID != "" {
 		query += " AND (date><datetime>$after_date OR (date=<datetime>$after_date AND id>type::record($after_id)))"
 		vars["after_date"] = req.AfterDate
 		vars["after_id"] = req.AfterID
+	}
+	if req.PartitionStart != "" {
+		query += " AND date>=<datetime>$partition AND date< <datetime>$before"
+		vars["partition"] = req.PartitionStart
 	}
 	query += " ORDER BY date ASC, id ASC LIMIT $limit"
 	res, err := surrealdb.Query[[]messageRow](ctx, s.db, query, vars)
@@ -284,16 +315,20 @@ func (s *Store) readMessagePage(ctx context.Context, req MessageIndexRequest) ([
 }
 
 // Structural check before any inference, including model-profile changes.
-func (s *Store) checkMessageIndexShape(ctx context.Context) error {
+func (s *Store) checkMessageIndexShape(ctx context.Context, corpus ...string) error {
 	cfg := s.embeddings.settings
+	table := messagePassageTable
+	if len(corpus) > 0 && corpus[0] != "" {
+		table = rawMessagePassageTable
+	}
 	shape := fmt.Sprintf("HNSW DIMENSION %d DIST COSINE TYPE F32", cfg.Dimensions)
-	r, err := surrealdb.Query[bool](ctx, s.db, "RETURN string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector,$shape)", map[string]any{"shape": shape})
+	r, err := surrealdb.Query[bool](ctx, s.db, "RETURN string::contains((INFO FOR TABLE "+table+").indexes."+table+"_vector,$shape)", map[string]any{"shape": shape})
 	if err != nil || r == nil || len(*r) != 1 || (*r)[0].Status != "OK" || !(*r)[0].Result {
 		return errors.New("message index dimension does not match configured embedding profile")
 	}
 	other, err := surrealdb.Query[[]struct {
 		Space string `cbor:"embedding_space"`
-	}](ctx, s.db, "SELECT embedding_space FROM message_passage WHERE embedding_space!=$space OR embedding_dim!=$dim LIMIT 1", map[string]any{"space": cfg.Space, "dim": cfg.Dimensions})
+	}](ctx, s.db, "SELECT embedding_space FROM "+table+" WHERE embedding_space!=$space OR embedding_dim!=$dim LIMIT 1", map[string]any{"space": cfg.Space, "dim": cfg.Dimensions})
 	if err != nil || other == nil || len(*other) != 1 || (*other)[0].Status != "OK" || len((*other)[0].Result) != 0 {
 		return errors.New("message index contains another embedding space; explicit migration required")
 	}
@@ -312,8 +347,8 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 	receipt.Model = cfg.Model
 	receipt.Space = cfg.Space
 	receipt.Dimension = cfg.Dimensions
-	receipt.Recipe = messageRecipe
-	if err := s.checkMessageIndexShape(ctx); err != nil {
+	receipt.Recipe = req.recipe()
+	if err := s.checkMessageIndexShape(ctx, req.SourceTable); err != nil {
 		return receipt, err
 	}
 	type pendingPassage struct {
@@ -324,8 +359,9 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 	var pending []pendingPassage
 	required := 0
 	for _, p := range passages {
-		key := messageDigest([]any{req.Thread, messageRecipe, cfg.Space, cfg.Dimensions, p.Text, p.Pieces})
-		rid := models.NewRecordID(messagePassageTable, key)
+		key := messageDigest([]any{req.SourceTable, req.Thread, req.PartitionStart, req.recipe(), cfg.Space, cfg.Dimensions, p.Text, p.Pieces})
+
+		rid := models.NewRecordID(req.passageTable(), key)
 		prior, err := s.messagePassageHash(ctx, rid)
 		if err != nil {
 			return receipt, err
@@ -347,12 +383,18 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 		end := min(start+messageBatchSize, len(pending))
 		inputs := make([]string, 0, end-start)
 		batchBound := 0
+		batchKeys := make([]string, 0, end-start)
 		for _, candidate := range pending[start:end] {
 			inputs = append(inputs, candidate.p.Text)
 			batchBound += tokenUpper(candidate.p.Text)
+			batchKeys = append(batchKeys, candidate.key)
 		}
 		if activity.IsActivity(ctx) {
 			activity.RecordHeartbeat(ctx, receipt.Created, receipt.Existing)
+		}
+		charge := messageDigest(batchKeys)
+		if err := s.reserveMessageTokens(ctx, charge, batchBound); err != nil {
+			return receipt, err
 		}
 		vectors, used, err := s.embeddings.embedBatchWithUsage(ctx, "passage", inputs)
 		receipt.SubmittedTokenUpper += batchBound
@@ -364,6 +406,9 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 		if used <= 0 || used > batchBound {
 			return receipt, errors.New("message embedding usage receipt absent or exceeds conservative input bound")
 		}
+		if err := s.settleMessageTokens(ctx, charge, used, batchBound); err != nil {
+			return receipt, err
+		}
 		for i, candidate := range pending[start:end] {
 			p, key, rid, vector := candidate.p, candidate.key, candidate.rid, vectors[i]
 			pieces, err := json.Marshal(p.Pieces)
@@ -372,11 +417,20 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 			}
 			ids := make([]string, 0, len(p.Pieces))
 			for _, piece := range p.Pieces {
-				ids = append(ids, piece.Message)
+				if req.SourceTable != "" {
+					ids = append(ids, piece.Raw)
+				} else {
+					ids = append(ids, piece.Message)
+				}
 			}
-			row := map[string]any{"rid": rid, "thread": req.Thread, "ids": ids, "source_hash": key, "recipe": messageRecipe, "pieces_json": string(pieces),
+			row := map[string]any{"rid": rid, "thread": req.Thread, "ids": ids, "source_hash": key, "recipe": req.recipe(), "partition_start": req.PartitionStart, "pieces_json": string(pieces),
 				"embedding_model": cfg.Model, "embedding_space": cfg.Space, "embedding_dim": cfg.Dimensions, "embedding": vector}
-			result, err := surrealdb.Query[any](ctx, s.db, "CREATE $rid SET thread_ref=type::record($thread), message_refs=array::map($ids,|$i| type::record($i)), source_hash=$source_hash, recipe=$recipe, pieces_json=$pieces_json, embedding_model=$embedding_model, embedding_space=$embedding_space, embedding_dim=$embedding_dim, embedding=$embedding RETURN NONE", row)
+			projection := "thread_ref=type::record($thread), message_refs=array::map($ids,|$i| type::record($i))"
+			if req.SourceTable != "" {
+				row["source_table"] = req.SourceTable
+				projection = "source_table=$source_table, thread_key=$thread, raw_refs=array::map($ids,|$i| type::record($i))"
+			}
+			result, err := surrealdb.Query[any](ctx, s.db, "CREATE $rid SET "+projection+", partition_start=<datetime>$partition_start, active=false, source_hash=$source_hash, recipe=$recipe, pieces_json=$pieces_json, embedding_model=$embedding_model, embedding_space=$embedding_space, embedding_dim=$embedding_dim, embedding=$embedding RETURN NONE", row)
 			if err != nil || result == nil || len(*result) != 1 || (*result)[0].Status != "OK" {
 				if err == nil {
 					err = errors.New("message passage insert failed")
@@ -415,31 +469,81 @@ func (s *Store) messagePassageHash(ctx context.Context, rid models.RecordID) (st
 // Limit is fixed so the planner can select HNSW; return exact pointers only
 // after verifying all source fingerprints against current normalized records.
 type MessageSemanticHit struct {
-	Thread   string  `cbor:"thread_ref" json:"thread"`
-	Pieces   string  `cbor:"pieces_json" json:"pieces_json"`
-	Distance float64 `cbor:"distance" json:"distance"`
+	SourceTable string  `cbor:"source_table" json:"source_table,omitempty"`
+	Thread      string  `cbor:"thread_ref" json:"thread"`
+	Pieces      string  `cbor:"pieces_json" json:"pieces_json"`
+	Distance    float64 `cbor:"distance" json:"distance"`
 }
 
 func (s *Store) SearchMessagePassages(ctx context.Context, q string) ([]MessageSemanticHit, error) {
+	return s.SearchScopedMessagePassages(ctx, q, "", "")
+}
+func (s *Store) SearchScopedMessagePassages(ctx context.Context, q, sourceTable, thread string) ([]MessageSemanticHit, error) {
 	if strings.TrimSpace(q) == "" || len([]rune(q)) > messageRuneLimit {
 		return nil, errors.New("semantic query must be nonempty and bounded")
 	}
 	// Never ask a model to embed a query when there is no compatible corpus.
 	cfg := s.embeddings.settings
-	if err := s.checkMessageIndexShape(ctx); err != nil {
+	if sourceTable != "" && !isRawMessageTable(sourceTable) {
+		return nil, errors.New("unknown raw message source")
+	}
+	if sourceTable == "" && thread != "" && !strings.HasPrefix(thread, "thread:") {
+		return nil, errors.New("invalid normalized thread")
+	}
+	table := messagePassageTable
+	projection := "<string>thread_ref AS thread_ref"
+	filter := " AND active=true"
+	pin, version := messageSourcePin, messageSourceVersion
+	validity := " WHERE raw.id!=NONE"
+	vars := map[string]any{"space": cfg.Space, "dim": cfg.Dimensions}
+	if sourceTable != "" {
+		p, err := rawProjection(sourceTable)
+		if err != nil {
+			return nil, err
+		}
+		table = rawMessagePassageTable
+		projection = "thread_key AS thread_ref, source_table"
+		filter += " AND source_table=$source_table"
+		vars["source_table"] = sourceTable
+		pin, version = p.pin, p.version
+		validity = " WHERE id!=NONE"
+		if thread != "" {
+			filter += " AND thread_key=$thread"
+			vars["thread"] = thread
+		}
+	} else if thread != "" {
+		filter += " AND thread_ref=type::record($thread)"
+		vars["thread"] = thread
+	}
+	if err := s.checkMessageIndexShape(ctx, sourceTable); err != nil {
 		return nil, err
 	}
 	ready, err := surrealdb.Query[[]struct {
 		Hash string `cbor:"source_hash"`
-	}](ctx, s.db, "SELECT source_hash FROM message_passage WHERE embedding_space=$space AND embedding_dim=$dim LIMIT 1", map[string]any{"space": cfg.Space, "dim": cfg.Dimensions})
+	}](ctx, s.db, "SELECT source_hash FROM "+table+" WHERE embedding_space=$space AND embedding_dim=$dim"+filter+" LIMIT 1", vars)
 	if err != nil || ready == nil || len(*ready) != 1 || (*ready)[0].Status != "OK" || len((*ready)[0].Result) == 0 {
 		return nil, errors.New("message semantic index has no compatible passages")
 	}
-	v, err := s.embeddings.embed(ctx, "query", q)
+	charge, err := newQueryCharge()
 	if err != nil {
 		return nil, err
 	}
-	r, err := surrealdb.Query[[]MessageSemanticHit](ctx, s.db, "SELECT <string>thread_ref AS thread_ref, pieces_json, vector::distance::knn() AS distance FROM message_passage WHERE embedding <|20,40|> $vector AND embedding_space=$space AND embedding_dim=$dim ORDER BY distance ASC", map[string]any{"vector": v, "space": s.embeddings.settings.Space, "dim": s.embeddings.settings.Dimensions})
+	upper := tokenUpper(q)
+	if err = s.reserveMessageTokens(ctx, charge, upper); err != nil {
+		return nil, err
+	}
+	vectors, used, err := s.embeddings.embedBatchWithUsage(ctx, "query", []string{q})
+	if err != nil {
+		return nil, err
+	}
+	if used <= 0 || used > upper {
+		return nil, errors.New("semantic query usage receipt absent or exceeds bound")
+	}
+	if err = s.settleMessageTokens(ctx, charge, used, upper); err != nil {
+		return nil, err
+	}
+	vars["vector"] = vectors[0]
+	r, err := surrealdb.Query[[]MessageSemanticHit](ctx, s.db, "SELECT "+projection+", pieces_json, vector::distance::knn() AS distance FROM "+table+" WHERE embedding <|20,40|> $vector AND embedding_space=$space AND embedding_dim=$dim"+filter+" ORDER BY distance ASC", vars)
 	if err != nil || r == nil || len(*r) != 1 || (*r)[0].Status != "OK" {
 		return nil, errors.New("message semantic search failed")
 	}
@@ -451,14 +555,18 @@ func (s *Store) SearchMessagePassages(ctx context.Context, q string) ([]MessageS
 		}
 		ids := make([]string, 0, len(pieces))
 		for _, piece := range pieces {
-			ids = append(ids, piece.Message)
+			if sourceTable != "" {
+				ids = append(ids, piece.Raw)
+			} else {
+				ids = append(ids, piece.Message)
+			}
 		}
 		type sourcePin struct {
 			ID            string `cbor:"mid"`
 			Pin           string `cbor:"pin"`
 			SourceVersion string `cbor:"source_version"`
 		}
-		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+messageSourcePin+" AS pin, <string>("+messageSourceVersion+") AS source_version FROM array::map($ids, |$i| type::record($i)) WHERE raw.id != NONE", map[string]any{"ids": ids})
+		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+pin+" AS pin, <string>("+version+") AS source_version FROM array::map($ids, |$i| type::record($i))"+validity, map[string]any{"ids": ids})
 		if err != nil || rows == nil || len(*rows) != 1 || (*rows)[0].Status != "OK" {
 			return nil, errors.New("message semantic source validation failed")
 		}
@@ -468,7 +576,11 @@ func (s *Store) SearchMessagePassages(ctx context.Context, q string) ([]MessageS
 		}
 		valid := true
 		for _, piece := range pieces {
-			if current[piece.Message].Pin != piece.Pin || current[piece.Message].SourceVersion != piece.SourceVersion {
+			id := piece.Message
+			if sourceTable != "" {
+				id = piece.Raw
+			}
+			if current[id].Pin != piece.Pin || current[id].SourceVersion != piece.SourceVersion {
 				valid = false
 				break
 			}
@@ -478,4 +590,32 @@ func (s *Store) SearchMessagePassages(ctx context.Context, q string) ([]MessageS
 		}
 	}
 	return hits, nil
+}
+
+// The API has no package-writer credential. A registered worker activity
+// performs only this fixed semantic query and budget accounting using the
+// existing scoped analysis writer; no arbitrary database operation is exposed.
+const MessageSearchWorkflowName = "SearchHumanMessagePassages"
+const MessageSearchActivityName = "SearchHumanMessagePassageCorpus"
+
+type MessageSearchRequest struct {
+	Query       string `json:"query"`
+	SourceTable string `json:"source_table,omitempty"`
+
+	Thread string `json:"thread,omitempty"`
+}
+
+func MessageSearchWorkflow(ctx workflow.Context, req MessageSearchRequest) ([]MessageSemanticHit, error) {
+	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
+	var hits []MessageSemanticHit
+	err := workflow.ExecuteActivity(ctx, MessageSearchActivityName, req).Get(ctx, &hits)
+	return hits, err
+}
+func MessageSearchActivity(ctx context.Context, req MessageSearchRequest) ([]MessageSemanticHit, error) {
+	store, closeDB, err := OpenMessageRuntime(ctx, true)
+	if err != nil {
+		return nil, err
+	}
+	defer closeDB()
+	return store.SearchScopedMessagePassages(ctx, req.Query, req.SourceTable, req.Thread)
 }

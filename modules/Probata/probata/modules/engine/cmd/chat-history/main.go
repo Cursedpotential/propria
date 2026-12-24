@@ -15,17 +15,19 @@ import (
 )
 
 type request struct {
-	Op          string                        `json:"op"`
-	Instruction string                        `json:"instruction"`
-	Pin         chatshistory.PlanPin          `json:"pin"`
-	Chunk       string                        `json:"chunk_id"`
-	Query       string                        `json:"query"`
-	Scope       chatshistory.HistoricalScope  `json:"scope"`
-	Selectors   []chatshistory.SourceSelector `json:"selectors"`
-	Expected    []string                      `json:"expected"`
-	Excluded    map[string]string             `json:"excluded"`
-	Failed      map[string]string             `json:"failed"`
-	Limit       int                           `json:"limit"`
+	Op                 string                        `json:"op"`
+	Instruction        string                        `json:"instruction"`
+	Pin                chatshistory.PlanPin          `json:"pin"`
+	Chunk              string                        `json:"chunk_id"`
+	MessageSourceTable string                        `json:"message_source_table,omitempty"`
+	MessageThread      string                        `json:"message_thread,omitempty"`
+	Query              string                        `json:"query"`
+	Scope              chatshistory.HistoricalScope  `json:"scope"`
+	Selectors          []chatshistory.SourceSelector `json:"selectors"`
+	Expected           []string                      `json:"expected"`
+	Excluded           map[string]string             `json:"excluded"`
+	Failed             map[string]string             `json:"failed"`
+	Limit              int                           `json:"limit"`
 }
 
 func run(ctx context.Context, req request) (any, error) {
@@ -45,14 +47,14 @@ func run(ctx context.Context, req request) (any, error) {
 	if req.Op == "message-search" {
 		openRuntime = chatshistory.OpenMessageRuntime
 	}
-	store, close, err := openRuntime(ctx, false)
+	store, close, err := openRuntime(ctx, req.Op == "message-search")
 	if err != nil {
 		return nil, err
 	}
 	defer close()
 	switch req.Op {
 	case "message-search":
-		return store.SearchMessagePassages(ctx, req.Query)
+		return store.SearchScopedMessagePassages(ctx, req.Query, req.MessageSourceTable, req.MessageThread)
 	case "coverage":
 		return store.Coverage(ctx, req.Pin, req.Expected, req.Failed, req.Excluded)
 	case "search":

@@ -25,6 +25,13 @@ func main() {
 	// One-page invocation is intentional. Receipt cursor can be re-fed after
 	// validation and durable recording by the existing remote job runner.
 	req.LimitPages = 1
+	if req.Finalize {
+		if err := chatshistory.MessageFinalizeActivity(ctx, req); err != nil {
+			os.Exit(1)
+		}
+		_ = json.NewEncoder(os.Stdout).Encode(map[string]bool{"finalized": true})
+		return
+	}
 	receipt, err := chatshistory.MessageIndexActivity(ctx, req)
 	if err != nil {
 		os.Exit(1)

@@ -359,11 +359,19 @@
     },
     {
       "path": "schema/tables/message.surql",
-      "hash": "d5aed677e0fcfe4a735bc4d40e49c328b7946511223414430f95a0b844ce1ffc"
+      "hash": "ddcc57dd395debef95f5405523573b508498b2e7262d5d8a11b71a9d00f1a53d"
+    },
+    {
+      "path": "schema/tables/message_embedding_budget.surql",
+      "hash": "40cd9f5d7c752c3eae912495684eb85857dc9b607322e6acbe386e495854e2f6"
+    },
+    {
+      "path": "schema/tables/message_embedding_charge.surql",
+      "hash": "a0b6dfc7908876680c0c483926720af6981c20470cc06fabfec6ff08c0a457f9"
     },
     {
       "path": "schema/tables/message_passage.surql",
-      "hash": "1c51da012f57c1ef8b6608e816b2c25074eab33f3a388ebfa810cec330f86e88"
+      "hash": "41a2e990f06d5d1d9353a08973ff3541781307dfcc78f8cb436adf05cbae00d1"
     },
     {
       "path": "schema/tables/narrows.surql",
@@ -408,6 +416,10 @@
     {
       "path": "schema/tables/question.surql",
       "hash": "0cf49ba409ef195f904a2860e059b729f7ebcd8da3cadf67de9a6b4e3facee25"
+    },
+    {
+      "path": "schema/tables/raw_message_passage.surql",
+      "hash": "f3be1a17f2d2e3d892160a62aef81c573b860472fb89960dd2a98b9f4b3621bf"
     },
     {
       "path": "schema/tables/recollection.surql",

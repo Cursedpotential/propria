@@ -1,0 +1,88 @@
+id = "20261224220859__message_passage_jina_dimension"
+name = "message_passage_jina_dimension"
+source_schema_hash = "3406ca5317e7522672afebb5fb09c9acbd52fab2d1e0624c8c5c373de9d350be"
+target_schema_hash = "7e14df175ebfc018d0afd61ddd7a6e02f27be8ad631df334e94b05ebf15b5763"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_empty_message_vectors"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (SELECT VALUE count() FROM message_passage GROUP ALL)[0] = 0;"
+expect = "true"
+
+[[steps]]
+id = "assert_previous_2048_shape"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector, 'HNSW DIMENSION 2048 DIST COSINE TYPE F32') AND string::contains((INFO FOR TABLE message_passage).fields.embedding_dim, 'ASSERT $value = 2048');"
+expect = "true"
+
+[[steps]]
+id = "remove_empty_2048_vector_index"
+phase = "start"
+kind = "run_sql"
+sql = "REMOVE INDEX message_passage_vector ON message_passage;"
+
+[[steps]]
+id = "apply_exact_1024_dimension"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/message_passage.surql"
+hash = "a49e657ec5c5984525c9372dfd5cd81dfe903d39296bf1fd571ee948b89366c8"
+
+[[steps]]
+id = "assert_new_1024_shape"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector, 'HNSW DIMENSION 1024 DIST COSINE TYPE F32') AND string::contains((INFO FOR TABLE message_passage).fields.embedding_dim, 'ASSERT $value = 1024');"
+expect = "true"
+
+[[steps]]
+id = "assert_new_vector_ready"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR INDEX message_passage_vector ON message_passage).building.status = 'ready' AND (INFO FOR INDEX message_passage_vector ON message_passage).building.active = false;"
+expect = "true"
+
+[[steps]]
+id = "assert_empty_before_rollback"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN (SELECT VALUE count() FROM message_passage GROUP ALL)[0] = 0;"
+expect = "true"
+
+[[steps]]
+id = "remove_empty_1024_vector_index"
+phase = "rollback"
+kind = "run_sql"
+sql = "REMOVE INDEX message_passage_vector ON message_passage;"
+
+[[steps]]
+id = "restore_previous_field_dimension"
+phase = "rollback"
+kind = "run_sql"
+sql = "DEFINE FIELD OVERWRITE embedding_dim ON message_passage TYPE int ASSERT $value = 2048;"
+
+[[steps]]
+id = "restore_previous_2048_index"
+phase = "rollback"
+kind = "run_sql"
+sql = "DEFINE INDEX OVERWRITE message_passage_vector ON message_passage FIELDS embedding HNSW DIMENSION 2048 DIST COSINE TYPE F32;"
+
+[[steps]]
+id = "assert_restored_2048_shape"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR TABLE message_passage).indexes.message_passage_vector, 'HNSW DIMENSION 2048 DIST COSINE TYPE F32') AND string::contains((INFO FOR TABLE message_passage).fields.embedding_dim, 'ASSERT $value = 2048');"
+expect = "true"
+
+[[steps]]
+id = "assert_restored_vector_ready"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR INDEX message_passage_vector ON message_passage).building.status = 'ready' AND (INFO FOR INDEX message_passage_vector ON message_passage).building.active = false;"
+expect = "true"
