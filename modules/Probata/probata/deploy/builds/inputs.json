@@ -18,6 +18,7 @@
     "modules/forks/sbv/cmd/sms-preview",
     "modules/forks/sbv/frontend",
     "modules/workbench/web",
+    "modules/workbench/message-sdk",
     "modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts"
   ]
 }

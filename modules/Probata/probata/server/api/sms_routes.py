@@ -327,14 +327,21 @@ def _attachment_part(part: dict[str, Any], *, normalized: bool) -> tuple[str, st
     return str(mime), str(name or "Attachment")
 
 
-async def _message_sql(*statements):
-    """Read one page and the verified import references in a single SDK request."""
-    rows, *rest, imports = await _sql(
-        *statements,
+async def _message_sql(*statements, window=None):
+    """Read a bounded page and its verified import references via the JS SDK."""
+    from server.analysis.message_sdk import read_message_sdk
+
+    queries = (*statements,
         "SELECT run_id, tables, xml_media.parts AS files FROM run WHERE status = 'completed' "
         "AND xml_media.version != NONE AND xml_media.version = source_b2_version_id "
         "AND xml_media.size = source_file_size;",
     )
+    try:
+        rows, *rest, imports = await read_message_sdk(queries, _analysis_config(), window=window)
+    except AnalysisDBQueryError as exc:
+        raise HTTPException(502, str(exc)) from None
+    except asyncio.TimeoutError:
+        raise HTTPException(504, "Message database read timed out") from None
     by_record = {}
     for receipt in imports:
         table, = receipt["tables"]
@@ -618,13 +625,19 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     if filters:
         selection = "WHERE " + " AND ".join(filters)
     numbered = offset is not None or bool(filters)
-    statements = [
-        f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
-        f"(SELECT id, date FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id ORDER BY {order};"
-    ]
+    # The standard full timeline uses a typed, server-side Surqlize page of
+    # record IDs. Filtered/cursor views retain the existing indexed SQL
+    # predicates; both paths use the official JavaScript SDK connection.
+    sdk_window = None
+    if not selection:
+        sdk_window = {"offset": offset or 0, "limit": limit + 1, "descending": sort in ("desc", "date_desc")}
+        source = "$sdk_window_ids"
+    else:
+        source = f"(SELECT id, date FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id"
+    statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
     if numbered:
         statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
-    rows, *counts = await _message_sql(*statements)
+    rows, *counts = await _message_sql(*statements, window=sdk_window)
     next_cursor = None
     if len(rows) > limit:
         boundary = rows[limit - 1]

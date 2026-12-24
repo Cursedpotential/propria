@@ -47,7 +47,8 @@ export interface MessageWindowRequest {
 export interface MessageWindow { items: Message[]; total?: number; next_offset?: number | null }
 export interface MessageExportGroup { table: string; ids: string[] }
 export interface MessageExportOptions { title?: string; notes?: string; evidence?: boolean }
-export interface MessageExport { export_id: string; message_count: number; attachment_count: number; downloadUrl: string; printUrl: string }
+export type MessageExportFormat = "html" | "csv" | "json" | "sqlite";
+export interface MessageExport { export_id: string; message_count: number; attachment_count: number; duplicates_removed?: number; downloadUrl: string; printUrl: string }
 export interface MessageWorkspaceData {
   listTables(signal?: AbortSignal): Promise<{items:MessageTable[]}>;
   listConversations(table: string, signal?: AbortSignal): Promise<{items:MessageConversation[]}>;
@@ -57,7 +58,7 @@ export interface MessageWorkspaceData {
   saveAnnotation(message: Message, patch: Partial<MessageAnnotation> & { revision: number }, signal?: AbortSignal): Promise<MessageAnnotation>;
   createExport(groups: MessageExportGroup[], options?: MessageExportOptions, signal?: AbortSignal): Promise<MessageExport>;
   cleanupExport(id: string, signal?: AbortSignal): Promise<void>;
-  downloadUrl(id: string): string;
+  downloadUrl(id: string, format?: MessageExportFormat): string;
   printUrl(id: string): string;
 }
 
@@ -129,8 +130,6 @@ export const messageWorkspaceData: MessageWorkspaceData = {
     const result = await fetch(exportPath(id), {method:"DELETE", credentials:"same-origin", signal});
     if (!result.ok && result.status !== 404) throw new Error(`Export cleanup failed (${result.status})`);
   },
-  downloadUrl: id => `${exportPath(id)}/pack`,
+  downloadUrl: (id, format) => format ? `${exportPath(id)}/download?${new URLSearchParams({format})}` : `${exportPath(id)}/pack`,
   printUrl: id => `/sms/print/${encodeURIComponent(id)}`,
 };
-
-

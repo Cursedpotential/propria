@@ -10,6 +10,8 @@ RUN --mount=type=bind,target=/inputs --mount=type=bind,from=compiled,source=/inp
 COPY --from=compiled /usr/local/bin/ /usr/local/bin/
 COPY --from=compiled /app/static/ /app/static/
 COPY --from=compiled /app/sbv-static/ /app/sbv-static/
+COPY --from=compiled /app/modules/workbench/message-sdk/ /app/modules/workbench/message-sdk/
+RUN node --version
 COPY modules/Probata/probata/deploy/service-port-registry.json /app/deploy/service-port-registry.json
 COPY modules/Probata/probata/registry/formats.yaml /app/registry/formats.yaml
 COPY modules/Probata/probata/modules/engine/smsraw/names.json /app/modules/engine/smsraw/names.json

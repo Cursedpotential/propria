@@ -11,6 +11,7 @@
 !modules/Probata/probata/modules/ConflictAnalysisApp/src/rules/behaviors.yaml
 !modules/Probata/probata/modules/engine/smsraw/names.json
 !modules/Probata/probata/modules/workbench/web/**
+!modules/Probata/probata/modules/workbench/message-sdk/**
 !modules/Probata/probata/modules/forks/timesketch/timesketch/frontend-v3/src/components/Explore/explore-histogram.ts
 !modules/Probata/probata/modules/workbench/api/app/**
 !modules/Probata/probata/server/**

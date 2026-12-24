@@ -1,0 +1,1 @@
+{"name":"propria-message-sdk","private":true,"type":"module","dependencies":{"surqlize":"0.1.0","surrealdb":"2.2.2","tslib":"2.8.1"},"devDependencies":{"@types/node":"22.19.0","typescript":"5.9.3"}}
