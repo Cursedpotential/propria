@@ -4,7 +4,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from server.analysis import chat_semantic, human_message_extraction as extraction
+from server.analysis import chat_semantic
+from server.analysis import human_message_extraction as extraction
 
 
 def turns():

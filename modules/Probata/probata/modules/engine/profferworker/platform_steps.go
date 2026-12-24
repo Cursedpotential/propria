@@ -117,6 +117,7 @@ func platformSteps() []steprunner.Step {
 		{Name: planMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: claimEnv},
 		{Name: segmentMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: classifyMessageDiscourseActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
+		{Name: humanMessagePreviewActivity, MemoryMB: 512, MaxParallel: 1, Env: joinEnv(claimEnv, modelEnv)},
 		{Name: "drop_chat_extraction_snapshot", MemoryMB: 256, MaxParallel: 1, Env: chatCacheEnv},
 		{Name: "read_chat_units", MemoryMB: 512, MaxParallel: 5, Env: chatReadEnv},
 		{Name: "find_chat_omissions", MemoryMB: 1024, MaxParallel: 1, Fixed: neuralThreads, Env: chatReadEnv},

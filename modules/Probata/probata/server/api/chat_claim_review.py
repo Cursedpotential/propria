@@ -10,20 +10,24 @@ import re
 from collections import defaultdict
 from datetime import datetime, timedelta
 from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from server.analysis.chat_person_matches import exclamations, normalized
 from temporalio.client import WorkflowFailureError
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
 from server import temporal_bridge
-from server.analysis.chat_claim_runs import RECIPE, SEMANTIC, RUN_PREFIX, WORKFLOW, analysis_connection, key, run_key
+from server.analysis import human_message_review as human_review
+from server.analysis.chat_claim_runs import RECIPE, RUN_PREFIX, SEMANTIC, WORKFLOW, analysis_connection, key, run_key
 from server.analysis.chat_claim_snapshot import CONVERSATION_RUN_PREFIX, SnapshotUnavailable, cache_enabled
+from server.analysis.chat_person_matches import exclamations, normalized
 from server.analysis.claim_assessment import DecisionInput, assessment_revision, read_assessment, review_command
 from server.analysis.message_discourse import Stretch
-from server.analysis.message_stretch_review import KIND, verify_message_stretch
+from server.analysis.message_sentiment import Selection
+from server.analysis.message_stretch_review import KIND, SOURCE_KIND, verify_message_stretch
+from server.case_management.service import CaseManagementError
 from server.decider import Decider, require_decider
 from server.studio.chat_passage_routes import ChatPlanPin, OpenedPiece, OpenedTurn, PassageCitation
 from server.studio.chat_passage_source import ApprovedPlanPending, ChatPassageSource
@@ -36,12 +40,41 @@ CandidateKey = Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
 Status = Literal["pending", "accepted", "edited", "deferred", "rejected"]
 REVIEWABLE = (
     "((source_kind = 'ai_conversation' AND payload.citation != NONE) OR "
-    "(source_kind = 'human_messaging' AND candidate_type = 'behavior_observation' AND payload.message_pins != NONE))"
+    "(source_kind = 'human_messaging' AND payload.message_pins != NONE AND "
+    "(candidate_type = 'behavior_observation' OR (candidate_type IN ['assertion','event_candidate'] "
+    "AND payload.typed_preview != NONE))))"
 )
-PROJECTION = ("id, extraction_run_id, package_id, candidate_type, status, statement, exact_text, "
+PROJECTION = ("id, extraction_run_id, package_id, source_kind, candidate_type, status, statement, exact_text, "
               "payload.citation AS citation, published_target, source_role, payload.reading AS reading, "
               "payload.pass_number AS pass_number, payload.mentions AS mentions, payload.account_id AS account_id, "
               "payload.semantic[0].form AS form, payload.semantic[0].occurrence_year AS occurrence_year")
+
+
+class HumanPreviewInput(Selection):
+    matter_id: UUID
+    approve_source_scope: Literal[True]
+
+
+class HumanPreviewStage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    preview_ids: list[CandidateKey] = Field(min_length=1, max_length=100)
+    approve_source_scope: Literal[True]
+
+
+async def _human_preview_receipt(run_id: str):
+    if not re.fullmatch(re.escape(human_review.RUN_PREFIX) + "[a-f0-9]{64}", run_id):
+        raise HTTPException(404, "Human reading preview not found")
+    try:
+        execution = await temporal_bridge.describe(run_id)
+    except temporal_bridge.BridgeError as error:
+        raise HTTPException(404 if error.kind == "not_found" else 503, "Human reading preview unavailable") from None
+    if execution.get("workflow_type") != human_review.WORKFLOW:
+        raise HTTPException(404, "Human reading preview not found")
+    state = execution["status"]
+    if state == "completed":
+        client = await temporal_bridge.connect()
+        return state, await client.get_workflow_handle(run_id).result()
+    return state, None
 
 
 async def _baseline(run_id: str, citation: dict, *, replay: bool = False) -> dict:
@@ -201,7 +234,8 @@ class ChatCandidate(ReviewCandidate):
 
 
 class MessageStretchCandidate(ReviewCandidate):
-    candidate_type: Literal["behavior_observation"]
+    source_kind: Literal["human_messaging"] = "human_messaging"
+    candidate_type: Literal["behavior_observation", "assertion", "event_candidate"]
 
 
 class CandidatePage(BaseModel):
@@ -284,7 +318,8 @@ class MessageStretchTurn(BaseModel):
 class MessageStretchDetail(MessageStretchCandidate):
     selected_id: str
     turns: list[MessageStretchTurn]
-    analysis: Stretch
+    analysis: Stretch | None = None
+    typed_preview: dict | None = None
     segmentation_model: str
     decision_model: str
     input_cutoff: datetime
@@ -299,7 +334,7 @@ class DecisionReceipt(BaseModel):
 
 
 def _candidate(row: dict) -> ChatCandidate | MessageStretchCandidate:
-    model = MessageStretchCandidate if row["candidate_type"] == KIND else ChatCandidate
+    model = MessageStretchCandidate if row.get("source_kind") == SOURCE_KIND or row["candidate_type"] == KIND else ChatCandidate
     return model(**{**row, "id": str(row["id"].id),
                             "published_target": str(row["published_target"]) if row.get("published_target") else None})
 
@@ -351,6 +386,34 @@ def _message_detail(candidate: MessageStretchCandidate) -> MessageStretchDetail:
                                 **{field: row["payload"][field] for field in (
                                     "selected_id", "analysis", "input_cutoff", "segmentation_model", "decision_model",
                                 )})
+
+
+def _typed_message_detail(candidate: MessageStretchCandidate) -> MessageStretchDetail:
+    with analysis_connection() as db:
+        row = db.query(f"SELECT * FROM ONLY $id WHERE {REVIEWABLE}", {"id": _checked_id(candidate.id)}).first()
+        if not row:
+            raise HTTPException(404, "Typed human message reading is unavailable")
+        published = None
+        if row.get("published_target"):
+            published = db.query("SELECT rev, proposition, description, quote, kept FROM ONLY $id",
+                                 {"id": row["published_target"]}).first()
+            if (not published or published["kept"] != row["decision"]
+                    or (row["candidate_type"] == "assertion" and published.get("quote") != row["exact_text"])):
+                raise HTTPException(409, "Published reading no longer matches its review")
+    try:
+        turns = human_review.verify_typed_message(row)
+    except ValueError as error:
+        raise HTTPException(409, str(error)) from None
+    preview = row["payload"]["typed_preview"]
+    anchor = preview["anchor"]
+    opened = [MessageStretchTurn(**turn, cp_start=anchor["cp_start"] if turn["source_id"] == anchor["source_id"] else 0,
+                                 cp_end=anchor["cp_end"] if turn["source_id"] == anchor["source_id"] else len(turn["body"] or ""))
+              for turn in turns]
+    statement = (published.get("proposition") or published.get("description")) if published else row["statement"]
+    return MessageStretchDetail(**{**_candidate(row).model_dump(), "statement": statement},
+                                selected_id=anchor["source_id"], turns=opened, typed_preview=preview,
+                                segmentation_model=row["provenance"]["model_name"], decision_model="",
+                                input_cutoff=turns[-1]["date"], published_revision=published["rev"] if published else None)
 
 
 class ClaimTime(BaseModel):
@@ -711,6 +774,59 @@ def chat_claim_router(studio) -> APIRouter:
         return ExtractionRun(extraction_run_id=run_id, state=state,
                              error=None if state == "running" else "Chat extraction did not complete. Retry the same passage.")
 
+    @router.post("/review/human-message-previews", status_code=202, operation_id="startHumanMessagePreview")
+    async def start_human_preview(body: HumanPreviewInput, actor: Owner):
+        if actor.is_test:
+            raise HTTPException(403, "The test caller cannot extract real message sources")
+        settings = await _extraction_settings(None, False)
+        tasks = settings["tasks"]
+        if not {"extraction", "omission", "classification", "attribution"} <= tasks.keys():
+            raise HTTPException(409, "Choose a complete extraction mode before previewing human readings")
+        try:
+            request = await asyncio.to_thread(human_review.prepare_preview, body.message_ids, body.matter_id,
+                                              actor.principal or actor.subject, tasks)
+        except CaseManagementError as error:
+            raise HTTPException(error.status_code, error.detail) from None
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        client = await temporal_bridge.connect()
+        try:
+            await client.start_workflow(human_review.WORKFLOW, request, id=request["run_id"],
+                                        task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
+                                        id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
+                                        id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
+                                        execution_timeout=timedelta(minutes=14))
+        except WorkflowAlreadyStartedError:
+            pass
+        return {"run_id": request["run_id"], "state": "running"}
+
+    @router.get("/review/human-message-previews/{run_id}", operation_id="readHumanMessagePreview")
+    async def read_human_preview(run_id: str, actor: Owner):
+        if actor.is_test:
+            raise HTTPException(403, "The test caller cannot read real message sources")
+        state, receipt = await _human_preview_receipt(run_id)
+        try:
+            preview = await asyncio.to_thread(human_review.reopen_preview, receipt) if receipt else None
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        return {"run_id": run_id, "state": state, "preview": preview}
+
+    @router.post("/review/human-message-previews/{run_id}/stage", operation_id="stageHumanMessageCandidates")
+    async def stage_human_candidates(run_id: str, body: HumanPreviewStage, actor: Owner):
+        if actor.is_test:
+            raise HTTPException(403, "The test caller cannot stage real message candidates")
+        _, receipt = await _human_preview_receipt(run_id)
+        if receipt is None:
+            raise HTTPException(409, "Complete the human reading preview first")
+        try:
+            candidates = await asyncio.to_thread(human_review.stage_preview, receipt, body.preview_ids,
+                                                 actor.principal or actor.subject)
+        except CaseManagementError as error:
+            raise HTTPException(error.status_code, error.detail) from None
+        except ValueError as error:
+            raise HTTPException(409, str(error)) from None
+        return {"candidate_ids": candidates, "status": "pending"}
+
     @router.get("/review/queue", operation_id="listChatClaimReviewQueue")
     def queue(_actor: Owner, limit: Annotated[int, Query(ge=1, le=100)] = 30) -> CandidatePage:
         return _list("", "pending", "", limit)
@@ -724,7 +840,8 @@ def chat_claim_router(studio) -> APIRouter:
     async def candidate(candidate_id: str, _actor: Owner) -> CandidateDetail | MessageStretchDetail:
         row = await asyncio.to_thread(_read_candidate, candidate_id)
         if isinstance(row, MessageStretchCandidate):
-            return await asyncio.to_thread(_message_detail, row)
+            detail = _message_detail if row.candidate_type == KIND else _typed_message_detail
+            return await asyncio.to_thread(detail, row)
         source = await approved_source(row.citation, reopening=True)
         original, meta = await asyncio.gather(
             sources.reopen(source, row.citation.chunk_id, exact_pieces=[
@@ -848,7 +965,6 @@ def chat_claim_router(studio) -> APIRouter:
         return ClaimAssessment(workflow_id=current.workflow_id, state="running", stage="Checking review")
 
     from server.api.chat_model_settings import chat_model_settings_router
-
     from server.api.chat_person_review import register_person_review
 
     register_person_review(router, candidate)

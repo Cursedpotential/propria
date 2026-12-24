@@ -21,6 +21,10 @@ function recordKey(id: string): string {
     .replace(/=+$/, "");
 }
 
+export function normalizedMessageRecordHref(id: string): string {
+  return `/v1/sms/tables/message/records/${recordKey(id)}`;
+}
+
 export function messageCitation(table: string, row: Message) {
   const key = recordKey(row.id);
   return {
@@ -34,7 +38,7 @@ export function messageCitation(table: string, row: Message) {
     excerpt_truncated: (row.body?.length || 0) > 1000,
     exact_record_url:
       table === "message"
-        ? `/v1/sms/tables/message/records/${key}`
+        ? normalizedMessageRecordHref(row.id)
         : `/v1/sms/tables/${encodeURIComponent(table)}/raw-records/${key}`,
     original_raw_url: row.source?.raw_href,
     original_file_url: row.source?.href,

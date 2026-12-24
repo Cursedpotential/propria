@@ -96,6 +96,7 @@ STEPS: dict[str, tuple[str, str]] = {
     "plan_message_discourse": ("server.analysis.message_discourse", "plan_message_discourse"),
     "segment_message_discourse": ("server.analysis.message_discourse", "segment_message_discourse"),
     "classify_message_discourse": ("server.analysis.message_discourse", "classify_message_discourse"),
+    "preview_human_message_readings": ("server.analysis.human_message_review", "preview_activity"),
     "resolve_claim_review": ("server.analysis.claim_assessment", "resolve_claim_review"),
     "verify_claim_source": ("server.analysis.claim_assessment", "verify_claim_source"),
     "save_claim_assessment": ("server.analysis.claim_assessment", "save_claim_assessment"),

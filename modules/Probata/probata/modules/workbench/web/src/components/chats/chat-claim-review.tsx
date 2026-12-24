@@ -1,4 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { normalizedMessageRecordHref } from "@/lib/message-ai-scope";
+import { isNativeMessageReview } from "@/lib/human-message-review-kind";
 import { ChatPersonReview } from "./chat-person-review";
 import { AssessmentCard } from "./claim-assessment-card";
 import { AccountComparisonDraft } from "./account-comparison-draft";
@@ -314,7 +316,8 @@ export function ChatClaimReview({ id }: { id: string }) {
   const status = decide.data?.status ?? row.status;
   const published = status === "accepted" || status === "edited";
   const editable = status === "pending" || status === "deferred";
-  const isStretch = row.candidate_type === "behavior_observation";
+  const isNative = isNativeMessageReview(row);
+  const isStretch = isNative && row.candidate_type === "behavior_observation";
   function submit(action: ClaimAction) {
     const changed = action === "edit" ? draft.trim() : undefined;
     if (!request.current || request.current.action !== action || request.current.draft !== changed) {
@@ -324,25 +327,59 @@ export function ChatClaimReview({ id }: { id: string }) {
   }
   return (
     <section
-      aria-label={isStretch ? "SMS stretch review" : "Chat claim review"}
+      aria-label={isNative ? "Human message review" : "Chat claim review"}
       className="pw-record-card m-4 space-y-3"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2>Review {typeLabel(row.candidate_type)}</h2>
-        {!isStretch && <ChatModelSettingsDialog citation={row.citation} />}
+        {!isNative && <ChatModelSettingsDialog citation={row.citation} />}
       </div>
-      {isStretch ? (
+      {isNative ? (
         <>
           <p>{row.statement}</p>
           <dl>
-            <dt>Segmentation model</dt>
-            <dd>{row.segmentation_model}</dd>
-            <dt>Decision model</dt>
-            <dd>{row.decision_model}</dd>
-            <dt>Model reading</dt>
-            <dd>
-              {row.analysis.polarity} · {row.analysis.tone} · {row.analysis.conversation_type} · {row.analysis.outcome}
-            </dd>
+            {row.analysis ? (
+              <>
+                <dt>Segmentation model</dt>
+                <dd>{row.segmentation_model}</dd>
+                <dt>Decision model</dt>
+                <dd>{row.decision_model}</dd>
+                <dt>Model reading</dt>
+                <dd>
+                  {row.analysis.polarity} | {row.analysis.tone} | {row.analysis.conversation_type} |{" "}
+                  {row.analysis.outcome}
+                </dd>
+              </>
+            ) : row.typed_preview ? (
+              <>
+                <dt>Extraction model</dt>
+                <dd>{row.segmentation_model}</dd>
+                <dt>Attributed reading (not verified fact)</dt>
+                <dd>
+                  {typeLabel(row.typed_preview.form)} | {typeLabel(row.typed_preview.knowledge_basis)} |{" "}
+                  {typeLabel(row.typed_preview.uncertainty)}
+                </dd>
+                <dt>Classification / attribution checks</dt>
+                <dd>
+                  {row.typed_preview.classification_check ?? "Unverified"} /{" "}
+                  {row.typed_preview.attribution_check ?? "Unverified"}
+                </dd>
+                {row.typed_preview.times.map((time, index) => (
+                  <div key={index}>
+                    <dt>{typeLabel(time.clock)} time (source wording)</dt>
+                    <dd>
+                      {time.source.exact_text} | {typeLabel(time.precision)}
+                    </dd>
+                  </div>
+                ))}
+                {row.typed_preview.qualifiers.map((qualifier, index) => (
+                  <div key={index}>
+                    <dt>Qualifier</dt>
+                    <dd>{qualifier.exact_text}</dd>
+                  </div>
+                ))}
+              </>
+            ) : null}
             <dt>Input cutoff</dt>
             <dd>
               <time dateTime={row.input_cutoff}>{new Date(row.input_cutoff).toLocaleString()}</time>
@@ -363,6 +400,14 @@ export function ChatClaimReview({ id }: { id: string }) {
                   <p>
                     {turn.source_id} · {turn.revision}
                   </p>
+                  <a
+                    className="underline"
+                    href={normalizedMessageRecordHref(turn.source_id)}
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open exact normalized record and original references
+                  </a>
                 </details>
               </li>
             ))}
@@ -601,7 +646,9 @@ export function ChatClaimReview({ id }: { id: string }) {
         </div>
       )}
       {published && isStretch && <SmsSpecialistReview id={id} />}
-      {published && row.candidate_type === "assertion" && <AssessmentCard key={id} id={id} original={row.exact_text} />}
+      {published && !isNative && row.candidate_type === "assertion" && (
+        <AssessmentCard key={id} id={id} original={row.exact_text} />
+      )}
       {status === "rejected" && <p role="status">Candidate dropped</p>}
       {status === "deferred" && <p role="status">Review deferred</p>}
     </section>

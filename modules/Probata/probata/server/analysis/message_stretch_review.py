@@ -21,7 +21,7 @@ def _read_turns(db, ids: list[str]) -> list[dict]:
     records = ", ".join(f"type::record($m{i})" for i in range(len(ids)))
     return db.query(
         "SELECT id, <string>id AS source_id, <string>raw AS raw_id, <string>sender AS actor, sender.ref_rev AS actor_revision, "
-        "sender.name AS speaker, direction, <string>thread AS thread_id, body, date, "
+        "sender.name AS speaker, direction, <string>thread AS thread_id, body, date, <string>date AS said_at, "
         f"{MESSAGE_SOURCE_VERSION} AS source_version, "
         f"{MESSAGE_PIN} AS revision FROM [{records}] WHERE raw.id != NONE ORDER BY date, id",
         bindings,

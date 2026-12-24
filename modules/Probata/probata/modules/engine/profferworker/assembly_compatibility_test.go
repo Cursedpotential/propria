@@ -169,6 +169,7 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "activity", Name: chatshistory.AcceptedMessageScopesActivityName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.MessageSearchWorkflowName},
 		assemblyRegistration{Kind: "activity", Name: chatshistory.MessageSearchActivityName},
+		assemblyRegistration{Kind: "workflow", Name: humanMessagePreviewWorkflow},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.ClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WholeClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WindowSlotWorkflowName},

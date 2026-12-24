@@ -2,16 +2,27 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from uuid import UUID
 from typing import Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from server.analysis.chat_claim_runs import (
-    PUBLISH_DECISION, analysis_connection, publication, reopen_source, key,
+    PUBLISH_DECISION,
+    analysis_connection,
+    key,
+    publication,
+    reopen_source,
 )
+from server.analysis.human_message_review import TYPES as HUMAN_TYPED_TYPES
+from server.analysis.human_message_review import typed_message_publication, verify_typed_message
 from server.analysis.message_revisions import MESSAGE_PIN
-from server.analysis.message_stretch_review import KIND, SOURCE_KIND, message_stretch_publication, verify_message_stretch
+from server.analysis.message_stretch_review import (
+    KIND,
+    SOURCE_KIND,
+    message_stretch_publication,
+    verify_message_stretch,
+)
 from server.temporal.package_analysis_projection import _checked_query, datetime_value, record_id, ref
 
 ACTION_STATUS = {"accept": "accepted", "edit": "edited", "defer": "deferred", "reject": "rejected"}
@@ -63,7 +74,8 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
             pins = []
             if body.action in {"accept", "edit"}:
                 if candidate["source_kind"] == SOURCE_KIND:
-                    target = message_stretch_publication(candidate, candidate_id, stamped, decision, body.edited)
+                    publish = message_stretch_publication if candidate["candidate_type"] == KIND else typed_message_publication
+                    target = publish(candidate, candidate_id, stamped, decision, body.edited)
                     pins = candidate["payload"]["message_pins"]
                 else:
                     target = publication(candidate, candidate_id, stamped, decision, body.edited)
@@ -86,7 +98,7 @@ def _load(db, candidate_id: str):
     cid = record_id("analysis_candidate", candidate_id)
     row = db.query("SELECT * FROM ONLY $id", {"id": cid}).first()
     if not row or (row["source_kind"] != "ai_conversation" and not (
-        row["source_kind"] == SOURCE_KIND and row["candidate_type"] == KIND
+        row["source_kind"] == SOURCE_KIND and row["candidate_type"] in {KIND, *HUMAN_TYPED_TYPES}
     )):
         raise ValueError("Review source unavailable")
     return row
@@ -105,7 +117,8 @@ def _claim(db, row, rev=None):
 
 def _verify(row):
     if row["source_kind"] == SOURCE_KIND:
-        verify_message_stretch(row, worker=True)
+        verify = verify_message_stretch if row["candidate_type"] == KIND else verify_typed_message
+        verify(row, worker=True)
         return
     opened = reopen_source(row["payload"]["citation"])
     if ([p["text"] for p in opened["pieces"]] != [row["exact_text"]]
@@ -129,7 +142,7 @@ def resolve_claim_review(params: dict) -> dict:
                 _verify(row)
             _apply_decision(cid, command)
             row = _load(db, cid)
-        if row["candidate_type"] != "assertion" and row["status"] in {"accepted", "edited"}:
+        if (row["candidate_type"] != "assertion" or row["source_kind"] == SOURCE_KIND) and row["status"] in {"accepted", "edited"}:
             return {"status": "published", "rev": 0}
         rev = _claim(db, row)["rev"] if row["status"] in {"accepted", "edited"} else 0
         return {"status": row["status"], "rev": rev}
@@ -249,8 +262,8 @@ def save_claim_assessment(params: dict) -> dict:
 
 def assessment_revision(db, cid):
     row = _load(db, cid)
-    if row["candidate_type"] != "assertion":
-        raise ValueError("Assessment requires a reviewed assertion")
+    if row["candidate_type"] != "assertion" or row["source_kind"] == SOURCE_KIND:
+        raise ValueError("Comparative assessment requires a reviewed AI-chat assertion; native evidence comparison must identify an independent source")
     return _claim(db, row)["rev"]
 
 

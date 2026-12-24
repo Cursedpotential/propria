@@ -7,7 +7,8 @@ from uuid import UUID
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from server.analysis import claim_assessment, message_stretch_review as review
+from server.analysis import claim_assessment
+from server.analysis import message_stretch_review as review
 from server.analysis.message_discourse import DiscourseReceipt, pin_discourse_run
 from server.api.message_sentiment_routes import StandaloneStretchReviewInput, StretchReviewInput
 from server.case_management import service

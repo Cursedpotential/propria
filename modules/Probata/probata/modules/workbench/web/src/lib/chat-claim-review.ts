@@ -57,7 +57,8 @@ type MessageStretchCandidate = Pick<
   Schema["ChatCandidate"],
   "id" | "extraction_run_id" | "status" | "statement" | "exact_text" | "published_target"
 > & {
-  candidate_type: "behavior_observation";
+  source_kind: "human_messaging";
+  candidate_type: "behavior_observation" | "assertion" | "event_candidate";
 };
 
 type MessageStretchDetail = MessageStretchCandidate & {
@@ -69,7 +70,16 @@ type MessageStretchDetail = MessageStretchCandidate & {
       cp_end: number;
     }
   >;
-  analysis: { polarity: string; tone: string; conversation_type: string; outcome: string };
+  analysis?: { polarity: string; tone: string; conversation_type: string; outcome: string } | null;
+  typed_preview?: {
+    form: string;
+    knowledge_basis: string;
+    uncertainty: string;
+    classification_check?: string | null;
+    attribution_check?: string | null;
+    times: Array<{ clock: string; source: { exact_text: string }; precision: string }>;
+    qualifiers: Array<{ exact_text: string }>;
+  } | null;
   segmentation_model: string;
   decision_model: string;
   input_cutoff: string;

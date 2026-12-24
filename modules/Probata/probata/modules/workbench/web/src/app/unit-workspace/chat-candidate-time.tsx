@@ -6,7 +6,9 @@ import { graphTime } from "@/lib/graph-time";
 import { typeLabel } from "@/lib/labels";
 
 type Candidate = components["schemas"]["ChatCandidate"] & { occurrence_year?: number | null };
-type Detail = Exclude<Awaited<ReturnType<typeof chatClaimApi.detail>>, { candidate_type: "behavior_observation" }> & { occurrence_year?: number | null };
+type Detail = Extract<Awaited<ReturnType<typeof chatClaimApi.detail>>, { citation: unknown }> & {
+  occurrence_year?: number | null;
+};
 
 function statementStamp(value: unknown) {
   const raw = value && typeof value === "object" && "said_at" in value ? value.said_at : null;
@@ -104,10 +106,13 @@ export function ChatCandidateTime({ candidate }: { candidate: Candidate }) {
             </div>
           ) : !detail ? (
             <p role="status">Reading source dates…</p>
-          ) : detail.candidate_type === "behavior_observation" || detail.id !== candidate.id
-            || detail.citation.package_id !== source.package_id || detail.citation.version_id !== source.version_id
-            || detail.citation.occurrence_id !== source.occurrence_id || detail.citation.chunk_id !== source.chunk_id
-            || detail.exact_text !== candidate.exact_text ? (
+          ) : !("citation" in detail) ||
+            detail.id !== candidate.id ||
+            detail.citation.package_id !== source.package_id ||
+            detail.citation.version_id !== source.version_id ||
+            detail.citation.occurrence_id !== source.occurrence_id ||
+            detail.citation.chunk_id !== source.chunk_id ||
+            detail.exact_text !== candidate.exact_text ? (
             <p role="alert">Source mismatch. Reopen the candidate before comparing dates.</p>
           ) : (
             <ClockRows detail={detail} cutoff={cutoff} />

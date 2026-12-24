@@ -5,12 +5,19 @@ A caller must first resolve its owner-selected source scope and pinned task sett
 """
 from __future__ import annotations
 
+from datetime import datetime
+
 from server.analysis.chat_claim_runs import KINDS, key
 from server.analysis.chat_passes import first_read
 from server.analysis.chat_semantic import semantic_pass
 
 RECIPE = "human-message-typed-preview/v1"
 TYPED_READINGS = {"assertion", "allegation", "experience", "reported", "observation", "event_candidate"}
+
+
+def said_at(turn: dict) -> str:
+    value = turn.get("said_at") or turn["date"]
+    return value.isoformat() if isinstance(value, datetime) else str(value)
 
 
 def message_window(turns: list[dict]) -> dict:
@@ -24,7 +31,8 @@ def message_window(turns: list[dict]) -> dict:
         raise ValueError("All turns require exact message, raw, version and actor pins")
     if len({turn["source_id"] for turn in turns}) != len(turns):
         raise ValueError("Select each message once")
-    if sorted(turns, key=lambda turn: (turn["date"], turn["source_id"])) != turns:
+    stamps = [datetime.fromisoformat(said_at(turn)) for turn in turns]
+    if any(before > after for before, after in zip(stamps, stamps[1:])):
         raise ValueError("Select turns in source order")
     participants = {}
     pieces = []
@@ -42,7 +50,7 @@ def _span(turns: list[dict], position: list) -> dict:
     turn = turns[index]
     return {"source_id": turn["source_id"], "raw_id": turn["raw_id"], "revision": turn["revision"],
             "source_version": turn["source_version"], "actor": turn["actor"], "actor_revision": turn["actor_revision"],
-            "said_at": turn["date"], "cp_start": left, "cp_end": right, "exact_text": turn["body"][left:right]}
+            "said_at": said_at(turn), "cp_start": left, "cp_end": right, "exact_text": turn["body"][left:right]}
 
 
 def _reading(turns: list[dict], proposal: dict) -> dict | None:
