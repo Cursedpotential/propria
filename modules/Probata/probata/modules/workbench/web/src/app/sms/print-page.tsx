@@ -28,6 +28,7 @@ type ExportMessage = {
   sender_number?: string;
   device_line?: string;
   counterpart?: string;
+  original_address?: string;
   recipients?: string[];
   annotation?: { display_name?: string; contact_name?: string };
   addresses?: (string | { name?: string; normalized_value?: string })[];
@@ -232,6 +233,7 @@ export default function SmsPrintPage() {
                   <div className="text-xs break-all">
                     {message.id}
                     {message.source?.record && ` | raw: ${message.source.record}`}
+                    {message.original_address && ` | original address: ${message.original_address}`}
                     {message.source?.location && ` | source: ${message.source.location}`}
                     {message.source?.version && ` | version: ${message.source.version}`}
                   </div>

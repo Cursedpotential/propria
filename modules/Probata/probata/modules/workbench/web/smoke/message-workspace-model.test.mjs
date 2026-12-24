@@ -12,6 +12,7 @@ const toModule = (source) =>
   ).toString("base64");
 const base = new URL("../src/app/unit-workspace/", import.meta.url);
 const geo = toModule(await readFile(new URL("geo/geo-scope.ts", base), "utf8"));
+const phone = toModule(await readFile(new URL("../src/lib/message-phone-display.ts", import.meta.url), "utf8"));
 const model = await readFile(new URL("message-workspace-model.ts", base), "utf8");
 const {
   rowKey,
@@ -27,7 +28,16 @@ const {
   easternDateTime,
   indexMessageWindows,
   reindexRows,
-} = await import(toModule(model.replace('"./geo/geo-scope"', JSON.stringify(geo))));
+  loadedSelectionState,
+  usPhoneDisplay,
+  displayContactNumbers,
+} = await import(
+  toModule(
+    model
+      .replace('"./geo/geo-scope"', JSON.stringify(geo))
+      .replaceAll('"@/lib/message-phone-display"', JSON.stringify(phone))
+  )
+);
 
 test("source-qualified selections survive pagination, duplicate ids and unrelated deselection", () => {
   const a = selectRows(new Map(), "message", ["message:same", "message:page1"], true);
@@ -113,4 +123,49 @@ test("virtual ordinal follows exact server date order even after reactive collec
     [200, 201, 202].map((index) => byOrdinal.get(index)?.id),
     fetched.map((row) => row.id)
   );
+});
+
+test("US phone display strips country code only from verified phone contexts without changing raw identifiers", () => {
+  assert.equal(usPhoneDisplay("+18105550123"), "8105550123");
+  assert.equal(usPhoneDisplay("18105550123", true), "8105550123");
+  assert.equal(usPhoneDisplay("18105550123"), "18105550123");
+  assert.equal(usPhoneDisplay("+442071234567", true), "+442071234567");
+  assert.equal(usPhoneDisplay("*67+18105550123", true), "*67+18105550123");
+  const raw = { id: "raw:1", platform: "sms", sender_number: "+18105550123", counterpart: "18105550123" };
+  assert.equal(displayContactNumbers(raw), "8105550123");
+  assert.equal(contactNumbers(raw), "+18105550123, 18105550123");
+  assert.equal(displayContactNumbers({ id: "raw:2", platform: "facebook", counterpart: "18105550123" }), "18105550123");
+});
+test("All checkbox is tri-state for loaded matching rows and deselecting leaves unrelated rows selected", () => {
+  const unrelated = selectRows(new Map(), "other", ["raw:outside"], true);
+  const partial = selectRows(unrelated, "current", ["raw:a"], true);
+  assert.equal(loadedSelectionState(partial, "current", ["raw:a", "raw:b"]), "indeterminate");
+  const full = selectRows(partial, "current", ["raw:a", "raw:b"], true);
+  assert.equal(loadedSelectionState(full, "current", ["raw:a", "raw:b"]), true);
+  assert.equal(
+    loadedSelectionState(selectRows(full, "current", ["raw:a", "raw:b"], false), "current", ["raw:a", "raw:b"]),
+    false
+  );
+  assert.equal(selectRows(full, "current", ["raw:a", "raw:b"], false).has(rowKey("other", "raw:outside")), true);
+});
+test("source table and conversation panels are distinct, All appears instead of Select loaded", async () => {
+  const page = await readFile(new URL("message-workspace.tsx", base), "utf8");
+  assert.match(page, /className="mw-panel mw-source-box"/);
+  assert.match(page, /className="mw-panel mw-conversation-box"/);
+  assert.match(page, /className="mw-select-all"/);
+  assert.doesNotMatch(page, />Select loaded</);
+});
+
+test("source-proven private-dial alias displays canonical peer while retaining exact original", () => {
+  const raw = {
+    id: "raw:alias",
+    platform: "sms",
+    sender: "*67+18105550123",
+    original_address: "*67+18105550123",
+    sender_number: "*67+18105550123",
+    addresses: ["+18105550123"],
+  };
+  assert.equal(displayContactNumbers(raw), "8105550123");
+  assert.equal(messageContactLabel(raw), "8105550123");
+  assert.equal(raw.original_address, "*67+18105550123");
 });

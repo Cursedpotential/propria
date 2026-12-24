@@ -1,6 +1,8 @@
 /** Pure message workspace identity and presentation helpers. No network or source mutation. */
 import { addDays, easternMidnightUtc } from "./geo/geo-scope";
 import type { Message } from "@/lib/message-workspace-data";
+import { formatContactDisplay, phonePlatform, usPhoneDisplay } from "@/lib/message-phone-display";
+export { formatContactDisplay, phonePlatform, usPhoneDisplay } from "@/lib/message-phone-display";
 export type {
   Message,
   MessageTable,
@@ -41,6 +43,14 @@ export function selectRows(previous: Selection, table: string, ids: readonly str
   }
   return next;
 }
+export function loadedSelectionState(
+  selected: Selection,
+  table: string,
+  ids: readonly string[]
+): boolean | "indeterminate" {
+  const count = ids.filter((id) => selected.has(rowKey(table, id))).length;
+  return count === 0 ? false : count === ids.length ? true : "indeterminate";
+}
 export function selectedGroups(selected: Selection) {
   const groups = new Map<string, string[]>();
   for (const { table, id } of selected.values()) {
@@ -77,15 +87,32 @@ export function contactNumbers(row: Message): string {
     ),
   ].join(", ");
 }
+export function displayContactNumbers(row: Message): string {
+  const context = phonePlatform(row.platform, row.kind, row.table);
+  const canonical = (row.addresses ?? []).map((value) =>
+    formatContactDisplay(typeof value === "string" ? value : (value.normalized_value ?? ""), context)
+  );
+  // Explicit source-proven dial aliases keep the raw original in provenance, and display the canonical peer.
+  const sourceValues =
+    row.original_address && canonical.some(Boolean)
+      ? canonical
+      : [
+          row.sender_number ? usPhoneDisplay(row.sender_number, context) : "",
+          row.counterpart ? formatContactDisplay(row.counterpart, context) : "",
+          ...canonical,
+        ];
+  return [...new Set(sourceValues.filter((value) => !!value && !isInternalIdentifier(value)))].join(", ");
+}
 export function messageContactLabel(row: Message): string {
-  return (
+  return formatContactDisplay(
     contactLabel(
       row.annotation?.display_name,
       row.annotation?.contact_name,
       row.contact_name,
-      row.sender,
-      contactNumbers(row)
-    ) || "Unknown contact"
+      row.original_address ? undefined : row.sender,
+      displayContactNumbers(row)
+    ) || "Unknown contact",
+    phonePlatform(row.platform, row.kind, row.table)
   );
 }
 export function messageDirection(direction?: string | null): "incoming" | "outgoing" | "unknown" {

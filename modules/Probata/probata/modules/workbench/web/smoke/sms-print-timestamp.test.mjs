@@ -4,9 +4,21 @@ import test from "node:test";
 import ts from "typescript";
 
 const source = await readFile(new URL("../src/app/sms/print-presentation.ts", import.meta.url), "utf8");
-const js = ts.transpileModule(source, {
-  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-}).outputText;
+const phone = ts.transpileModule(
+  await readFile(new URL("../src/lib/message-phone-display.ts", import.meta.url), "utf8"),
+  {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+  }
+).outputText;
+const js = ts.transpileModule(
+  source.replace(
+    '"@/lib/message-phone-display"',
+    JSON.stringify("data:text/javascript;base64," + Buffer.from(phone).toString("base64"))
+  ),
+  {
+    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+  }
+).outputText;
 const {
   printTimestamp,
   evidencePrint,
@@ -48,7 +60,7 @@ test("standard print retains human contact and real phone without internal recor
     ],
   };
   assert.equal(printContactName(message), "A Real Person");
-  assert.equal(printPhoneNumbers(message), "+1 555 010 1234");
+  assert.equal(printPhoneNumbers(message), "5550101234");
   assert.equal(printContactName({ sender: uuid }), "Unknown contact");
   assert.equal(printAttachmentLabel("image/jpeg", "0123456789abcdef0123456789abcdef.jpg"), "Image attachment");
   assert.equal(printAttachmentLabel("audio/mpeg", "voice memo.mp3"), "Audio attachment: voice memo.mp3");
@@ -71,14 +83,14 @@ test("From/To use actual participants and device line only in the correct direct
     counterpart: "+1 555 010 2222",
     addresses: [{ name: "Katrina", normalized_value: "+1 555 010 2222" }],
   });
-  assert.deepEqual(out, { direction: "sent", from: "Matt, +1 555 010 1234", to: "Katrina, +1 555 010 2222" });
+  assert.deepEqual(out, { direction: "sent", from: "Matt, 5550101234", to: "Katrina, 5550102222" });
   const incoming = printParticipants({
     direction: "received",
     sender_name: "Katrina",
     sender_number: "+1 555 010 2222",
     device_line: "+1 555 010 1234",
   });
-  assert.deepEqual(incoming, { direction: "received", from: "Katrina, +1 555 010 2222", to: "+1 555 010 1234" });
+  assert.deepEqual(incoming, { direction: "received", from: "Katrina, 5550102222", to: "5550101234" });
   assert.deepEqual(printParticipants({ sender: "person:gone" }), {
     direction: "unknown",
     from: "Unknown sender",
@@ -114,4 +126,23 @@ test("print readiness requires actual loaded pixels and explicit omission before
   assert.match(page, /flushSync\(\(\)\s*=>\s*setOmittedImages/);
   assert.match(page, /Retry failed images/);
   assert.match(page, /not included: preview still loading/);
+});
+
+test("standard print keeps social account identifiers out of phone display and formats verified phone labels", () => {
+  assert.equal(printPhoneNumbers({ platform: "facebook", sender_number: "18105550123" }), "");
+  assert.equal(printPhoneNumbers({ platform: "sms", sender_number: "18105550123" }), "8105550123");
+  assert.equal(printPhoneNumbers({ platform: "sms", sender_number: "+442071234567" }), "+442071234567");
+});
+
+test("verified dial alias prints only the canonical peer, original stays evidence-only", () => {
+  const raw = {
+    platform: "sms",
+    direction: "received",
+    sender: "*67+18105550123",
+    sender_number: "*67+18105550123",
+    original_address: "*67+18105550123",
+    addresses: ["+18105550123"],
+  };
+  assert.equal(printParticipants(raw).from, "8105550123");
+  assert.equal(printPhoneNumbers(raw), "8105550123");
 });

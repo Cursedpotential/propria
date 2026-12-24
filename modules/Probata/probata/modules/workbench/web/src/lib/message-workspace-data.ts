@@ -8,6 +8,7 @@ export interface MessageTable {
 }
 export interface MessageConversation {
   address: string;
+  aliases?: string[];
   type?: string;
   contact_name?: string;
   message_count: number;
@@ -42,6 +43,7 @@ export interface Message {
   sender_number?: string | null;
   direction?: string | null;
   counterpart?: string | null;
+  original_address?: string | null;
   addresses?: (string | { name?: string; normalized_value?: string })[];
   contact_name?: string | null;
   platform?: string | null;

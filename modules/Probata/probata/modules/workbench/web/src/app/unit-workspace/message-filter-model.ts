@@ -1,5 +1,5 @@
 import type { MessageFacetOption } from "@/lib/message-workspace-data";
-import { contactLabel, type Filter } from "./message-workspace-model";
+import { contactLabel, formatContactDisplay, type Filter } from "./message-workspace-model";
 
 export type FilterDimension = "contact" | "platform" | "device";
 export const DIMENSION_LABELS: Record<FilterDimension, string> = {
@@ -16,7 +16,7 @@ export function selectedFacetLabel(
   options: readonly MessageFacetOption[]
 ): string {
   return (
-    contactLabel(options.find((option) => option.value === value)?.label, value) ||
+    formatContactDisplay(contactLabel(options.find((option) => option.value === value)?.label, value)) ||
     `Selected ${DIMENSION_LABELS[dimension].toLowerCase()}`
   );
 }

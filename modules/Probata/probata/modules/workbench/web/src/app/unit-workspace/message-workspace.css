@@ -341,3 +341,53 @@
   margin-top: 4px;
   font-size: 11px;
 }
+
+/* Source selection stays in its own fixed box; conversations scroll independently below it. */
+.mw-sidebar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  min-height: 0;
+  flex-shrink: 0;
+}
+.mw-source-box {
+  flex-shrink: 0;
+}
+.mw-source-box .mw-panel-content {
+  padding: 6px;
+}
+.mw-conversation-box {
+  flex: 1;
+  min-height: 0;
+}
+.mw-conversation-search {
+  padding: 6px;
+  flex-shrink: 0;
+}
+.mw-conversation-search input {
+  width: 100%;
+}
+.mw-conversation-box .mw-nav-list {
+  overflow-y: auto;
+  min-height: 0;
+  padding: 0 6px 6px;
+  align-content: start;
+}
+.mw-conversation-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 2px 4px;
+}
+.mw-conversation-address {
+  grid-column: 1;
+}
+
+.mw-select-all {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}

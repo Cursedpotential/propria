@@ -12,11 +12,11 @@ const compile = (source) =>
   ).toString("base64");
 const base = new URL("../src/app/unit-workspace/", import.meta.url);
 const geo = compile(await readFile(new URL("geo/geo-scope.ts", base), "utf8"));
+const phone = compile(await readFile(new URL("../src/lib/message-phone-display.ts", import.meta.url), "utf8"));
 const workspace = compile(
-  (await readFile(new URL("message-workspace-model.ts", base), "utf8")).replace(
-    '"./geo/geo-scope"',
-    JSON.stringify(geo)
-  )
+  (await readFile(new URL("message-workspace-model.ts", base), "utf8"))
+    .replace('"./geo/geo-scope"', JSON.stringify(geo))
+    .replaceAll('"@/lib/message-phone-display"', JSON.stringify(phone))
 );
 const { availableDimensions, selectedFacetLabel, facetChips } = await import(
   compile(
@@ -87,4 +87,10 @@ test("compact toolbar uses two selectors, removable chips, and one date jump, no
   assert.match(source, /Jump to date\/time/);
   assert.match(source, /Advanced filters/);
   assert.doesNotMatch(source, /name="(?:from|to)"/);
+});
+
+test("facet chip shows ten-digit US label without replacing the filter's canonical value", () => {
+  const value = "+18105550123";
+  assert.equal(selectedFacetLabel("contact", value, [{ value, label: value }]), "8105550123");
+  assert.deepEqual(facetChips({ ...EMPTY_FILTER, contact: value }, false), [{ dimension: "contact", value }]);
 });

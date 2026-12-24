@@ -37,9 +37,13 @@ import {
   EMPTY_FILTER,
   WINDOW_SIZE,
   contactLabel,
-  contactNumbers,
+  displayContactNumbers,
+  formatContactDisplay,
+  phonePlatform,
+  usPhoneDisplay,
   messageContactLabel,
   messageDirection,
+  loadedSelectionState,
   easternDateBoundary,
   easternDateTime,
   windowOffsets,
@@ -279,12 +283,18 @@ function MessageGrid({
         cell: ({ row }) => (
           <Stack
             title={
-              row.original.annotation?.display_name ||
-              row.original.annotation?.contact_name ||
-              row.original.contact_name ||
-              row.original.sender
+              row.original.original_address
+                ? messageContactLabel(row.original)
+                : formatContactDisplay(
+                    row.original.annotation?.display_name ||
+                      row.original.annotation?.contact_name ||
+                      row.original.contact_name ||
+                      row.original.sender ||
+                      "",
+                    phonePlatform(row.original.platform, row.original.kind, row.original.table)
+                  )
             }
-            detail={prefs.visibility.phone === false ? contactNumbers(row.original) : undefined}
+            detail={prefs.visibility.phone === false ? displayContactNumbers(row.original) : undefined}
           />
         ),
       }),
@@ -292,7 +302,7 @@ function MessageGrid({
         id: "phone",
         header: "Phone",
         size: 145,
-        cell: ({ row }) => <span className="mw-truncate">{contactNumbers(row.original)}</span>,
+        cell: ({ row }) => <span className="mw-truncate">{displayContactNumbers(row.original)}</span>,
       }),
       helper.accessor("direction", {
         header: "Direction",
@@ -333,7 +343,9 @@ function MessageGrid({
           <Stack
             title={row.original.platform}
             detail={
-              prefs.visibility.device === false ? row.original.device_name || row.original.device_line : undefined
+              prefs.visibility.device === false
+                ? row.original.device_name || usPhoneDisplay(row.original.device_line || "", true)
+                : undefined
             }
           />
         ),
@@ -343,7 +355,9 @@ function MessageGrid({
         header: "Device",
         size: 140,
         cell: ({ row }) => (
-          <span className="mw-truncate">{row.original.device_name || row.original.device_line || "Unknown"}</span>
+          <span className="mw-truncate">
+            {row.original.device_name || usPhoneDisplay(row.original.device_line || "", true) || "Unknown"}
+          </span>
         ),
       }),
       helper.display({
@@ -463,7 +477,11 @@ function MessageGrid({
               {header.id === "select" ? (
                 <Checkbox
                   aria-label="Select all loaded rows"
-                  checked={rows.length > 0 && rows.every((row) => selected.has(rowKey(tableId, row.id)))}
+                  checked={loadedSelectionState(
+                    selected,
+                    tableId,
+                    rows.map((row) => row.id)
+                  )}
                   onCheckedChange={(value) =>
                     selectionStore.setState((old) =>
                       selectRows(
@@ -644,11 +662,13 @@ function AnnotationEditor({
               >
                 <option value="">No association override</option>
                 {field.state.value && !contacts.data?.items.some((item) => item.id === field.state.value) && (
-                  <option value={field.state.value}>{contactLabel(contactName) || "Current associated contact"}</option>
+                  <option value={field.state.value}>
+                    {formatContactDisplay(contactLabel(contactName)) || "Current associated contact"}
+                  </option>
                 )}
                 {contacts.data?.items.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {contactLabel(item.name, item.canonical_name) || "Unnamed contact"}
+                    {formatContactDisplay(contactLabel(item.name, item.canonical_name)) || "Unnamed contact"}
                   </option>
                 ))}
               </select>
@@ -761,12 +781,13 @@ function Inspector({
       <div className="mw-panel-content">
         <div>
           <strong>{messageContactLabel(message)}</strong>
-          <p>{contactNumbers(message)}</p>
+          <p>{displayContactNumbers(message)}</p>
           <p>
             {message.date || "Timestamp unavailable"} | {message.direction || "Direction unknown"}
           </p>
           <p>
-            {message.platform || "Platform unknown"} | {message.device_name || message.device_line || "Device unknown"}
+            {message.platform || "Platform unknown"} |{" "}
+            {message.device_name || usPhoneDisplay(message.device_line || "", true) || "Device unknown"}
           </p>
         </div>
         <p className="whitespace-pre-wrap break-words">{message.body}</p>
@@ -778,6 +799,7 @@ function Inspector({
           <strong>Provenance</strong>
           <SourceLinks row={message} />
           <p className="break-all">Record: {message.source?.record || message.id}</p>
+          {!!message.original_address && <p className="break-all">Original address: {message.original_address}</p>}
           <p className="break-all">Location: {message.source?.location || "Unavailable"}</p>
           <p>
             Version: {message.source?.version || "Unavailable"} | Member: {message.source?.member || "Unavailable"} |
@@ -840,18 +862,25 @@ function NavigationPanel({
   loading: boolean;
 }) {
   const [search, setSearch] = useState("");
+  const phoneContext = phonePlatform(current?.id, current?.label);
   const filtered = items.filter(
-    (item) => !search || contactLabel(item.contact_name, item.address).toLowerCase().includes(search.toLowerCase())
+    (item) =>
+      !search ||
+      [
+        item.contact_name ?? "",
+        item.address,
+        formatContactDisplay(item.address, phoneContext),
+        ...(item.aliases ?? []),
+      ].some((value) => value.toLowerCase().includes(search.toLowerCase()))
   );
   return (
     <>
-      <div className="mw-panel-head">
-        <strong>Message sources</strong>
-        <Control onClick={close}>Hide</Control>
-      </div>
-      <div className="mw-panel-content">
-        <label>
-          Source table
+      <section className="mw-panel mw-source-box" aria-label="Source Table">
+        <div className="mw-panel-head">
+          <strong>Source Table</strong>
+          <Control onClick={close}>Hide</Control>
+        </div>
+        <div className="mw-panel-content">
           <select
             aria-label="Source table"
             className="mw-control"
@@ -868,11 +897,15 @@ function NavigationPanel({
               </option>
             ))}
           </select>
-        </label>
-        {current?.kind === "normalized" && <p className="mw-subtitle">Unified message timeline</p>}
-        {current?.kind === "raw" && (
-          <>
+          {current?.kind === "normalized" && <p className="mw-subtitle">Unified message timeline</p>}
+        </div>
+      </section>
+      {current?.kind === "raw" && (
+        <section className="mw-panel mw-conversation-box" aria-label="Conversations">
+          <div className="mw-panel-head">
             <strong>Conversations</strong>
+          </div>
+          <div className="mw-conversation-search">
             <input
               aria-label="Find conversation"
               placeholder="Find conversation"
@@ -880,31 +913,41 @@ function NavigationPanel({
               onChange={(event) => setSearch(event.target.value)}
               className="mw-control"
             />
-            <div className="mw-nav-list">
-              <button type="button" aria-pressed={!selected} onClick={() => choose("")}>
-                All conversations
-              </button>
-              {filtered.map((item, index) => (
+          </div>
+          <div className="mw-nav-list">
+            <button type="button" aria-pressed={!selected} onClick={() => choose("")}>
+              All conversations
+            </button>
+            {filtered.map((item, index) => {
+              const name =
+                formatContactDisplay(contactLabel(item.contact_name, item.address), phoneContext) ||
+                `Unnamed conversation ${index + 1}`;
+              const address = formatContactDisplay(contactLabel(item.address), phoneContext);
+              return (
                 <button
                   type="button"
                   key={item.address}
                   aria-pressed={selected === item.address}
                   onClick={() => choose(item.address)}
-                  title={contactLabel(item.contact_name, item.address) || "Unnamed conversation"}
+                  title={name}
+                  className="mw-conversation-row"
                 >
-                  {contactLabel(item.contact_name, item.address) || `Unnamed conversation ${index + 1}`}{" "}
-                  <small>({item.message_count})</small>
+                  <span className="mw-truncate">{name}</span>
+                  <small className="mw-conversation-count">({item.message_count})</small>
+                  {phoneContext && address && address !== name && /^\d{10}$/.test(address) && (
+                    <small className="mw-subtitle mw-conversation-address">{address}</small>
+                  )}
                 </button>
-              ))}
-            </div>
+              );
+            })}
             {loading ? (
               <p role="status">Reading conversations...</p>
             ) : (
               !filtered.length && <p>No conversations found.</p>
             )}
-          </>
-        )}
-      </div>
+          </div>
+        </section>
+      )}
     </>
   );
 }
@@ -1597,25 +1640,6 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       )}
       <div className="mw-bar mw-selection" aria-label="Selection toolbar">
         <span>{selected.size} selected</span>
-        {prefs.mode === "simplified" && (
-          <Control
-            disabled={!rows.length}
-            onClick={() =>
-              selectionStore.setState((old) =>
-                selectRows(
-                  old,
-                  current?.id || "",
-                  rows.map((row) => row.id),
-                  !rows.every((row) => old.has(rowKey(current?.id || "", row.id)))
-                )
-              )
-            }
-          >
-            {rows.length > 0 && rows.every((row) => selected.has(rowKey(current?.id || "", row.id)))
-              ? "Deselect loaded"
-              : "Select loaded"}
-          </Control>
-        )}
         <Control disabled={!selected.size} onClick={() => selectionStore.setState(() => new Map())}>
           Clear
         </Control>
@@ -1663,6 +1687,35 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
           Evidence package
         </Control>
         {!leftOpen && <Control onClick={() => setLeftOpen(true)}>Message sources</Control>}
+        <label
+          className="mw-select-all"
+          title={
+            rows.length === total
+              ? `Select all ${total.toLocaleString()} matching messages`
+              : `Select all ${rows.length.toLocaleString()} loaded matching messages, out of ${total.toLocaleString()}`
+          }
+        >
+          <Checkbox
+            aria-label={rows.length === total ? "Select all matching messages" : "Select all loaded matching messages"}
+            disabled={!rows.length}
+            checked={loadedSelectionState(
+              selected,
+              current?.id || "",
+              rows.map((row) => row.id)
+            )}
+            onCheckedChange={(value) =>
+              selectionStore.setState((old) =>
+                selectRows(
+                  old,
+                  current?.id || "",
+                  rows.map((row) => row.id),
+                  value === true
+                )
+              )
+            }
+          />
+          All
+        </label>
       </div>
       {exportError && (
         <div role="alert" className="mw-status">
@@ -1697,7 +1750,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       <div className="mw-body">
         {leftOpen && (
           <>
-            <aside className="mw-panel" style={{ width: leftWidth }}>
+            <aside className="mw-sidebar" style={{ width: leftWidth }}>
               <NavigationPanel
                 tables={choices}
                 current={current}
