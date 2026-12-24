@@ -12,18 +12,24 @@ def test_semantic_search_returns_only_verified_source_pointers(monkeypatch):
 
     async def read(body):
         calls.append(body.model_dump(exclude_none=True))
-        return [{
-            "thread": "thread:fixture",
-            "distance": 0.2,
-            "pieces_json": json.dumps([{
-                "message": "message:fixture",
-                "raw": "sms_raw:fixture",
-                "pin": "a" * 64,
-                "source_version": "fictional-version-1",
-                "start": 0,
-                "end": 5,
-            }]),
-        }]
+        return [
+            {
+                "thread": "thread:fixture",
+                "distance": 0.2,
+                "pieces_json": json.dumps(
+                    [
+                        {
+                            "message": "message:fixture",
+                            "raw": "sms_raw:fixture",
+                            "pin": "a" * 64,
+                            "source_version": "fictional-version-1",
+                            "start": 0,
+                            "end": 5,
+                        }
+                    ]
+                ),
+            }
+        ]
 
     monkeypatch.setattr(routes, "_search_worker", read)
     app = FastAPI()

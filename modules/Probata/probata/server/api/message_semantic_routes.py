@@ -1,4 +1,5 @@
 """Private semantic message retrieval through the existing native Go runner."""
+
 from __future__ import annotations
 
 import json
@@ -17,7 +18,9 @@ router = APIRouter(prefix="/v1/sms", tags=["sms"])
 class MessageQuery(BaseModel):
     model_config = ConfigDict(extra="forbid")
     query: str = Field(min_length=1, max_length=2400, pattern=r"\S")
-    source_table: Literal["sms_raw", "katrina_sms_raw", "imessage_raw", "google_voice_raw", "textnow_raw", "facebook_raw"] | None = None
+    source_table: (
+        Literal["sms_raw", "katrina_sms_raw", "imessage_raw", "google_voice_raw", "textnow_raw", "facebook_raw"] | None
+    ) = None
     thread: str | None = Field(default=None, min_length=1, max_length=512)
 
 
@@ -46,11 +49,18 @@ class MessageSemanticResult(BaseModel):
 async def _search_worker(body: MessageQuery):
     # The API reader never receives writer credentials. Existing authenticated
     # Temporal dispatch and one-attempt registered activity account for tokens.
-    return await temporal_bridge.execute("SearchHumanMessagePassages", body.model_dump(exclude_none=True),
-        f"human-message-search-{uuid.uuid4().hex}", timeout=70)
+    return await temporal_bridge.execute(
+        "SearchHumanMessagePassages",
+        body.model_dump(exclude_none=True),
+        f"human-message-search-{uuid.uuid4().hex}",
+        timeout=70,
+    )
+
 
 @router.post("/semantic-search", operation_id="searchNormalizedMessagePassages")
-async def search_messages(body: MessageQuery, actor: Annotated[Decider, Depends(require_decider)]) -> MessageSemanticResult:
+async def search_messages(
+    body: MessageQuery, actor: Annotated[Decider, Depends(require_decider)]
+) -> MessageSemanticResult:
     """Return up to 20 compatible HNSW passages after current-source verification."""
     if actor.is_test:
         raise HTTPException(403, "The test caller cannot search real messages")
