@@ -1030,7 +1030,7 @@ function NavigationPanel({
             {!current && <option value="">Select source table</option>}
             {tables.map((table) => (
               <option key={table.id} value={table.id}>
-                {table.label} ({table.total.toLocaleString()})
+                {table.kind === "normalized" ? "Katrina Unified" : table.label} ({table.total.toLocaleString()})
               </option>
             ))}
           </select>
@@ -1625,7 +1625,7 @@ export function MessageWorkspace() {
         <div className="mw-controls">
           <strong>Messages</strong>
           <span className="mw-subtitle">
-            {current?.total.toLocaleString() ?? "-"} records | {current?.label ?? "Select source"}
+            {current?.total.toLocaleString() ?? "-"} records | {current?.kind === "normalized" ? "Katrina Unified" : (current?.label ?? "Select source")}
           </span>
         </div>
         <div className="mw-controls">
