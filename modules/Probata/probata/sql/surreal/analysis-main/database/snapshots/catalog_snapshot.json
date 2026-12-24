@@ -29228,10 +29228,10 @@
     {
       "kind": "index",
       "scope": "message",
-      "name": "message_date_id",
-      "source_path": "schema/tables/message_date_id.surql",
-      "statement_hash": "e4c316fd3776abf8bf60a605174162fa77b24436496017a9dec41d9cc2869d4f",
-      "file_hash": "fed80bf5427ac87211efeb110f61d92f7fd7190739fb203c52323b0954ff02aa"
+      "name": "message_date",
+      "source_path": "schema/tables/message_date.surql",
+      "statement_hash": "bc2f23c57439eceb89c66bbb1dead94a3b0589455cb50c8a0fcab73130a7174c",
+      "file_hash": "f37f5d1f37796df768b18c0b6e02fbc387164ec728226bff8c51a726bb4c984a"
     },
     {
       "kind": "index",

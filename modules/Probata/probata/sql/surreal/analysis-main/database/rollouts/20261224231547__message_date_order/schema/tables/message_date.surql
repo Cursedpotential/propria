@@ -1,0 +1,1 @@
+DEFINE INDEX IF NOT EXISTS message_date ON message FIELDS date CONCURRENTLY;
