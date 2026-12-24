@@ -133,6 +133,10 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	report, err := store.SearchMessageReport(ctx, MessageSearchRequest{Query: "keys", Thread: "thread:test"})
+	if err != nil || report.Coverage.Status != "empty" || len(report.Hits) != 0 || queryCalls.Load() != 0 {
+		t.Fatalf("empty coverage: %+v %v", report.Coverage, err)
+	}
 	if _, err := store.SearchMessagePassages(ctx, "keys"); err == nil || queryCalls.Load() != 0 {
 		t.Fatal("empty semantic index invoked provider or returned success")
 	}
@@ -165,8 +169,12 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 		t.Fatalf("search: %d %v", len(hits), err)
 	}
 	var pieces []messagePiece
-	if err = json.Unmarshal([]byte(hits[0].Pieces), &pieces); err != nil || len(pieces) != 2 || pieces[0].Raw != "sms_raw:a" || pieces[1].Message != "message:b" {
+	if err = json.Unmarshal([]byte(hits[0].Pieces), &pieces); err != nil || len(pieces) != 2 || pieces[0].Raw != "sms_raw:a" || pieces[1].Message != "message:b" || pieces[0].Excerpt != "Where did we leave the keys?" || pieces[1].Excerpt != "On the counter." {
 		t.Fatalf("wrong anchor map: %+v", pieces)
+	}
+	coverage, err := store.MessageScopeCoverage(ctx, "", "thread:test")
+	if err != nil || coverage.Status != "partial" || *coverage.RegisteredRecords != 3 || *coverage.IndexedPassages != 1 || *coverage.AnchorMentions != 2 {
+		t.Fatalf("coverage: %+v %v", coverage, err)
 	}
 	req.AfterID = one.NextID
 	req.AfterDate = one.NextDate

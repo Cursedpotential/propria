@@ -83,7 +83,7 @@ func (s *Store) acceptedMessagePartitions(ctx context.Context, run string) ([]ac
 				q += " AND id>type::record($after)"
 				vars["after"] = after
 			}
-			q += " ORDER BY id ASC LIMIT 512"
+			q += " ORDER BY id ASC LIMIT 256"
 			rr, err := surrealdb.Query[[]struct {
 				ID string `cbor:"rid"`
 			}](ctx, s.db, q, vars)
@@ -105,7 +105,7 @@ func (s *Store) acceptedMessagePartitions(ctx context.Context, run string) ([]ac
 			for _, n := range (*norm)[0].Result {
 				add(n)
 			}
-			if len(rows) < 512 {
+			if len(rows) < 256 {
 				break
 			}
 			after = rows[len(rows)-1].ID

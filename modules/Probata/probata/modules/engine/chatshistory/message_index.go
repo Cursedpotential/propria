@@ -81,14 +81,16 @@ type messageRow struct {
 }
 
 type messagePiece struct {
-	Message       string `json:"message,omitempty"`
-	Raw           string `json:"raw"`
-	Pin           string `json:"pin"`
-	SourceVersion string `json:"source_version"`
-	Start         int    `json:"start"`
-	End           int    `json:"end"`
-	Date          string `json:"date,omitempty"`
-	TimeStatus    string `json:"time_status,omitempty"`
+	Message          string `json:"message,omitempty"`
+	Raw              string `json:"raw"`
+	Pin              string `json:"pin"`
+	SourceVersion    string `json:"source_version"`
+	Start            int    `json:"start"`
+	End              int    `json:"end"`
+	Date             string `json:"date,omitempty"`
+	TimeStatus       string `json:"time_status,omitempty"`
+	Excerpt          string `json:"excerpt,omitempty"`
+	ExcerptTruncated bool   `json:"excerpt_truncated,omitempty"`
 }
 
 type messagePassage struct {
@@ -494,6 +496,7 @@ func (s *Store) SearchScopedMessagePassages(ctx context.Context, q, sourceTable,
 	projection := "<string>thread_ref AS thread_ref"
 	filter := " AND active=true"
 	pin, version := messageSourcePin, messageSourceVersion
+	sourceText := "body ?? ''"
 	validity := " WHERE raw.id!=NONE"
 	vars := map[string]any{"space": cfg.Space, "dim": cfg.Dimensions}
 	if sourceTable != "" {
@@ -506,6 +509,7 @@ func (s *Store) SearchScopedMessagePassages(ctx context.Context, q, sourceTable,
 		filter += " AND source_table=$source_table"
 		vars["source_table"] = sourceTable
 		pin, version = p.pin, p.version
+		sourceText = p.body
 		validity = " WHERE id!=NONE"
 		if thread != "" {
 			filter += " AND thread_key=$thread"
@@ -565,8 +569,9 @@ func (s *Store) SearchScopedMessagePassages(ctx context.Context, q, sourceTable,
 			ID            string `cbor:"mid"`
 			Pin           string `cbor:"pin"`
 			SourceVersion string `cbor:"source_version"`
+			Text          string `cbor:"source_text"`
 		}
-		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+pin+" AS pin, <string>("+version+") AS source_version FROM array::map($ids, |$i| type::record($i))"+validity, map[string]any{"ids": ids})
+		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+pin+" AS pin, <string>("+version+") AS source_version, ("+sourceText+") AS source_text FROM array::map($ids, |$i| type::record($i))"+validity, map[string]any{"ids": ids})
 		if err != nil || rows == nil || len(*rows) != 1 || (*rows)[0].Status != "OK" {
 			return nil, errors.New("message semantic source validation failed")
 		}
@@ -575,17 +580,23 @@ func (s *Store) SearchScopedMessagePassages(ctx context.Context, q, sourceTable,
 			current[row.ID] = row
 		}
 		valid := true
-		for _, piece := range pieces {
+		for i := range pieces {
+			piece := &pieces[i]
 			id := piece.Message
 			if sourceTable != "" {
 				id = piece.Raw
 			}
-			if current[id].Pin != piece.Pin || current[id].SourceVersion != piece.SourceVersion {
+			if current[id].Pin != piece.Pin || current[id].SourceVersion != piece.SourceVersion || !hydrateMessageExcerpt(piece, current[id].Text) {
 				valid = false
 				break
 			}
 		}
 		if valid {
+			encoded, err := json.Marshal(pieces)
+			if err != nil {
+				return nil, err
+			}
+			hit.Pieces = string(encoded)
 			hits = append(hits, hit)
 		}
 	}
@@ -605,17 +616,17 @@ type MessageSearchRequest struct {
 	Thread string `json:"thread,omitempty"`
 }
 
-func MessageSearchWorkflow(ctx workflow.Context, req MessageSearchRequest) ([]MessageSemanticHit, error) {
+func MessageSearchWorkflow(ctx workflow.Context, req MessageSearchRequest) (MessageSemanticReport, error) {
 	ctx = workflow.WithActivityOptions(ctx, workflow.ActivityOptions{StartToCloseTimeout: time.Minute, RetryPolicy: &temporal.RetryPolicy{MaximumAttempts: 1}})
-	var hits []MessageSemanticHit
+	var hits MessageSemanticReport
 	err := workflow.ExecuteActivity(ctx, MessageSearchActivityName, req).Get(ctx, &hits)
 	return hits, err
 }
-func MessageSearchActivity(ctx context.Context, req MessageSearchRequest) ([]MessageSemanticHit, error) {
+func MessageSearchActivity(ctx context.Context, req MessageSearchRequest) (MessageSemanticReport, error) {
 	store, closeDB, err := OpenMessageRuntime(ctx, true)
 	if err != nil {
-		return nil, err
+		return MessageSemanticReport{}, err
 	}
 	defer closeDB()
-	return store.SearchScopedMessagePassages(ctx, req.Query, req.SourceTable, req.Thread)
+	return store.SearchMessageReport(ctx, req)
 }

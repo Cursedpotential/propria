@@ -33,6 +33,8 @@ class MessageSourcePiece(BaseModel):
     time_status: str | None = None
     start: int = Field(ge=0)
     end: int = Field(gt=0)
+    excerpt: str | None = Field(default=None, max_length=500)
+    excerpt_truncated: bool = False
 
 
 class MessageSemanticHit(BaseModel):
@@ -42,8 +44,20 @@ class MessageSemanticHit(BaseModel):
     pieces: list[MessageSourcePiece]
 
 
+class MessageSemanticCoverage(BaseModel):
+    status: Literal["partial", "unknown", "empty"]
+    scope: Literal["normalized", "raw"]
+    source_table: str | None = None
+    thread: str | None = None
+    registered_records: int | None = Field(default=None, ge=0)
+    indexed_passages: int | None = Field(default=None, ge=0)
+    anchor_mentions: int | None = Field(default=None, ge=0)
+    exact_count: Literal[False] = False
+
+
 class MessageSemanticResult(BaseModel):
     hits: list[MessageSemanticHit]
+    coverage: MessageSemanticCoverage
 
 
 async def _search_worker(body: MessageQuery):
@@ -69,6 +83,17 @@ async def search_messages(
     except temporal_bridge.BridgeError:
         raise HTTPException(503, "The message semantic index or model is not available") from None
     try:
+        if isinstance(results, dict):
+            coverage = MessageSemanticCoverage.model_validate(results["coverage"])
+            items = results["hits"]
+        else:
+            coverage = MessageSemanticCoverage(
+                status="unknown",
+                scope="raw" if body.source_table else "normalized",
+                source_table=body.source_table,
+                thread=body.thread,
+            )
+            items = results
         hits = [
             MessageSemanticHit(
                 thread=item["thread"],
@@ -76,8 +101,15 @@ async def search_messages(
                 distance=item["distance"],
                 pieces=json.loads(item["pieces_json"]),
             )
-            for item in results
+            for item in items
         ]
+        if coverage.source_table != body.source_table or coverage.thread != body.thread:
+            raise ValueError("worker coverage scope mismatch")
+        if any(
+            hit.source_table != body.source_table or (body.thread is not None and hit.thread != body.thread)
+            for hit in hits
+        ):
+            raise ValueError("worker hit scope mismatch")
     except (TypeError, KeyError, ValueError, ValidationError):
         raise HTTPException(502, "The message semantic result was invalid") from None
-    return MessageSemanticResult(hits=hits)
+    return MessageSemanticResult(hits=hits, coverage=coverage)

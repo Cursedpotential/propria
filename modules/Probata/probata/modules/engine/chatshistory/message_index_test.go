@@ -67,3 +67,18 @@ func TestMessageIndexRequestBounded(t *testing.T) {
 		t.Fatal("unbounded run accepted")
 	}
 }
+
+func TestBoundedCurrentSourceExcerpt(t *testing.T) {
+	body := strings.Repeat("世界", 300)
+	piece := messagePiece{Start: 7, End: 575}
+	if !hydrateMessageExcerpt(&piece, body) || len([]rune(piece.Excerpt)) != 500 || !piece.ExcerptTruncated {
+		t.Fatal("wrong bounded rune slice")
+	}
+	if piece.Excerpt != string([]rune(body)[7:507]) {
+		t.Fatal("excerpt changed original source characters")
+	}
+	bad := messagePiece{Start: 5, End: 9999}
+	if hydrateMessageExcerpt(&bad, body) {
+		t.Fatal("invalid source span accepted")
+	}
+}
