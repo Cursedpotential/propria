@@ -1,8 +1,8 @@
 // Authenticated platform message tables. Selection is keyed by the complete server record ID.
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { createColumnHelper, flexRender, getCoreRowModel, useReactTable } from "@tanstack/react-table";
-import { createStore, useStore } from "@tanstack/store";
+import { createStore } from "@tanstack/store";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -53,7 +53,7 @@ function Media({ part }: { part: Attachment }) {
 const helper = createColumnHelper<Message>();
 
 export function TanStackMessageViewer({ selection: _selection }: { selection?: ContextSelection | null }) {
-  const selected = useStore(selectionStore);
+  const selected = useSyncExternalStore(selectionStore.subscribe.bind(selectionStore), () => selectionStore.state);
   const [tableId, setTableId] = useState("");
   const [threadId, setThreadId] = useState("");
   const [q, setQ] = useState("");
@@ -159,7 +159,7 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
       </form>
       <Checkbox aria-label="Select all on this page" checked={allMarked} disabled={!rows.length} onCheckedChange={checked => sourceTable && mark(sourceTable.id, rows.map(row => row.id), checked === true)} />
       <span>{selected.size} selected</span>
-      <Button size="sm" variant="outline" disabled={!selected.size} onClick={() => selectionStore.setState(new Map())}>Clear</Button>
+      <Button size="sm" variant="outline" disabled={!selected.size} onClick={() => selectionStore.setState(() => new Map<string, string>())}>Clear</Button>
       <Button size="sm" variant="outline" disabled={selected.size !== 1 || ![...selected.values()].every(id => choices.find(choice => choice.id === id)?.kind === "normalized")} onClick={() => void openNote()}>Annotate</Button>
       <Button size="sm" disabled={!selected.size || busy} onClick={() => void runExport("print")}>Print preview</Button>
       <Button size="sm" variant="outline" disabled={!selected.size || busy} onClick={() => void runExport("file")}>Export file</Button>
