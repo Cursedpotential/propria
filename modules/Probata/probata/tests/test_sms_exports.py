@@ -108,3 +108,59 @@ def test_native_raw_fields_are_returned_without_inventing_missing_metadata():
     }, normalized=False)["message"]
     assert raw["direction"] == "sent"
     assert "platform" not in raw and "device_name" not in raw and "href" not in raw["source"]
+
+
+
+def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
+    from fastapi import HTTPException
+    import pytest
+
+    monkeypatch.setenv("SMS_EXPORT_DIR", str(tmp_path))
+    raw = {"id": "sms_raw:first", "date": "2026-01-01T00:00:00Z", "body": "<b>sample</b>",
+           "annotation": {"notes": "raw note"}, "source": {"record": "sms_raw:first", "version": "v1"}}
+    normalized = {**raw, "id": "message:projection", "annotation": {"notes": "projection note"}}
+    independent = {**raw, "id": "sms_raw:second", "source": {"record": "sms_raw:second", "version": "v1"}}
+    records = {item["id"]: item for item in (raw, normalized, independent)}
+
+    async def selected(body):
+        return [dict(records[item]) for item in body.ids]
+
+    async def names(table, items):
+        return {}
+
+    monkeypatch.setattr(sms_export, "_selected_items", selected)
+    monkeypatch.setattr(sms_export, "_thread_names", names)
+    app = FastAPI()
+    sms_export.register_sms_export_routes(app)
+    with TestClient(app) as client:
+        response = client.post("/v1/sms/exports", json={
+            "table": "message", "groups": [{"table": "message", "ids": ["message:projection"]},
+            {"table": "sms_raw", "ids": ["sms_raw:first", "sms_raw:second"]}]})
+        assert response.status_code == 200, response.text
+        assert response.json()["message_count"] == 2
+        assert response.json()["duplicates_removed"] == 1
+        export_id = response.json()["export_id"]
+        payload = client.get(f"/v1/sms/exports/{export_id}").json()
+        projection = next(item for item in payload["items"] if item["id"] == "message:projection")
+        assert set(projection["selected_record_ids"]) == {"message:projection", "sms_raw:first"}
+        assert projection["selected_annotations"]["sms_raw:first"]["notes"] == "raw note"
+        for fmt, media in (("json", "application/json"), ("html", "text/html"),
+                           ("csv", "text/csv"), ("sqlite", "application/vnd.sqlite3")):
+            download = client.get(f"/v1/sms/exports/{export_id}/download", params={"format": fmt})
+            assert download.status_code == 200
+            assert download.headers["content-type"].startswith(media)
+            assert "attachment" in download.headers["content-disposition"]
+            if fmt == "json":
+                assert download.json() == payload
+            elif fmt == "html":
+                assert "&lt;b&gt;sample&lt;/b&gt;" in download.text and "<b>sample</b>" not in download.text
+            elif fmt == "csv":
+                assert "sms_raw:second" in download.text
+            else:
+                assert download.content.startswith(b"SQLite format 3")
+        assert client.delete(f"/v1/sms/exports/{export_id}").status_code == 200
+        assert client.get(f"/v1/sms/exports/{export_id}/download?format=json").status_code == 404
+
+    with pytest.raises(HTTPException) as disagreement:
+        sms_export._deduplicate_selection([raw, {**normalized, "source": {"record": "sms_raw:first", "version": "v2"}}])
+    assert disagreement.value.status_code == 409

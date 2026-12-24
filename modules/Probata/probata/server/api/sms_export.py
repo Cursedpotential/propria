@@ -22,6 +22,9 @@ from it, pack for later, flush).
 
 from __future__ import annotations
 
+import csv
+import html
+import io
 import json
 import os
 import re
@@ -30,10 +33,10 @@ import time
 import uuid
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi.responses import FileResponse, Response
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.concurrency import run_in_threadpool
 
@@ -281,7 +284,42 @@ def _message_thread(item: dict[str, Any]) -> str | None:
     return ",".join(addresses) or None
 
 
-def _write_export(path: Path, body: ExportRequest, items: list[dict[str, Any]], names: dict[str, str]) -> None:
+def _source_identity(item: dict[str, Any]) -> str:
+    """Collapse only an explicit allowlisted raw-record identity, never content."""
+    record = item["id"]
+    if record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+        raw = (item.get("source") or {}).get("record")
+        if isinstance(raw, str) and ":" in raw:
+            table = raw.split(":", 1)[0]
+            if table in MESSAGE_TABLES and table != NORMALIZED_MESSAGE_TABLE:
+                return raw
+    return record
+
+
+def _deduplicate_selection(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    grouped: dict[str, list[dict[str, Any]]] = {}
+    for item in items:
+        grouped.setdefault(_source_identity(item), []).append(item)
+    selected = []
+    for members in grouped.values():
+        for field in ("location", "version"):
+            values = {(item.get("source") or {}).get(field) for item in members}
+            if len(values - {None, ""}) > 1:
+                raise HTTPException(409, "Selected records disagree on their original source")
+        # Prefer the normalized projection for display, retaining every selected
+        # record ID and any independently stored annotation revision.
+        representative = min(members, key=lambda item: (
+            not item["id"].startswith(f"{NORMALIZED_MESSAGE_TABLE}:"), item["id"]))
+        item = dict(representative)
+        if len(members) > 1:
+            item["selected_record_ids"] = list(dict.fromkeys(row["id"] for row in members))
+            item["selected_annotations"] = {row["id"]: row["annotation"] for row in members if row.get("annotation")}
+        selected.append(item)
+    selected.sort(key=lambda item: (item.get("date") or "", item["id"]))
+    return selected
+
+
+def _write_export(path: Path, body: ExportRequest, items: list[dict[str, Any]], names: dict[str, str], duplicates_removed: int = 0) -> None:
     connection = sqlite3.connect(path)
     try:
         connection.executescript(
@@ -302,6 +340,8 @@ def _write_export(path: Path, body: ExportRequest, items: list[dict[str, Any]], 
             "title": body.title.strip() or "Selected messages",
             "notes": body.notes.strip(),
             "message_count": str(len(items)),
+            "duplicates_removed": str(duplicates_removed),
+            "attachment_bytes": "not copied; attachment references only",
         }
         connection.executemany("INSERT INTO meta VALUES (?, ?);", meta.items())
         for seq, item in enumerate(items):
@@ -343,6 +383,55 @@ def _read_export(path: Path) -> dict[str, Any]:
     return meta
 
 
+_DOWNLOAD_COLUMNS = ("id", "raw_id", "table", "date", "direction", "sender", "contact_name",
+                     "platform", "device_name", "device_line", "addresses", "body", "source",
+                     "annotation", "attachments", "selected_record_ids", "selected_annotations", "raw_record")
+
+
+def _export_text(value: Any) -> str:
+    if value is None:
+        return ""
+    if isinstance(value, (dict, list)):
+        return json.dumps(value, ensure_ascii=False)
+    return str(value)
+
+
+def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tuple[str, str]:
+    snapshot = _read_export(path)
+    if format == "json":
+        return json.dumps(snapshot, ensure_ascii=False, indent=2), "application/json"
+    if format == "csv":
+        buffer = io.StringIO(newline="")
+        writer = csv.writer(buffer)
+        writer.writerow(_DOWNLOAD_COLUMNS)
+        for item in snapshot["items"]:
+            row = [_export_text(item.get(key)) for key in _DOWNLOAD_COLUMNS]
+            # Neutralize spreadsheet-formula prefixes. JSON and SQLite preserve
+            # the exact unmodified values for source recovery and evidence.
+            writer.writerow("'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text for text in row)
+        return buffer.getvalue(), "text/csv"
+    escape = lambda value: html.escape(_export_text(value))
+    rows = []
+    for item in snapshot["items"]:
+        name = item.get("contact_name") or item.get("sender") or ""
+        details = "".join(f"<dt>{escape(key)}</dt><dd>{escape(item.get(key))}</dd>"
+                          for key in _DOWNLOAD_COLUMNS if key not in {"body", "contact_name", "raw_record"}
+                          and item.get(key) is not None)
+        if item.get("raw_record") is not None:
+            details += f"<dt>Original raw record</dt><dd>{escape(item['raw_record'])}</dd>"
+        rows.append(f"<article><h2>{escape(name)} · {escape(item.get('date'))}</h2>"
+                    f"<p>{escape(item.get('body'))}</p><dl>{details}</dl></article>")
+    title = escape(snapshot.get("title"))
+    notes = escape(snapshot.get("notes"))
+    attachment_notice = escape(snapshot.get("attachment_bytes", "Attachment references only; bytes not copied"))
+    page = ("<!doctype html><html lang='en'><meta charset='utf-8'>"
+            f"<title>{title}</title><style>body{{font:16px system-ui;max-width:64rem;margin:2rem auto;padding:0 1rem}}"
+            "article{border-bottom:1px solid #888;padding:0.75rem 0;break-inside:avoid}"
+            "p,dd{white-space:pre-wrap;overflow-wrap:anywhere}dt{font-weight:600}</style>"
+            f"<main><h1>{title}</h1><p>{notes}</p><p>{attachment_notice}</p>{''.join(rows)}</main></html>")
+    return page, "text/html"
+
+
 def register_sms_export_routes(app: FastAPI) -> None:
     @app.post("/v1/sms/exports", tags=["sms"], summary="Snapshot selected messages for printing")
     async def create_export(body: ExportRequest) -> dict:
@@ -362,24 +451,26 @@ def register_sms_export_routes(app: FastAPI) -> None:
                     item["contact_name"] = _export_contact_name(item, group_names)
                 names.update(group_names)
                 items.extend(part)
-            if len({item["id"] for item in items}) != len(items):
-                raise HTTPException(422, "Duplicate record selection")
-            items.sort(key=lambda item: (item.get("date") or "", item["id"]))
+            requested_count = sum(len(group.ids) for group in body.groups)
         else:
             items = await _selected_items(body)
             names = await _thread_names(body.table, items)
             for item in items:
                 item["table"] = body.table
                 item["contact_name"] = _export_contact_name(item, names)
+            requested_count = len(body.ids) if body.ids else len(items)
         if not items:
             raise HTTPException(422, "Nothing selected")
+        items = _deduplicate_selection(items)
+        duplicates_removed = requested_count - len(items)
         if body.evidence:
             await _attach_original_evidence(app, items)
         export_id = uuid.uuid4().hex
         path = _export_dir() / f"{export_id}.db"
-        await run_in_threadpool(_write_export, path, body, items, names)
+        await run_in_threadpool(_write_export, path, body, items, names, duplicates_removed)
         return {"export_id": export_id,
                 "message_count": len(items),
+                "duplicates_removed": duplicates_removed,
                 "attachment_count": sum(len(item.get("attachments") or []) for item in items)}
 
     @app.get("/v1/sms/exports/{export_id}", tags=["sms"], summary="Read one saved export")
@@ -390,6 +481,17 @@ def register_sms_export_routes(app: FastAPI) -> None:
     async def pack_export(export_id: str) -> FileResponse:
         return FileResponse(_export_path(export_id), media_type="application/vnd.sqlite3",
                             headers={"Content-Disposition": f'attachment; filename="{export_id}.db"'})
+
+    @app.get("/v1/sms/exports/{export_id}/download", tags=["sms"], summary="Download the saved message snapshot")
+    async def download_export(export_id: str, format: Literal["html", "csv", "json", "sqlite"] = "sqlite") -> Response:
+        path = _export_path(export_id)
+        extension = "db" if format == "sqlite" else format
+        headers = {"Content-Disposition": f'attachment; filename="{export_id}.{extension}"',
+                   "Cache-Control": "private, no-store"}
+        if format == "sqlite":
+            return FileResponse(path, media_type="application/vnd.sqlite3", headers=headers)
+        content, media_type = await run_in_threadpool(_download_content, path, format)
+        return Response(content, media_type=media_type, headers=headers)
 
     @app.delete("/v1/sms/exports/{export_id}", tags=["sms"], summary="Flush one saved export")
     async def flush_export(export_id: str) -> dict:
