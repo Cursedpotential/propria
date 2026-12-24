@@ -1,4 +1,5 @@
 """Actual reused semantic pack on fictional turns, with no provider or DB network access."""
+
 import json
 from datetime import UTC, datetime
 
@@ -9,11 +10,20 @@ from server.analysis import human_message_extraction as extraction
 
 
 def turns():
-    return [{"source_id": f"message:fixture-{i}", "raw_id": f"sms_raw:fixture-{i}",
-             "thread_id": "thread:fixture", "source_version": "fixture-version", "revision": "f" * 64,
-             "actor": f"person:fixture-{i}", "actor_revision": "r1",
-             "date": datetime(2026, 1, 1, 15, i, tzinfo=UTC), "body": text}
-            for i, text in enumerate(("I saw the meeting yesterday.", "Alex said it was cancelled."), 1)]
+    return [
+        {
+            "source_id": f"message:fixture-{i}",
+            "raw_id": f"sms_raw:fixture-{i}",
+            "thread_id": "thread:fixture",
+            "source_version": "fixture-version",
+            "revision": "f" * 64,
+            "actor": f"person:fixture-{i}",
+            "actor_revision": "r1",
+            "date": datetime(2026, 1, 1, 15, i, tzinfo=UTC),
+            "body": text,
+        }
+        for i, text in enumerate(("I saw the meeting yesterday.", "Alex said it was cancelled."), 1)
+    ]
 
 
 def test_preview_reuses_pack_retains_exact_message_source_and_speaker(monkeypatch):
@@ -29,20 +39,45 @@ def test_preview_reuses_pack_retains_exact_message_source_and_speaker(monkeypatc
         primary = data["primary"]
         assert [piece["participant"] for piece in primary] == [1, 2]
         assert "person:fixture" not in json.dumps(data)
-        return json.dumps({"proposals": [
-            {"row": primary[0]["id"], "quote": "I saw the meeting yesterday.", "form": "observation",
-             "knowledge_basis": "firsthand", "times": [{"row": primary[0]["id"], "text": "yesterday",
-                                                            "clock": "occurrence", "precision": "relative"}]},
-            {"row": primary[0]["id"], "quote": "I saw the meeting yesterday.", "form": "claimed_event",
-             "knowledge_basis": "firsthand"},
-            {"row": primary[1]["id"], "quote": "Alex said it was cancelled.", "form": "reported_statement",
-             "knowledge_basis": "reported"},
-            {"row": primary[0]["id"], "quote": "A fabricated meeting happened.", "form": "claimed_event"},
-        ]})
+        return json.dumps(
+            {
+                "proposals": [
+                    {
+                        "row": primary[0]["id"],
+                        "quote": "I saw the meeting yesterday.",
+                        "form": "observation",
+                        "knowledge_basis": "firsthand",
+                        "times": [
+                            {
+                                "row": primary[0]["id"],
+                                "text": "yesterday",
+                                "clock": "occurrence",
+                                "precision": "relative",
+                            }
+                        ],
+                    },
+                    {
+                        "row": primary[0]["id"],
+                        "quote": "I saw the meeting yesterday.",
+                        "form": "claimed_event",
+                        "knowledge_basis": "firsthand",
+                    },
+                    {
+                        "row": primary[1]["id"],
+                        "quote": "Alex said it was cancelled.",
+                        "form": "reported_statement",
+                        "knowledge_basis": "reported",
+                    },
+                    {"row": primary[0]["id"], "quote": "A fabricated meeting happened.", "form": "claimed_event"},
+                ]
+            }
+        )
 
     monkeypatch.setattr(chat_semantic.llm, "chat", synthetic_reply)
-    settings = {kind: {"provider": "fixture", "model": "fixture"}
-                for kind in ("extraction", "omission", "classification", "attribution")}
+    settings = {
+        kind: {"provider": "fixture", "model": "fixture"}
+        for kind in ("extraction", "omission", "classification", "attribution")
+    }
     result = extraction.preview_message_readings(turns(), settings)
     assert result["status"] == "preview" and result["model_calls"] == len(calls) == 6
     assert len(result["candidates"]) == 3
