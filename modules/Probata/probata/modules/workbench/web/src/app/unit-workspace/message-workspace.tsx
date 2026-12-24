@@ -239,13 +239,13 @@ export function MessageWorkspace() {
   const navigate=useAppNavigate();
   const [prefs,setPrefs]=useState(readPrefs);
   const [sorting,setSorting]=useState<SortingState>([]);
-  const [leftOpen,setLeftOpen]=useState(true);
+  const [leftOpen,setLeftOpen]=useState(false);
   const [leftWidth,setLeftWidth]=useState(215);
   const [rightWidth,setRightWidth]=useState(310);
   const [inspectorHeight,setInspectorHeight]=useState(220);
   const [dock,setDock]=useState<"right"|"bottom">("right");
   const [inspector,setInspector]=useState<Message|null>(null);
-  const [receipts,setReceipts]=useState<{export_id:string;message_count:number;kind:string;downloadUrl:string;printUrl:string}[]>([]);
+  const [receipts,setReceipts]=useState<{export_id:string;message_count:number;kind:string;downloadUrl:string;printUrl:string;duplicates_removed?:number}[]>([]);
   const [exportError,setExportError]=useState("");
   const [exportBusy,setExportBusy]=useState(false);
   const selected=useSyncExternalStore(subscribe,selectionStore.get);
@@ -259,14 +259,12 @@ export function MessageWorkspace() {
   const tables=useQuery({queryKey:["message-workspace-tables"],queryFn:({signal})=>messageWorkspaceData.listTables(signal),retry:false});
   const choices=tables.data?.items??[];
   const current=choices.find(item=>item.id===requestedTable)??(!requestedTable?(choices.find(item=>item.kind==="normalized")??choices[0]):undefined);
-  const raw=current?.kind==="raw";
-  const conversations=useQuery({queryKey:["message-workspace-conversations",current?.id],queryFn:({signal})=>messageWorkspaceData.listConversations(current!.id,signal),enabled:!!current&&raw,retry:false});
+  const conversations=useQuery({queryKey:["message-workspace-conversations",current?.id],queryFn:({signal})=>messageWorkspaceData.listConversations(current!.id,signal),enabled:!!current,retry:false});
   const threads=conversations.data?.items??[];
-  const thread=threads.find(item=>item.address===requestedThread);
   const offset=pageOffset(requestedPage,undefined,pageSize);
   const serverSort=sorting.find(value=>value.id==="date")?.desc===false?"asc":"desc";
-  const scope=JSON.stringify([current?.id,thread?.address,filterKey,offset,pageSize,serverSort]);
-  const page=useQuery({queryKey:["message-workspace-page",scope],queryFn:({signal})=>messageWorkspaceData.readWindow({table:current!.id,address:raw?thread?.address:undefined,q:filter.q,from:easternDateBoundary(filter.from),to:easternDateBoundary(filter.to,true),mode:filter.mode,contact:filter.contact,platform:filter.platform,device:filter.device,direction:filter.direction,sort:serverSort,offset,limit:pageSize},signal),enabled:!!current,retry:false});
+  const scope=JSON.stringify([current?.id,requestedThread,filterKey,offset,pageSize,serverSort]);
+  const page=useQuery({queryKey:["message-workspace-page",scope],queryFn:({signal})=>messageWorkspaceData.readWindow({table:current!.id,address:requestedThread||undefined,q:filter.q,from:easternDateBoundary(filter.from),to:easternDateBoundary(filter.to,true),mode:filter.mode,contact:filter.contact,platform:filter.platform,device:filter.device,direction:filter.direction,sort:serverSort,offset,limit:pageSize},signal),enabled:!!current,retry:false});
   const sourceRows=page.data?.items??EMPTY_ROWS;
   const rows=sourceRows;
   const total=page.data?.total;
@@ -304,14 +302,14 @@ export function MessageWorkspace() {
     </header>
     <SourceTabs tables={choices} current={current?.id} choose={chooseTable}/>
     <FilterToolbar key={filterKey} initial={filter} onApply={applyFilter}/>
-    <div className="mw-bar mw-selection" aria-label="Selection toolbar"><span>{selected.size} selected</span><Control disabled={!selected.size} onClick={()=>selectionStore.setState(()=>new Map())}>Clear</Control><details className="mw-pop"><summary className="mw-control">Export options</summary><div className="mw-pop-panel"><exportForm.Field name="title">{field=><label>Title<input className="mw-control" value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><exportForm.Field name="notes">{field=><label>Notes<textarea value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("sqlite")}>Download SQLite file</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("html")}>Download HTML</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("csv")}>Download CSV</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("json")}>Download JSON</Control></div></details><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("print")}>Print / Save PDF</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("evidence")}>Evidence package</Control>{raw&&!leftOpen&&<Control onClick={()=>setLeftOpen(true)}>Conversations</Control>}</div>
+    <div className="mw-bar mw-selection" aria-label="Selection toolbar"><span>{selected.size} selected</span><Control disabled={!selected.size} onClick={()=>selectionStore.setState(()=>new Map())}>Clear</Control><details className="mw-pop"><summary className="mw-control">Export options</summary><div className="mw-pop-panel"><exportForm.Field name="title">{field=><label>Title<input className="mw-control" value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><exportForm.Field name="notes">{field=><label>Notes<textarea value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("sqlite")}>Download SQLite file</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("html")}>Download HTML</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("csv")}>Download CSV</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("json")}>Download JSON</Control></div></details><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("print")}>Print / Save PDF</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("evidence")}>Evidence package</Control>{!leftOpen&&<Control onClick={()=>setLeftOpen(true)}>Conversations</Control>}</div>
     {exportError&&<div role="alert" className="mw-status">{exportError}</div>}
-    {receipts.length>0&&<details className="mw-status"><summary>{receipts.length} temporary export{receipts.length===1?"":"s"}</summary>{receipts.map(receipt=><div key={receipt.export_id} role="status" className="mw-controls"><span>{receipt.message_count} selected records saved · {receipt.kind}</span><a className="underline" href={receipt.downloadUrl} download>Download again</a><a className="underline" href={receipt.printUrl} target="_blank" rel="noreferrer">Reopen print preview</a><Control onClick={()=>void cleanExport(receipt.export_id)}>Clean up temporary export</Control></div>)}</details>}
+    {receipts.length>0&&<details className="mw-status"><summary>{receipts.length} temporary export{receipts.length===1?"":"s"}</summary>{receipts.map(receipt=><div key={receipt.export_id} role="status" className="mw-controls"><span>{receipt.message_count} records saved{receipt.duplicates_removed?` (${receipt.duplicates_removed} duplicate source representations removed)`:""} · {receipt.kind}</span><a className="underline" href={receipt.downloadUrl} download>Download again</a><a className="underline" href={receipt.printUrl} target="_blank" rel="noreferrer">Reopen print preview</a><Control onClick={()=>void cleanExport(receipt.export_id)}>Clean up temporary export</Control></div>)}</details>}
     <div className="mw-body">
-      {raw&&leftOpen&&<><aside className="mw-panel" style={{width:leftWidth}}><NavigationPanel items={threads} selected={thread?.address||""} choose={chooseThread} close={()=>setLeftOpen(false)}/></aside><ResizeHandle resize={delta=>setLeftWidth(value=>Math.min(430,Math.max(140,value+delta)))}/></>}
+      {leftOpen&&<><aside className="mw-panel" style={{width:leftWidth}}><NavigationPanel items={threads} selected={requestedThread} choose={chooseThread} close={()=>setLeftOpen(false)}/></aside><ResizeHandle resize={delta=>setLeftWidth(value=>Math.min(430,Math.max(140,value+delta)))}/></>}
       <div className="mw-main">
         {tables.isError&&<div role="alert" className="mw-status">{tables.error.message} <Control onClick={()=>void tables.refetch()}>Retry</Control></div>}
-        {raw&&conversations.isError&&<div role="alert" className="mw-status">{conversations.error.message} <Control onClick={()=>void conversations.refetch()}>Retry</Control></div>}
+        {conversations.isError&&<div role="alert" className="mw-status">{conversations.error.message} <Control onClick={()=>void conversations.refetch()}>Retry</Control></div>}
         {page.isError&&<div role="alert" className="mw-status">{page.error.message} <Control onClick={()=>void page.refetch()}>Retry</Control></div>}
         {tables.isLoading||page.isLoading?<div role="status" className="mw-status">Reading messagesâ€¦</div>:!current?<div className="mw-status">Source unavailable or not selected.</div>:(!rows.length&&!page.isError?<div className="mw-status">No matching messages in this page.</div>:null)}
         <ReactiveGrid key={scope} rows={rows} tableId={current?.id||""} selected={selected} prefs={prefs} setPrefs={setPrefs} sorting={sorting} setSorting={value=>{setSorting(value);setParams({mw_page:"0"});}} inspect={inspect} scope={scope} busy={page.isFetching}/>

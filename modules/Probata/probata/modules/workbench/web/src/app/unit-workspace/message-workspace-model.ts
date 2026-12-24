@@ -22,7 +22,7 @@ export function selectedGroups(selected: Selection) {
   const groups = new Map<string, string[]>();
   for (const { table, id } of selected.values()) {
     const group = groups.get(table) ?? [];
-    if (!group.includes(id)) group.push(id);
+    group.push(id); // Selection identity already guarantees uniqueness.
     groups.set(table, group);
   }
   return [...groups].map(([table, ids]) => ({table, ids}));
