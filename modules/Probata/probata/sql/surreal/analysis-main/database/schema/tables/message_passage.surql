@@ -1,0 +1,12 @@
+DEFINE TABLE OVERWRITE message_passage SCHEMAFULL COMMENT 'Rebuildable human message conversation window; exact message and raw source anchors in pieces_json; no duplicate raw vectors.' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE thread_ref ON message_passage TYPE record<thread>;
+DEFINE FIELD OVERWRITE message_refs ON message_passage TYPE array<record<message>> COMMENT 'Exact normalized message links; source pins and offsets in pieces_json';
+DEFINE FIELD OVERWRITE source_hash ON message_passage TYPE string;
+DEFINE FIELD OVERWRITE recipe ON message_passage TYPE string;
+DEFINE FIELD OVERWRITE pieces_json ON message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_model ON message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_space ON message_passage TYPE string;
+DEFINE FIELD OVERWRITE embedding_dim ON message_passage TYPE int ASSERT $value = 2048;
+DEFINE FIELD OVERWRITE embedding ON message_passage TYPE array<float> ASSERT array::len($value) = embedding_dim;
+DEFINE INDEX OVERWRITE message_passage_thread ON message_passage FIELDS thread_ref;
+DEFINE INDEX OVERWRITE message_passage_vector ON message_passage FIELDS embedding HNSW DIMENSION 2048 DIST COSINE TYPE F32;

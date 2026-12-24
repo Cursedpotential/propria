@@ -162,6 +162,8 @@ func TestAssemblyCompleteRegistry(t *testing.T) {
 		assemblyRegistration{Kind: "workflow", Name: agent.ToolWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WorkflowName},
 		assemblyRegistration{Kind: "activity", Name: chatshistory.IndexActivityName},
+		assemblyRegistration{Kind: "workflow", Name: chatshistory.MessageIndexWorkflowName},
+		assemblyRegistration{Kind: "activity", Name: chatshistory.MessageIndexActivityName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.ClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WholeClaimsWorkflowName},
 		assemblyRegistration{Kind: "workflow", Name: chatshistory.WindowSlotWorkflowName},

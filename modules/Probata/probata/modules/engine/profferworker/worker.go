@@ -247,6 +247,8 @@ func RegisterAll(registrar interface {
 	registrar = operatingRegistrar{registrar}
 	registrar.RegisterWorkflowWithOptions(chatshistory.IndexWorkflow, workflow.RegisterOptions{Name: chatshistory.WorkflowName})
 	registrar.RegisterActivityWithOptions(chatshistory.IndexActivity, activity.RegisterOptions{Name: chatshistory.IndexActivityName})
+	registrar.RegisterWorkflowWithOptions(chatshistory.MessageIndexWorkflow, workflow.RegisterOptions{Name: chatshistory.MessageIndexWorkflowName})
+	registrar.RegisterActivityWithOptions(chatshistory.MessageIndexActivity, activity.RegisterOptions{Name: chatshistory.MessageIndexActivityName})
 	registrar.RegisterWorkflowWithOptions(analyzeInitialMessageSentiment, workflow.RegisterOptions{Name: initialMessageSentimentWorkflow})
 	registerChatWorkflows(registrar)
 	registerClaimReview(registrar)
