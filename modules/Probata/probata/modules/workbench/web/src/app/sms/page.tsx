@@ -148,7 +148,7 @@ function SmsReview() {
   const sources = useQuery({
     queryKey: ["platform-sms", "review"],
     queryFn: ({ signal }) => smsReads.review(signal),
-    refetchOnWindowFocus: false, refetchOnReconnect: false,
+    retry: false, refetchOnWindowFocus: false, refetchOnReconnect: false,
   });
   const progress = useQueries({ queries: jobs.map(job => ({
     queryKey: ["platform-sms", "run", job.run],
@@ -191,9 +191,16 @@ function SmsReview() {
   const loading = sources.isPending || reviews.some(r => r.isPending);
   return <div className="flex min-h-full flex-col">
     <div className="grow">
-      {sources.error && <p role="alert">{sources.error.message}</p>}
-      {reviews.map((q,i) => q.error && <p key={items[i].source_id} role="alert">{items[i].file_name} · {q.error.message}</p>)}
-      {loading && <p role="status">Opening messages… {loaded.length} of {items.length}</p>}
+      {sources.error && <div role="alert" className="px-3 py-2">
+        <p>{sources.error.message}</p>
+        <Button size="sm" variant="outline" onClick={() => void sources.refetch()}>Retry review queue</Button>
+      </div>}
+      {reviews.map((q,i) => q.error && <div key={items[i].source_id} role="alert" className="px-3 py-2">
+        <p>{items[i].file_name}: {q.error.message}</p>
+        <Button size="sm" variant="outline" onClick={() => void q.refetch()}>Retry backup review</Button>
+      </div>)}
+      {sources.isPending ? <p role="status" className="px-3 py-2">Checking placed backups and the saved review queue...</p> :
+        reviews.some(r => r.isPending) && <p role="status" className="px-3 py-2">Opening backup reviews... {loaded.length} of {items.length}</p>}
       {!loading && (loaded.length ? <SmsWorkspace data={{ sources: { items: loaded }, threads: pages }}
         live={{ importControls: picker, processing,
           submit: async (choices, ready) => {
