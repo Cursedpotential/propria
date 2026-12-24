@@ -172,10 +172,13 @@ def _batches(pieces: list[dict]) -> tuple[list[list[dict]], bool]:
                     return batches, True
                 batch = []
                 size = 0
-            batch.append({
+            row = {
                 "id": f"p{index}:{left}", "kind": "primary", "index": index, "role": piece["role"],
                 "turn": piece.get("turn"), "start": left, "text": excerpt,
-            })
+            }
+            if "participant" in piece:
+                row["participant"] = piece["participant"]
+            batch.append(row)
             size += len(excerpt)
     if batch:
         batches.append(batch)
@@ -188,10 +191,13 @@ def _context(opened: dict, primary: list[dict]) -> list[dict]:
         for index, item in enumerate(items):
             if kind == "piece" and item["role"] in HUMAN_ROLES:
                 continue
-            rows.append({
+            row = {
                 "id": f"{kind}{index}", "kind": kind, "index": index, "role": item["role"],
                 "text": item["text"][:1_100], "turn": item.get("turn"), "start": 0,
-            })
+            }
+            if "participant" in item:
+                row["participant"] = item["participant"]
+            rows.append(row)
     first_turn = primary[0]["turn"]
     if type(first_turn) is int:
         rows.sort(key=lambda row: abs(row["turn"] - first_turn) if type(row["turn"]) is int else float("inf"))
@@ -237,6 +243,10 @@ def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False
         calls += 1
         try:
             system = CHECK_SYSTEM if task in {"classification", "attribution"} else SYSTEM
+            if opened.get("source_kind") == "human_messaging":
+                system += (" These are messages between people. Each numbered participant is distinct. "
+                           "The human role identifies a real conversation turn, not one common user. "
+                           "Do not equate the author with a different participant or infer the truth of a reported event.")
             response = llm.chat(
                 config["model"],
                 [
@@ -319,6 +329,7 @@ def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False
                 "quote": piece["text"][left:right],
                 "context": piece["text"][max(0, left - 240):right + 240],
                 "form": proposal["form"] if check == "classification" else None,
+                **({"participant": piece["participant"]} if "participant" in piece else {}),
                 "attribution": {
                     role: _reference_text(proposal[role], opened)[:240]
                     for role in ("reporter", "speaker", "subject", "recipient")
