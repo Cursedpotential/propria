@@ -97,3 +97,47 @@ message records, relations, and case data are not rewritten by the definition
 overwrite. Historical caller-ID grouping corrections in the viewer are
 separate. Do not reprocess an old source/version or rebuild old normalized
 records automatically as part of this rollout.
+## Formal staged rollout (added 21:41 UTC)
+
+The reviewed lexical target is the baseline; the isolated lexical planning
+project was copied and **only** the `fn::sbr_party` definition was replaced.
+The installed SurrealKit 1.0.0-rc.3 offline dry-run reported exactly one
+modified file and exactly one modified entity, no adds/removes. It generated
+a formal manifest and snapshots; its forward expansion was narrowed to the
+single frozen function, not the entire schema file. The checked old/new
+definition and literal assertions and exact rollback remain in the manifest.
+
+- Rollout ID: `20261224213956__sbr_party_explicit_nanp_caller_id`.
+- Source lexical hash:
+  `e147205edf752bd48eb60d8e3ffae582d70da51c4fa72144eb85ddb7afd0767c`.
+- Target schema hash:
+  `0233e32d6cd473dafbd9f03379b6bef9e0cc62cc0103bfa4c6d0459c2b3f47f7`.
+- Formal [manifest](../../../modules/Probata/probata/sql/surreal/analysis-main/database/rollouts/20261224213956__sbr_party_explicit_nanp_caller_id.toml)
+  SHA-256 / targeted lint checksum:
+  `3d88f12d168c76635fdbebfec36810930bf361cecad55c0cf97a636dbf7d6300`.
+- The formal forward file is the exact single-function `apply.surql`
+  digest above, frozen under the manifest's `schema/02_functions.surql`
+  path. This is **not** the full canonical schema file.
+
+The frozen forward artifact rather than a run_sql-only expansion is
+intentional: rc.3 treats a manifest without frozen files as a legacy plan
+against the entire current schema. A frozen leaf records only the parsed
+function delta in the catalog and preserves ordering enforcement. The
+rollback remains the exact reviewed old definition as run_sql.
+
+Targeted `rollout lint` passed; a second offline dry-run in this isolated
+leaf-only project reported no extra changes. Structural snapshot comparison
+against the lexical snapshot confirmed zero added/deleted entities and
+only one changed statement hash (`fn::sbr_party`). The containing file
+hash metadata necessarily changed for other definitions in that same file,
+not their statements. The verified actual manifest SQL and digest-checked
+frozen artifact were executed against official SurrealDB 4.0.1 embedded
+memory: all six assertions passed, including rollback exact definition and
+synthetic literals. No production execution was attempted.
+
+**Pending production review.** Start this exact manifest only after the
+lexical rollout completes all eight native full-text indexes and their
+readiness assertions and the deployment owner verifies ordering. The
+subsequent vector rollout must chain from the leaf target above. Do not
+reconcile unrelated live drift, run a broad plan, or execute a whole-file
+definition overwrite.

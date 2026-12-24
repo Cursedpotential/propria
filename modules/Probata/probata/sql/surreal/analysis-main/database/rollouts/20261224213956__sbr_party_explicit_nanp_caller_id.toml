@@ -1,0 +1,63 @@
+id = "20261224213956__sbr_party_explicit_nanp_caller_id"
+name = "sbr_party_explicit_nanp_caller_id"
+source_schema_hash = "e147205edf752bd48eb60d8e3ffae582d70da51c4fa72144eb85ddb7afd0767c"
+target_schema_hash = "0233e32d6cd473dafbd9f03379b6bef9e0cc62cc0103bfa4c6d0459c2b3f47f7"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_previous_sbr_party_definition"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).functions.sbr_party = \"DEFINE FUNCTION fn::sbr_party($a: string) -> string { LET $t = string::lowercase(string::trim($a)); IF string::contains($t, '@') { RETURN $t }; LET $d = string::replace($t, <regex> '[^0-9]', ''); IF string::len($d) = 0 { RETURN $t }; IF string::len($d) = 10 { RETURN '+1' + $d }; IF string::len($d) = 11 AND string::starts_with($d, '1') { RETURN '+' + $d }; IF string::starts_with($t, '+') { RETURN '+' + $d }; RETURN $d; } COMMENT 'Normalized party value for identifier ids; the verbatim address is always kept on the raw row' PERMISSIONS FULL\";"
+expect = "true"
+
+[[steps]]
+id = "assert_original_sbr_party_literals"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN [\"8105550101\", \"+1 (810) 555-0101\", \"*678105550101\", \"*6718105550101\", \"*67 +1 (810) 555-0101\", \"* 6 7 (810) 555-0101\", \"*67 (810) 555-0101\", \"678105550101\", \"6718105550101\", \"*67+442012345678\", \"*67123\", \"*67 8101550101\", \"*678105550101,+18105550102\", \"Group-1@RCS.Google.com\"].map(|$a: string| fn::sbr_party($a)) = [\"+18105550101\", \"+18105550101\", \"678105550101\", \"6718105550101\", \"6718105550101\", \"678105550101\", \"678105550101\", \"678105550101\", \"6718105550101\", \"67442012345678\", \"67123\", \"678101550101\", \"67810555010118105550102\", \"group-1@rcs.google.com\"];"
+expect = "true"
+
+[[steps]]
+id = "apply_sbr_party_leaf"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/02_functions.surql"
+hash = "a854c61fb52f4221b5fca31fedf2aed3407ce99c3beb0e0721ba9a8e52266be9"
+
+[[steps]]
+id = "assert_new_sbr_party_definition"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).functions.sbr_party = \"DEFINE FUNCTION fn::sbr_party($a: string) -> string { LET $t = string::lowercase(string::trim($a)); IF string::contains($t, '@') { RETURN $t }; LET $d = string::replace($t, <regex> '[^0-9]', ''); LET $dial = string::replace($t, <regex> '[\\\\\\\\s().-]', ''); IF $dial != '' AND string::replace($dial, <regex> '^[*]67([+]?1)?[2-9][0-9]{2}[2-9][0-9]{6}$', '') = '' { RETURN '+1' + string::slice($d, string::len($d) - 10, string::len($d)) }; IF string::len($d) = 0 { RETURN $t }; IF string::len($d) = 10 { RETURN '+1' + $d }; IF string::len($d) = 11 AND string::starts_with($d, '1') { RETURN '+' + $d }; IF string::starts_with($t, '+') { RETURN '+' + $d }; RETURN $d; } COMMENT 'Normalized party value for identifier ids; the verbatim address is always kept on the raw row' PERMISSIONS FULL\";"
+expect = "true"
+
+[[steps]]
+id = "assert_new_sbr_party_literals"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN [\"8105550101\", \"+1 (810) 555-0101\", \"*678105550101\", \"*6718105550101\", \"*67 +1 (810) 555-0101\", \"* 6 7 (810) 555-0101\", \"*67 (810) 555-0101\", \"678105550101\", \"6718105550101\", \"*67+442012345678\", \"*67123\", \"*67 8101550101\", \"*678105550101,+18105550102\", \"Group-1@RCS.Google.com\"].map(|$a: string| fn::sbr_party($a)) = [\"+18105550101\", \"+18105550101\", \"+18105550101\", \"+18105550101\", \"+18105550101\", \"+18105550101\", \"+18105550101\", \"678105550101\", \"6718105550101\", \"67442012345678\", \"67123\", \"678101550101\", \"67810555010118105550102\", \"group-1@rcs.google.com\"];"
+expect = "true"
+
+[[steps]]
+id = "rollback_sbr_party_leaf"
+phase = "rollback"
+kind = "run_sql"
+sql = "DEFINE FUNCTION OVERWRITE fn::sbr_party($a: string) -> string { LET $t = string::lowercase(string::trim($a)); IF string::contains($t, '@') { RETURN $t }; LET $d = string::replace($t, <regex> '[^0-9]', ''); IF string::len($d) = 0 { RETURN $t }; IF string::len($d) = 10 { RETURN '+1' + $d }; IF string::len($d) = 11 AND string::starts_with($d, '1') { RETURN '+' + $d }; IF string::starts_with($t, '+') { RETURN '+' + $d }; RETURN $d; } COMMENT 'Normalized party value for identifier ids; the verbatim address is always kept on the raw row' PERMISSIONS FULL;"
+
+[[steps]]
+id = "assert_restored_sbr_party_definition"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).functions.sbr_party = \"DEFINE FUNCTION fn::sbr_party($a: string) -> string { LET $t = string::lowercase(string::trim($a)); IF string::contains($t, '@') { RETURN $t }; LET $d = string::replace($t, <regex> '[^0-9]', ''); IF string::len($d) = 0 { RETURN $t }; IF string::len($d) = 10 { RETURN '+1' + $d }; IF string::len($d) = 11 AND string::starts_with($d, '1') { RETURN '+' + $d }; IF string::starts_with($t, '+') { RETURN '+' + $d }; RETURN $d; } COMMENT 'Normalized party value for identifier ids; the verbatim address is always kept on the raw row' PERMISSIONS FULL\";"
+expect = "true"
+
+[[steps]]
+id = "assert_restored_sbr_party_literals"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN [\"8105550101\", \"+1 (810) 555-0101\", \"*678105550101\", \"*6718105550101\", \"*67 +1 (810) 555-0101\", \"* 6 7 (810) 555-0101\", \"*67 (810) 555-0101\", \"678105550101\", \"6718105550101\", \"*67+442012345678\", \"*67123\", \"*67 8101550101\", \"*678105550101,+18105550102\", \"Group-1@RCS.Google.com\"].map(|$a: string| fn::sbr_party($a)) = [\"+18105550101\", \"+18105550101\", \"678105550101\", \"6718105550101\", \"6718105550101\", \"678105550101\", \"678105550101\", \"678105550101\", \"6718105550101\", \"67442012345678\", \"67123\", \"678101550101\", \"67810555010118105550102\", \"group-1@rcs.google.com\"];"
+expect = "true"
