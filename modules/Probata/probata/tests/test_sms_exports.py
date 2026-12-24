@@ -11,7 +11,7 @@ def test_mixed_selection_preserves_exact_records_and_cleanup(monkeypatch, tmp_pa
     monkeypatch.setenv("SMS_EXPORT_DIR", str(tmp_path))
 
     async def selected(body):
-        return [{"id": item, "date": "2026-01-01T00:00:00Z", "body": item, "attachments": []}
+        return [{"id": item, "date": "2026-01-01T00:00:00Z", "body": item, "attachments": [{"media_id": "fixture-image", "mime": "image/png", "href": "/fixture/attachment", "streamable": True}] if item.endswith(":first") else []}
                 for item in body.ids]
 
     async def names(table, items):
@@ -45,6 +45,44 @@ def test_mixed_selection_preserves_exact_records_and_cleanup(monkeypatch, tmp_pa
         assert all(item["source"]["version"] == "fixture-version" for item in payload["items"])
         with sqlite3.connect(tmp_path / f"{export_id}.db") as conn:
             assert conn.execute("SELECT count(*) FROM original_records").fetchone() == (2,)
+            assert conn.execute("SELECT href FROM attachments").fetchone() == ("/fixture/attachment",)
         assert client.get(f"/v1/sms/exports/{export_id}/pack").status_code == 200
         assert client.delete(f"/v1/sms/exports/{export_id}").status_code == 200
         assert client.get(f"/v1/sms/exports/{export_id}").status_code == 404
+
+
+
+def test_original_reference_only_matches_verified_cell_member(monkeypatch):
+    from fastapi import HTTPException
+    from server.api.sms_routes import _resolve_cell_original
+    from server.studio import cell_vault
+    import pytest
+
+    member = {"role": "original", "association_ids": ["fixture-occurrence"],
+              "operation": "op-fixture", "commit": "placed-version", "path": "/cell/source.xml",
+              "sha256": "a" * 64, "size": 100}
+    move = {"package": "fixture-package", "library": "fixture-library", "members": [member]}
+    previous = {"storage_scheme": "gdrive", "bucket": "fixture-bucket", "key": "source.xml",
+                "version": "prior-version", "sha256": member["sha256"], "size": member["size"]}
+
+    class FixtureVault:
+        moves = {"fixture-package": move}
+        verified = {member["operation"]: {"source": previous}}
+
+        def __init__(self, workspace, cell):
+            assert cell == "fixture-cell"
+
+        def require_completed(self, package):
+            assert package == "fixture-package"
+            return move
+
+    monkeypatch.setattr(cell_vault, "CellVault", FixtureVault)
+    assert _resolve_cell_original(None, "fixture-cell", "seafile:fixture-library/cell/source.xml", "placed-version") == (move, member)
+    assert _resolve_cell_original(None, "fixture-cell", "gdrive:fixture-bucket/source.xml", "prior-version") == (move, member)
+    with pytest.raises(HTTPException) as error:
+        _resolve_cell_original(None, "fixture-cell", "gdrive:fixture-bucket/source.xml", "wrong-version")
+    assert error.value.status_code == 409
+    previous["sha256"] = "b" * 64
+    with pytest.raises(HTTPException) as error:
+        _resolve_cell_original(None, "fixture-cell", "gdrive:fixture-bucket/source.xml", "prior-version")
+    assert error.value.status_code == 409
