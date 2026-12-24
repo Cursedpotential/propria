@@ -16,6 +16,7 @@ import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
+import { TanStackMessageViewer } from "./tanstack-message-viewer";
 import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
 import {
   contextOriginalUrl,
@@ -44,6 +45,7 @@ import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
+import { EndpointRegistryCard } from "@/components/endpoint-registry/EndpointRegistryCard";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import {
   rawMessageSelection,
@@ -697,6 +699,9 @@ function ExpandedModule(
         </div>
       );
     if (selection) {
+      if (section === "viewer") {
+        return <TanStackMessageViewer selection={selection} />;
+      }
       const rawStart = props.params.get("context_start"),
         start = rawStart === null ? undefined : Number(rawStart);
       return (
@@ -776,4 +781,10 @@ function ExpandedModule(
       </button>
     </div>
   );
+}
+
+/** Endpoint registry panel for workspace - shows all endpoints by category */
+function EndpointRegistryPanel() {
+  return (
+    <div className="pw-module-content">      <EndpointRegistryCard />    </div>  );
 }
