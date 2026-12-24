@@ -65,6 +65,7 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
   const [offset, setOffset] = useState(0);
   const [exportError, setExportError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [lastExport, setLastExport] = useState<{id: string; count: number; kind: string} | null>(null);
   const [noteDraft, setNoteDraft] = useState<{ id: string; revision: number; important: boolean; sentiment: string; disputed: boolean; notes: string } | null>(null);
   const tables = useQuery({ queryKey: ["message-tables"], queryFn: ({ signal }) => read<{ items: MessageTable[] }>("/v1/sms/tables", signal), retry: false });
   const choices = tables.data?.items ?? [];
@@ -122,6 +123,14 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
       void messagePage.refetch();
     } catch(error) { setExportError(String(error)); }
   }
+  async function cleanupExport() {
+    if (!lastExport) return;
+    try {
+      const response = await fetch(`/v1/sms/exports/${encodeURIComponent(lastExport.id)}`, { method: "DELETE", credentials: "same-origin" });
+      if (!response.ok && response.status !== 404) throw new Error(`Cleanup failed (${response.status})`);
+      setLastExport(null);
+    } catch(error) { setExportError(String(error)); }
+  }
   async function runExport(kind: "print" | "file" | "evidence") {
     const groups = selectedGroup();
     if (!groups.length) return;
@@ -130,6 +139,7 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
     const popup = kind === "print" ? window.open("about:blank", "_blank") : null;
     try {
       const result = await createSmsExport(groups[0].table, groups.length === 1 ? groups[0].ids : [], "Selected messages", "", undefined, groups.length > 1 ? groups : undefined, kind === "evidence");
+      setLastExport({id:result.export_id, count:result.message_count, kind});
       const path = `/v1/sms/exports/${encodeURIComponent(result.export_id)}`;
       if (kind === "print") {
         if (popup) popup.location.assign(`/sms/print/${encodeURIComponent(result.export_id)}`);
@@ -170,6 +180,7 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
       <Button size="sm" variant="outline" disabled={!selected.size || busy} onClick={() => void runExport("evidence")}>Evidence package</Button>
     </div>
     {noteDraft && <form className="flex items-center gap-2 p-2" onSubmit={event => { event.preventDefault(); void saveNote(); }}><Input aria-label="Notes" value={noteDraft.notes} onChange={event => setNoteDraft({...noteDraft, notes:event.target.value})} /><Button type="submit" size="sm">Save note</Button><Button type="button" size="sm" variant="outline" onClick={() => setNoteDraft(null)}>Cancel</Button></form>}
+    {lastExport && <div className="flex flex-wrap items-center gap-2 p-2 border-b border-pw-border-subtle" role="status"><span>{lastExport.count} messages saved in temporary {lastExport.kind === "evidence" ? "version-pinned evidence" : "selection"} SQLite export.</span><a className="underline" href={`/v1/sms/exports/${encodeURIComponent(lastExport.id)}/pack`}>Download again</a><Button type="button" size="sm" variant="outline" onClick={() => void cleanupExport()}>Clean up temporary export</Button></div>}
     {exportError && <p role="alert" className="p-2">{exportError}</p>}
     {conversations.isError && raw && <p role="alert">{conversations.error.message}</p>}
     {messagePage.isLoading && <p className="p-3">Reading messages…</p>}
