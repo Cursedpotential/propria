@@ -189,4 +189,6 @@ test("native full-text remains chronological by default; relevance requires expl
   assert.equal(messageSearchSort({ ...requested, q: "" }, "bm25", "desc"), "desc");
   assert.equal(messageSearchLabel("literal_fallback", false), "Literal fallback (full-text index not ready)");
   assert.equal(messageSearchLabel("bm25", true), "BM25 relevance");
+  assert.equal(messageSearchLabel("fuzzy", false), "Typo-tolerant text (native scan)");
+  assert.equal(messageSearchLabel("fuzzy_indexed", false), "Typo-tolerant text (indexed match)");
 });

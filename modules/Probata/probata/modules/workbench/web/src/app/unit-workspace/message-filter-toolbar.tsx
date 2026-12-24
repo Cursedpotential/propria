@@ -194,7 +194,7 @@ export function FilterToolbar({
                 >
                   <option value="standard">Full-text</option>
                   <option value="literal">Literal (exact substring)</option>
-                  <option value="fuzzy">Fuzzy</option>
+                  <option value="fuzzy">Fuzzy (one edit per word)</option>
                 </select>
               </label>
             )}
@@ -239,8 +239,9 @@ export function FilterToolbar({
             )}
           </form.Field>
           <p>
-            Filters apply to the selected source or conversation. Full-text uses BM25 when indexed; literal is exact
-            text and fuzzy is approximate. Jump to date/time uses chronological order.
+            Full-text uses BM25 when indexed; literal is an exact substring. Fuzzy allows one insertion, deletion,
+            substitution or adjacent swap in each word of three or more characters. ASCII single words use ASCII edits;
+            phrases and other terms use Unicode word matching. Jump to date/time uses chronological order.
           </p>
         </div>
       </details>

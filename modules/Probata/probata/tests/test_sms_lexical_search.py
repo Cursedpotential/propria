@@ -21,7 +21,7 @@ def test_raw_indexed_and_explicit_fallback_query_contract():
     literal = sms_routes._message_filters("sms_raw", None, None, "blue fox", "literal")[0]
     fallback = sms_routes._message_filters("sms_raw", None, None, "blue fox", indexed=False)[0]
     assert literal == fallback and "string::contains" in literal and "text/plain" in literal
-    assert "string::similarity::fuzzy" in sms_routes._message_filters("sms_raw", None, None, "blue fox", "fuzzy")[0]
+    assert "string::matches" in sms_routes._message_filters("sms_raw", None, None, "blue fox", "fuzzy")[0]
     assert sms_routes._message_filters("message", None, None, "blue fox") == ['body @1@ "blue fox"']
     assert "string::contains" in sms_routes._message_filters("message", None, None, "blue fox", "literal")[0]
     score = sms_routes._lexical_score("sms_raw", "blue fox", "bm25")
@@ -43,12 +43,18 @@ def test_search_backend_checks_live_ready_state(monkeypatch):
         return [{"building": {"status": status}} for status in states]
 
     monkeypatch.setattr(sms_routes, "_sql", sql)
-    run = lambda table, q, mode: asyncio.run(sms_routes._search_backend(table, q, mode))
+
+    def run(table, q, mode):
+        return asyncio.run(sms_routes._search_backend(table, q, mode))
+
     assert run("sms_raw", "word", "standard") == "literal_fallback"
     states[1] = "ready"
     assert run("sms_raw", "word", "standard") == "bm25"
     assert calls[-1] == ("INFO FOR INDEX sms_raw_body_fts ON sms_raw;", "INFO FOR INDEX sms_raw_parts_fts ON sms_raw;")
+    assert run("sms_raw", "word", "fuzzy") == "fuzzy_indexed"
+    states[1] = "started"
     assert run("sms_raw", "word", "fuzzy") == "fuzzy"
+    assert run("sms_raw", "two words", "fuzzy") == "fuzzy"
     assert run("message", "word", "standard") == "bm25"
     assert run("sms_raw", "", "standard") is None
 

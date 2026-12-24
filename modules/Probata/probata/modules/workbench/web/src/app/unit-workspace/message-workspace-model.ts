@@ -53,7 +53,9 @@ export function messageSearchLabel(backend: MessageSearchBackend | undefined, ra
     case "literal":
       return "Literal text match";
     case "fuzzy":
-      return "Fuzzy text match";
+      return "Typo-tolerant text (native scan)";
+    case "fuzzy_indexed":
+      return "Typo-tolerant text (indexed match)";
     default:
       return "";
   }

@@ -68,7 +68,7 @@ export interface Message {
   };
 }
 export type MessageSearchMode = "standard" | "literal" | "fuzzy";
-export type MessageSearchBackend = "bm25" | "literal_fallback" | "literal" | "fuzzy";
+export type MessageSearchBackend = "bm25" | "literal_fallback" | "literal" | "fuzzy" | "fuzzy_indexed";
 export interface MessageWindowRequest {
   table: string;
   address?: string;

@@ -435,7 +435,7 @@ def _attachment_part(part: dict[str, Any], *, normalized: bool) -> tuple[str, st
     return str(mime), str(name or "Attachment")
 
 
-async def _message_sql(*statements, window=None):
+async def _message_sql(*statements, window=None, packed_page: bool = False):
     """Read a bounded page and its verified import references via the JS SDK."""
     from server.analysis.message_sdk import read_message_sdk
 
@@ -450,6 +450,14 @@ async def _message_sql(*statements, window=None):
         raise HTTPException(502, str(exc)) from None
     except asyncio.TimeoutError:
         raise HTTPException(504, "Message database read timed out") from None
+    if packed_page:
+        if len(rows) != 1 or not isinstance(rows[0], dict):
+            raise HTTPException(502, "Message database page was invalid")
+        page = rows[0]
+        rows, total = page.get("rows"), page.get("total")
+        if not isinstance(rows, list) or type(total) is not int or total < len(rows):
+            raise HTTPException(502, "Message database page was invalid")
+        rest = [[total]]
     by_record = {}
     for receipt in imports:
         table, = receipt["tables"]
@@ -620,25 +628,102 @@ def _plain_mms_match(word: str) -> str:
     return f"search::analyze('case_text', {_PLAIN_MMS_TEXT}) CONTAINSALL search::analyze('case_text', {word})"
 
 
+def _indexed_fuzzy_word(q: str) -> bool:
+    # Bound the number of MATCHES terms, not the number of matching records.
+    # Other input retains the exact same typo search through the native scan.
+    return re.fullmatch(r"[A-Za-z0-9]{3,12}", q.strip()) is not None
+
+
+def _regex_literal(text: str) -> str:
+    # Rust regex uses \x{...}; escaping all punctuation avoids interpreting
+    # user-supplied regex operators, separators, quotes or control characters.
+    return "".join(c if c.isalnum() or c == "_" else rf"\x{{{ord(c):x}}}" for c in text)
+
+
+def _fuzzy_word_pattern(word: str) -> str:
+    if len(word) < 3:
+        return _regex_literal(word)
+    alternatives = [_regex_literal(word)]
+    for i in range(len(word)):
+        # Substitution or deletion.
+        alternatives.append(_regex_literal(word[:i]) + r"\w?" + _regex_literal(word[i + 1:]))
+    for i in range(len(word) + 1):
+        alternatives.append(_regex_literal(word[:i]) + r"\w" + _regex_literal(word[i:]))
+    for i in range(len(word) - 1):
+        alternatives.append(_regex_literal(word[:i] + word[i + 1] + word[i] + word[i + 2:]))
+    return "(?:" + "|".join(dict.fromkeys(alternatives)) + ")"
+
+
+def _fuzzy_pattern(q: str) -> str:
+    # Keep the ASCII candidate alphabet and native regex exactly equivalent.
+    # Unicode terms and phrases use native Unicode word boundaries and edits.
+    if re.fullmatch(r"[A-Za-z0-9]+", q):
+        return r"(?i)\b(?-u:" + _fuzzy_word_pattern(q) + r")\b"
+    pieces = re.findall(r"\w+|\s+|[^\w\s]+", q)
+    pattern = "".join(
+        _fuzzy_word_pattern(piece) if re.match(r"\w", piece)
+        else r"\W+" if piece.isspace() else _regex_literal(piece)
+        for piece in pieces
+    )
+    return "(?i)" + (r"\b" if re.match(r"\w", q) else "") + pattern + (r"\b" if re.search(r"\w$", q) else "")
+
+
+def _fuzzy_variants(word: str) -> tuple[str, ...]:
+    word = word.lower()
+    alphabet = "abcdefghijklmnopqrstuvwxyz0123456789_"
+    terms = {word}
+    for i in range(len(word)):
+        terms.add(word[:i] + word[i + 1:])
+        terms.update(word[:i] + c + word[i + 1:] for c in alphabet)
+    for i in range(len(word) + 1):
+        terms.update(word[:i] + c + word[i:] for c in alphabet)
+    for i in range(len(word) - 1):
+        terms.add(word[:i] + word[i + 1] + word[i] + word[i + 2:])
+    return tuple(sorted(terms))
+
+
+def _balanced_or(terms: list[str]) -> str:
+    if len(terms) == 1:
+        return terms[0]
+    middle = len(terms) // 2
+    return f"({_balanced_or(terms[:middle])} OR {_balanced_or(terms[middle:])})"
+
+
+def _fuzzy_predicate(table: str, text: str, q: str, *, indexed: bool) -> str:
+    regex = json.dumps(_fuzzy_pattern(q), ensure_ascii=False)
+    exact = f"string::matches({text}, <regex>{regex})"
+    if not indexed or not _indexed_fuzzy_word(q):
+        return exact
+    # The existing case_text index is a candidate superset: its stem/ASCII
+    # analyzer may find extra rows, including non-plain MMS parts. The exact
+    # regex applied to body + plain text parts rejects those false positives.
+    fields = ("body", "parts.text") if table in RAW_TABLES else ("body",)
+    candidates = _balanced_or([
+        f"{field} @@ {json.dumps(variant)}" for field in fields for variant in _fuzzy_variants(q)
+    ])
+    return f"({candidates}) AND {exact}"
+
+
 async def _search_backend(table: str, q: str, mode: SearchMode) -> str | None:
     if not q.strip():
         return None
-    if mode != "standard":
+    if mode == "literal" or (mode == "fuzzy" and not _indexed_fuzzy_word(q)):
         return mode
-    if table == NORMALIZED_MESSAGE_TABLE:
+    if table == NORMALIZED_MESSAGE_TABLE and mode == "standard":
         return "bm25"
     # CONCURRENTLY adds the definition before its build is ready. Do not
     # switch to MATCHES until the actual configured database confirms readiness.
-    names = [f"{table}_body_fts"]
+    names = ["message_body"] if table == NORMALIZED_MESSAGE_TABLE else [f"{table}_body_fts"]
     if table in RAW_TABLES:
         names.append(f"{table}_parts_fts")
+    fallback = "fuzzy" if mode == "fuzzy" else "literal_fallback"
     info, = await _sql(f"INFO FOR TABLE {table};")
     if not set(names).issubset(info.get("indexes", {})):
-        return "literal_fallback"
+        return fallback
     states = await _sql(*(f"INFO FOR INDEX {name} ON {table};" for name in names))
     if not all(state.get("building", {}).get("status") == "ready" for state in states):
-        return "literal_fallback"
-    return "bm25"
+        return fallback
+    return "fuzzy_indexed" if mode == "fuzzy" else "bm25"
 
 
 def _lexical_score(table: str, q: str, backend: str | None) -> str | None:
@@ -678,11 +763,7 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
         word = json.dumps(q.strip(), ensure_ascii=False)
         text = f"string::concat(body ?? '', ' ', {_PLAIN_MMS_TEXT})" if table in RAW_TABLES else "body ?? ''"
         if mode == "fuzzy":
-            # Compare with a self-match to avoid scattered letters in long messages.
-            filters.append(
-                f"string::similarity::fuzzy(string::lowercase({text}), string::lowercase({word})) >= "
-                f"0.8 * string::similarity::fuzzy(string::lowercase({word}), string::lowercase({word}))"
-            )
+            filters.append(_fuzzy_predicate(table, text, q.strip(), indexed=indexed))
         elif mode == "standard" and indexed:
             predicate = f"body @1@ {word}"
             if table in RAW_TABLES:
@@ -896,8 +977,21 @@ RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::
     return _timeline_items(rows)
 
 
+def _single_scan_page(table: str, columns: str, selection: str, order: str, offset: int, limit: int) -> str:
+    """Reuse one ordered matching-ID scan for its exact total and bounded page."""
+    date = ("date" if table == NORMALIZED_MESSAGE_TABLE else "date_sort" if table in EXPORT_MESSAGE_TABLES
+            else "<int>date AS date_sort")
+    # Explicit half-open range avoids array::slice's version-dependent numeric
+    # third-argument interpretation; the exact offset, limit and count agree.
+    return (
+        f"SELECT array::len(ids) AS total, (SELECT {columns} FROM "
+        f"array::slice($parent.ids, {offset}..{offset + limit}) ORDER BY {order}) AS rows "
+        f"FROM [{{ids: (SELECT id, {date} FROM {table} {selection} ORDER BY {order}).id}}];"
+    )
+
+
 async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None,
-                            sort: str = "asc", score: str | None = None) -> dict[str, Any]:
+                            sort: str = "asc", score: str | None = None, fuzzy: bool = False) -> dict[str, Any]:
     order = _search_order(sort, "date", score)
     selection = _timeline_continuation(cursor) if cursor else ""
     # Sort the small record projection before resolving its linked source and device fields.
@@ -908,7 +1002,10 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     # record IDs. Filtered/cursor views retain the existing indexed SQL
     # predicates; both paths use the official JavaScript SDK connection.
     sdk_window = None
-    if sort == "relevance":
+    if fuzzy:
+        statements = [_single_scan_page(NORMALIZED_MESSAGE_TABLE, NORMALIZED_TIMELINE_COLUMNS,
+                                        selection, order, offset or 0, limit + 1)]
+    elif sort == "relevance":
         # The score is meaningful only in the query whose MATCHES predicate
         # produced it. Keep that projection and a stable date/id tie-break.
         statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS}, {score} AS lexical_score "
@@ -920,9 +1017,9 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     else:
         source = f"(SELECT id, date FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id"
         statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
-    if numbered:
+    if numbered and not fuzzy:
         statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
-    rows, *counts = await _message_sql(*statements, window=sdk_window)
+    rows, *counts = await _message_sql(*statements, window=sdk_window, packed_page=fuzzy)
     next_cursor = None
     if len(rows) > limit:
         boundary = rows[limit - 1]
@@ -1647,11 +1744,13 @@ def register_sms_routes(app: FastAPI) -> None:
         backend = await _search_backend(table, q, mode)
         score = _lexical_score(table, q, backend)
         search = {"search_backend": backend} if backend else {}
-        filters = [*_message_filters(table, start, end, q, mode, indexed=backend == "bm25"), *_workspace_filters(table, contact, platform, device, direction)]
+        filters = [*_message_filters(table, start, end, q, mode, indexed=backend in ("bm25", "fuzzy_indexed")), *_workspace_filters(table, contact, platform, device, direction)]
         if normalized:
             if not address.startswith("thread:"):
                 raise HTTPException(404, "Conversation not found")
-            page = await _message_timeline(None, limit, filters=[f"thread = type::record({key})", *filters], offset=offset, sort=sort, score=score)
+            page = await _message_timeline(None, limit, filters=[f"thread = type::record({key})", *filters],
+                                           offset=offset, sort=sort, score=score,
+                                           fuzzy=backend in ("fuzzy", "fuzzy_indexed"))
             return {"total": page["total"], "items": [{"type": "message", "message": item} for item in page["items"]], **search}
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
         order = _search_order(sort, "date_sort", score)
@@ -1661,10 +1760,14 @@ def register_sms_routes(app: FastAPI) -> None:
         thread_predicate = (f"thread_key = {json.dumps(equivalent[0], ensure_ascii=False)}" if len(equivalent) == 1
                             else f"thread_key IN {json.dumps(equivalent, ensure_ascii=False)}")
         predicate = " AND ".join([thread_predicate, *filters])
-        rows, count = await _message_sql(
-            f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
-            f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
-        )
+        if backend in ("fuzzy", "fuzzy_indexed"):
+            rows, count = await _message_sql(
+                _single_scan_page(table, columns, f"WHERE {predicate}", order, offset, limit), packed_page=True)
+        else:
+            rows, count = await _message_sql(
+                f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
+                f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
+            )
         items = [_message_item(table, equivalent[0], row, normalized=False) for row in rows]
         await _attach_caller_alias_names(table, [item["message"] for item in items])
         await _attach_message_notes([item["message"] for item in items])
@@ -1683,11 +1786,13 @@ def register_sms_routes(app: FastAPI) -> None:
         backend = await _search_backend(table, q, mode)
         score = _lexical_score(table, q, backend)
         search = {"search_backend": backend} if backend else {}
-        filters = [*_message_filters(table, start, end, q, mode, indexed=backend == "bm25"), *_workspace_filters(table, contact, platform, device, direction)]
+        filters = [*_message_filters(table, start, end, q, mode, indexed=backend in ("bm25", "fuzzy_indexed")), *_workspace_filters(table, contact, platform, device, direction)]
         if cursor and (filters or offset is not None or not normalized or sort not in ("asc", "date", "date_asc")):
             raise HTTPException(422, "Use a cursor only for the unfiltered ascending timeline.")
         if normalized:
-            page = await _message_timeline(cursor, limit, filters=filters, offset=offset if sort not in ("desc", "date_desc") else offset or 0, sort=sort, score=score)
+            page = await _message_timeline(cursor, limit, filters=filters,
+                                           offset=offset if sort not in ("desc", "date_desc") else offset or 0,
+                                           sort=sort, score=score, fuzzy=backend in ("fuzzy", "fuzzy_indexed"))
             return page | search
         if offset is None and (start is None or end is None):
             raise HTTPException(422, "Use both time bounds for a RAW window or explicitly request a numbered page.")
@@ -1698,10 +1803,14 @@ def register_sms_routes(app: FastAPI) -> None:
         columns, order = f"{columns}, thread_key AS window_thread", _search_order(sort, "date_sort", score)
         if sort == "relevance":
             columns += f", {score} AS lexical_score"
-        statements = [f"SELECT {columns} FROM {table} {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"]
-        if numbered:
-            statements.append(f"SELECT VALUE count() FROM {table} {predicate} GROUP ALL;")
-        rows, *counts = await _message_sql(*statements)
+        fuzzy_page = numbered and backend in ("fuzzy", "fuzzy_indexed")
+        if fuzzy_page:
+            statements = [_single_scan_page(table, columns, predicate, order, offset, limit + 1)]
+        else:
+            statements = [f"SELECT {columns} FROM {table} {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"]
+            if numbered:
+                statements.append(f"SELECT VALUE count() FROM {table} {predicate} GROUP ALL;")
+        rows, *counts = await _message_sql(*statements, packed_page=fuzzy_page)
         items = [_message_item(table, row.get("window_thread") or "", row, normalized=False)["message"] for row in rows[:limit]]
         await _attach_caller_alias_names(table, items)
         await _attach_message_notes(items)
