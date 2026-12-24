@@ -14,6 +14,7 @@ COPY --from=compiled /app/modules/workbench/message-sdk/ /app/modules/workbench/
 RUN node --version
 COPY modules/Probata/probata/deploy/service-port-registry.json /app/deploy/service-port-registry.json
 COPY modules/Probata/probata/registry/formats.yaml /app/registry/formats.yaml
+COPY modules/Probata/probata/registry/embedding.yaml /app/registry/embedding.yaml
 COPY modules/Probata/probata/modules/engine/smsraw/names.json /app/modules/engine/smsraw/names.json
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/

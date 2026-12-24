@@ -16,6 +16,7 @@ COPY --from=compiled /usr/local/bin/ /usr/local/bin/
 COPY --from=compiled /internal/rag/res/ /internal/rag/res/
 COPY modules/Probata/probata/deploy/linode/activity-budget.json /etc/propria/activity-budget.json
 COPY modules/Probata/probata/registry/formats.yaml /opt/propria/registry/formats.yaml
+COPY modules/Probata/probata/registry/embedding.yaml /app/registry/embedding.yaml
 COPY modules/Consignatio/ContainerStudio/src/propria_containerkit/ /usr/local/lib/python3.12/site-packages/propria_containerkit/
 COPY modules/Consignatio/Intake/backend/src/casebible_index/ /usr/local/lib/python3.12/site-packages/casebible_index/
 COPY modules/Probata/probata/server/ /app/server/
