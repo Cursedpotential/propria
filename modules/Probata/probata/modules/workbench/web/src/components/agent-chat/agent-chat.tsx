@@ -10,6 +10,7 @@ import type { UIMessage } from "@tanstack/ai-react";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { AgentChatController, useAgentChatWorkspace, type AgentChatWorkspace } from "./agent-chat-controller";
 import "./agent-chat.css";
+import { MessageAiQuickBar, type MessageAiQuickBarProps } from "./message-ai-quick-bar";
 
 export type { AgentChatContext } from "@/lib/agent-chat-client";
 
@@ -20,6 +21,7 @@ export interface AgentChatProps {
   /** `docked` is the right-side dock beside every workspace view; `expanded` is the full Agent Chat page. */
   variant: "docked" | "expanded";
   onOpenContext?: () => void;
+  messageQuickBar?: MessageAiQuickBarProps & { target: HTMLElement };
 }
 
 /** Adapt the installed Ant components to the workspace's actual inherited tokens.
@@ -455,10 +457,21 @@ function ChatPortal({ target, variant, onOpenContext }: Pick<AgentChatProps, "ta
 
 /** Keep the controller fixed while its context-backed presentation moves between the dock and the full page.
  * Right-side dock: owner 2026-11-22 19:06 EST ("Go with A: right-side chat dock"). Claude Code · Opus 5.5. */
-export function AgentChat({ target, variant, context, tools, onOpenContext }: AgentChatProps) {
+export function AgentChat({ target, variant, context, tools, onOpenContext, messageQuickBar }: AgentChatProps) {
   return (
     <AgentChatController context={context} tools={tools}>
       <ChatPortal target={target} variant={variant} onOpenContext={onOpenContext} />
+      {messageQuickBar &&
+        createPortal(
+          <MessageAiQuickBar
+            allMessages={messageQuickBar.allMessages}
+            onAllMessages={messageQuickBar.onAllMessages}
+            onOpenChat={messageQuickBar.onOpenChat}
+            onCaptureScope={messageQuickBar.onCaptureScope}
+          />,
+          messageQuickBar.target,
+          "message-ai-quick-bar"
+        )}
     </AgentChatController>
   );
 }

@@ -5,7 +5,7 @@
  * Proposals link in the navigation (Matt approves agents' Studio proposals): Claude Code · Opus 5.5 · 2026-11-12.
  */
 // Byline: Codex · GPT-6.1 Sol · 2026-11-16 (source-bound Proposed chunk review).
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, FolderOpen, MessagesSquare } from "lucide-react";
 import { AppLink, useAppNavigate, useBrowserSearchParams, useCurrentPath } from "@/lib/router-compat";
@@ -44,6 +44,7 @@ import { AnalysisTimelineModule } from "./analysis-timeline";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
+import { useMessageAiTools, type MessageAiRunScope, type MessageAiScope } from "@/lib/message-ai-tools";
 import type { AgentChatContext } from "@/lib/agent-chat-client";
 import { EndpointRegistryCard } from "@/components/endpoint-registry/EndpointRegistryCard";
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
@@ -141,6 +142,10 @@ function WorkspaceSession({
   const [dockOpen, setDockOpen] = useChatDockOpen();
   const [dockChatHost, setDockChatHost] = useState<HTMLElement | null>(null);
   const [expandedChatHost, setExpandedChatHost] = useState<HTMLElement | null>(null);
+  const [messageAiHost, setMessageAiHost] = useState<HTMLDivElement | null>(null);
+  const [messageAiScope, setMessageAiScope] = useState<MessageAiScope | null>(null);
+  const [messageAiAll, setMessageAiAll] = useState(false);
+  const messageAiRunScope = useRef<MessageAiRunScope | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const origin = useRef<{ section: WorkspaceSection; element: HTMLElement | null; x: number; y: number } | null>(null);
   const previousExpanded = useRef<WorkspaceSection | null | undefined>(undefined);
@@ -182,7 +187,9 @@ function WorkspaceSession({
     record_ordinal: recordOrdinal,
     ...(native.kind === "selected" ? { native_selection: native.selection } : {}),
   };
-  const agentTools = useAgentWorkspaceTools(agentContext);
+  const workspaceTools = useAgentWorkspaceTools(agentContext);
+  const messageTools = useMessageAiTools(messageAiScope, messageAiAll, messageAiRunScope);
+  const agentTools = useMemo(() => [...workspaceTools, ...messageTools], [workspaceTools, messageTools]);
   const summaryProps = {
     native,
     selection,
@@ -492,7 +499,7 @@ function WorkspaceSession({
                 params.get("mw_legacy") === "1" ? (
                   <TanStackMessageViewer selection={null} />
                 ) : (
-                  <MessageWorkspace />
+                  <MessageWorkspace aiHostRef={setMessageAiHost} onAiScopeChange={setMessageAiScope} />
                 )
               ) : section.id === "package" && native.kind === "none" ? (
                 <SourcesView active={expanded === "package"} />
@@ -526,6 +533,22 @@ function WorkspaceSession({
         target={expanded === "chat" ? expandedChatHost : dock === "open" ? dockChatHost : null}
         variant={expanded === "chat" ? "expanded" : "docked"}
         onOpenContext={() => open("context")}
+        messageQuickBar={
+          expanded === "viewer" && messageAiHost && messageAiScope
+            ? {
+                target: messageAiHost,
+                allMessages: messageAiAll,
+                onAllMessages: (value) => {
+                  messageAiRunScope.current = null;
+                  setMessageAiAll(value);
+                },
+                onOpenChat: () => setDockOpen(true),
+                onCaptureScope: () => {
+                  messageAiRunScope.current = { scope: messageAiScope, allMessages: messageAiAll };
+                },
+              }
+            : undefined
+        }
       />
     </div>
   );

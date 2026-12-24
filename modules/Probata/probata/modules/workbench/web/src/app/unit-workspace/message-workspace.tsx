@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
@@ -31,6 +32,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { MessageBubbleContent } from "@/components/sbv/message-bubble";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { messageWorkspaceData } from "@/lib/message-workspace-data";
+import type { MessageAiScope } from "@/lib/message-ai-scope";
 import {
   EMPTY_FILTER,
   WINDOW_SIZE,
@@ -1311,7 +1313,11 @@ function ReactiveGrid({ rows, ...props }: React.ComponentProps<typeof MessageGri
     <MessageGrid {...props} rows={data ?? rows} />
   );
 }
-export function MessageWorkspace() {
+interface MessageWorkspaceProps {
+  aiHostRef?: (element: HTMLDivElement | null) => void;
+  onAiScopeChange?: (scope: MessageAiScope | null) => void;
+}
+export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspaceProps = {}) {
   const queryClient = useQueryClient();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
@@ -1381,6 +1387,29 @@ export function MessageWorkspace() {
   const isRaw = current?.kind === "raw";
   const effectivePlatform = current?.kind === "normalized" ? filter.platform : "";
   const threadScope = isRaw ? requestedThread : "";
+  // Exactly the same filter coordinates are forwarded to AI as to the rows API.
+  // Serialize the small locator to avoid raising a new parent state update on
+  // every virtual scroll render.
+  const aiScopeKey = JSON.stringify(
+    current
+      ? ({
+          table: current.id,
+          address: threadScope || undefined,
+          q: filter.q || undefined,
+          from: easternDateBoundary(filter.from),
+          to: easternDateBoundary(filter.to, true),
+          mode: filter.mode,
+          contact: filter.contact || undefined,
+          platform: effectivePlatform || undefined,
+          device: filter.device || undefined,
+          direction: filter.direction || undefined,
+        } satisfies MessageAiScope)
+      : null
+  );
+  useLayoutEffect(() => {
+    onAiScopeChange?.(JSON.parse(aiScopeKey) as MessageAiScope | null);
+  }, [aiScopeKey, onAiScopeChange]);
+  useEffect(() => () => onAiScopeChange?.(null), [onAiScopeChange]);
   const conversations = useQuery({
     queryKey: ["message-workspace-conversations", current?.id],
     queryFn: ({ signal }) => messageWorkspaceData.listConversations(current!.id, signal),
@@ -1723,6 +1752,7 @@ export function MessageWorkspace() {
           </div>
         </div>
       </header>
+      {aiHostRef && <div className="mw-bar mw-ai-host" ref={aiHostRef} />}
       <FilterToolbar
         key={filterKey}
         initial={filter}

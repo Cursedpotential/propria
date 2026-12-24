@@ -28,6 +28,9 @@
   overflow: auto;
   white-space: nowrap;
 }
+.mw-ai-host {
+  height: 32px;
+}
 .mw-filters {
   height: 36px;
 }
