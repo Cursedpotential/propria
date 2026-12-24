@@ -62,6 +62,8 @@ def test_real_401_index_build_and_mms_explain():
     setup = ["DEFINE ANALYZER case_text TOKENIZERS BLANK,CLASS,PUNCT FILTERS LOWERCASE,ASCII,SNOWBALL(ENGLISH);"]
     for table in ("sms_raw", "katrina_sms_raw", "facebook_raw", "imessage_raw", "google_voice_raw", "textnow_raw"):
         setup.append(f"DEFINE TABLE {table} SCHEMALESS;")
+        if table != "sms_raw":
+            setup.append(f"CREATE {table}:fixture SET body='blue fox', parts=[{{ct:'text/plain',text:'blue fox'}}];")
     setup.extend([
         "CREATE sms_raw:body SET body='blue fox',date_sort=1,thread_key='one';",
         "CREATE sms_raw:mms SET parts=[{ct:'text/plain',text:'blue fox'}],date_sort=2,thread_key='one';",
@@ -95,8 +97,9 @@ def test_real_401_index_build_and_mms_explain():
             data = json.loads(line)
         except ValueError:
             continue
-        if isinstance(data, dict) and "lexical_fixture" in data:
-            matches.append(data["lexical_fixture"])
+        for item in data if isinstance(data, list) else [data]:
+            if isinstance(item, dict) and "lexical_fixture" in item:
+                matches.append(item["lexical_fixture"])
     assert len(matches) == 1, result.stdout[-4000:]
     actual = matches[0]
     assert actual["hits"] == actual["literal_hits"] == ["sms_raw:body", "sms_raw:both", "sms_raw:mms"]
