@@ -290,10 +290,6 @@ func RegisterVault(r Registrar, cfg Config) func() {
 	r.RegisterActivityWithOptions(placeCellVault, activity.RegisterOptions{Name: "cell_vault_placement"})
 	session := &analysisSession{target: cfg.Surreal}
 	a := vaultActivities(cfg, session)
-func RegisterVault(r Registrar, cfg Config) {
-	r.RegisterWorkflowWithOptions(cellVaultPlacementFlow, workflow.RegisterOptions{Name: "cell_vault_placement_workflow"})
-	r.RegisterActivityWithOptions(placeCellVault, activity.RegisterOptions{Name: "cell_vault_placement"})
-	a := VaultActivities(cfg)
 	Register(r, a)
 	r.RegisterWorkflowWithOptions(retainedFlow, workflow.RegisterOptions{Name: Names.RetainedWorkflow})
 	r.RegisterActivityWithOptions(a.normalizeRetained, activity.RegisterOptions{Name: Names.RetainedActivity})
