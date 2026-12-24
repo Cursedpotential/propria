@@ -34,6 +34,7 @@ import uuid
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse, Response
@@ -396,6 +397,22 @@ def _export_text(value: Any) -> str:
     return str(value)
 
 
+def _html_message_time(value: Any) -> str:
+    """Present Eastern civil time while preserving the exact stored timestamp."""
+    if not isinstance(value, str) or not value:
+        return "Unknown timestamp"
+    exact = html.escape(value)
+    try:
+        instant = datetime.fromisoformat(value)
+        if instant.tzinfo is None:
+            return exact
+        local = instant.astimezone(ZoneInfo("America/New_York"))
+    except ValueError:
+        return exact
+    display = f"{local:%a} {local.month}/{local.day}/{local.year} {local.hour % 12 or 12}:{local:%M %p}"
+    return f'<time datetime="{exact}">{display}</time>'
+
+
 def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tuple[str, str]:
     snapshot = _read_export(path)
     if format == "json":
@@ -419,7 +436,7 @@ def _download_content(path: Path, format: Literal["html", "csv", "json"]) -> tup
                           and item.get(key) is not None)
         if item.get("raw_record") is not None:
             details += f"<dt>Original raw record</dt><dd>{escape(item['raw_record'])}</dd>"
-        rows.append(f"<article><h2>{escape(name)} · {escape(item.get('date'))}</h2>"
+        rows.append(f"<article><h2>{escape(name)} · {_html_message_time(item.get('date'))}</h2>"
                     f"<p>{escape(item.get('body'))}</p><dl>{details}</dl></article>")
     title = escape(snapshot.get("title"))
     notes = escape(snapshot.get("notes"))

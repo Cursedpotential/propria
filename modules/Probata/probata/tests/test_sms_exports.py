@@ -154,6 +154,7 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
                 assert download.json() == payload
             elif fmt == "html":
                 assert "&lt;b&gt;sample&lt;/b&gt;" in download.text and "<b>sample</b>" not in download.text
+                assert '<time datetime="2026-01-01T00:00:00Z">Wed 12/31/2025 7:00 PM</time>' in download.text
             elif fmt == "csv":
                 assert "sms_raw:second" in download.text
             else:
@@ -164,3 +165,13 @@ def test_exact_source_dedup_and_snapshot_downloads(monkeypatch, tmp_path):
     with pytest.raises(HTTPException) as disagreement:
         sms_export._deduplicate_selection([raw, {**normalized, "source": {"record": "sms_raw:first", "version": "v2"}}])
     assert disagreement.value.status_code == 409
+
+
+
+def test_html_message_time_eastern_weekday_and_precise_source():
+    assert sms_export._html_message_time("2025-08-26T13:27:00.123Z") == (
+        '<time datetime="2025-08-26T13:27:00.123Z">Tue 8/26/2025 9:27 AM</time>'
+    )
+    assert sms_export._html_message_time(None) == "Unknown timestamp"
+    assert sms_export._html_message_time("2025-08-26T09:27:00") == "2025-08-26T09:27:00"
+    assert sms_export._html_message_time("<invalid>") == "&lt;invalid&gt;"
