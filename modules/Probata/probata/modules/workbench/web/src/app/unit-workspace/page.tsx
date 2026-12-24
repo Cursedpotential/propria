@@ -40,7 +40,6 @@ import {
 import { AnalysisGraph } from "./analysis-graph";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
 import { AnalysisTimelineModule } from "./analysis-timeline";
-import { messageTablesHref } from "@/lib/sbv-viewer-link";
 import { GeoModule } from "./geo/geo-module";
 import { AgentChat } from "@/components/agent-chat/agent-chat";
 import { useAgentWorkspaceTools } from "@/lib/agent-workspace-tools";
@@ -485,8 +484,8 @@ function WorkspaceSession({
                     <div className="pw-chat-mount" ref={setExpandedChatHost} />
                   </section>
                 </div>
-              ) : section.id === "viewer" && !messageSourceLinked ? (
-                expanded === "viewer" && <MessageTables container={containerId} />
+              ) : section.id === "viewer" && selection ? (
+                <TanStackMessageViewer selection={selection} />
               ) : section.id === "package" && native.kind === "none" ? (
                 <SourcesView active={expanded === "package"} />
               ) : (
@@ -522,13 +521,6 @@ function WorkspaceSession({
       />
     </div>
   );
-}
-
-/** Reuse complete existing readers and operational panels only in expanded mode; unavailable bindings stay explicit. */
-function MessageTables({ container }: { container?: string }) {
-  const params = useBrowserSearchParams();
-  return <iframe title="Messages" src={messageTablesHref(container, params.get("table"))}
-    style={{ display: "block", width: "100%", height: "calc(100dvh - 9rem)", border: 0 }} />;
 }
 
 function ExpandedModule(
