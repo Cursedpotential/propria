@@ -537,6 +537,7 @@ function WorkspaceSession({
           expanded === "viewer" && messageAiHost && messageAiScope
             ? {
                 target: messageAiHost,
+                scope: messageAiScope,
                 allMessages: messageAiAll,
                 onAllMessages: (value) => {
                   messageAiRunScope.current = null;

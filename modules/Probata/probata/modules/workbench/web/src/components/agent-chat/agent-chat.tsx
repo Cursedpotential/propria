@@ -464,6 +464,7 @@ export function AgentChat({ target, variant, context, tools, onOpenContext, mess
       {messageQuickBar &&
         createPortal(
           <MessageAiQuickBar
+            scope={messageQuickBar.scope}
             allMessages={messageQuickBar.allMessages}
             onAllMessages={messageQuickBar.onAllMessages}
             onOpenChat={messageQuickBar.onOpenChat}
