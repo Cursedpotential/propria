@@ -15,12 +15,12 @@ const { buildSbvViewerUrl } = await import(`data:text/javascript;base64,${Buffer
 const selection = { unit_id: "package-a", occurrence_id: "occurrence-b", version_id: "version-c", generation_id: "generation-d" };
 
 test("carries all four pins and the record into the viewer URL", () => {
-  const url = new URL(buildSbvViewerUrl(selection, 42));
-  assert.equal(url.origin, "http://100.72.169.40:8085");
-  assert.equal(url.pathname, "/");
+  const url = new URL(buildSbvViewerUrl(selection, 42), "https://workbench.example.invalid");
+  assert.equal(url.origin, "https://workbench.example.invalid");
+  assert.equal(url.pathname, "/sbv/");
   for (const [key, value] of Object.entries(selection)) assert.equal(url.searchParams.get(key), value);
   assert.equal(url.searchParams.get("record"), "42");
-  assert.equal(new URL(buildSbvViewerUrl(selection)).searchParams.has("record"), false);
+  assert.equal(new URL(buildSbvViewerUrl(selection), "https://workbench.example.invalid").searchParams.has("record"), false);
 });
 
 test("needs an exact generation and a plain origin", () => {

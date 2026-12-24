@@ -10,21 +10,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
-INT_DOMAIN="${INT_DOMAIN:-}"
-ZONE_FILE="${SCRIPT_DIR}/${INT_DOMAIN}.zone"
-ACME_ZONE_FILE="${SCRIPT_DIR}/zones/_acme-challenge.${INT_DOMAIN}.db"
-CERTS_DIR="${SCRIPT_DIR}/certs"
 ENV_FILE="${SCRIPT_DIR}/.env"
-
-# Technitium runs on alternate ports during parallel run
-TECH_HOST="localhost"
-TECH_PORT="5381"       # HTTP API port
-TECH_DNS_PORT="5353"   # DNS port
-TECH_DOT_PORT="8535"   # DoT port
-
-# CoreDNS (existing) runs on production ports
-CORE_DNS_PORT="53"
-CORE_DOT_PORT="853"
 
 # ── Helpers ────────────────────────────────────────────────────────────────
 log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
@@ -36,6 +22,23 @@ require_env() {
   fi
   # shellcheck disable=SC1090
   set -a; source "${ENV_FILE}"; set +a
+  : "${COREDNS_DOMAIN:?Set COREDNS_DOMAIN in runtime configuration}"
+  : "${COREDNS_ACME_ZONE:?Set COREDNS_ACME_ZONE in runtime configuration}"
+  : "${TECH_HOST:?Set TECH_HOST}"
+  : "${TECH_PORT:?Set TECH_PORT}"
+  : "${TECH_DNS_PORT:?Set TECH_DNS_PORT}"
+  : "${TECH_DOT_PORT:?Set TECH_DOT_PORT}"
+  : "${CORE_DNS_HOST:?Set CORE_DNS_HOST}"
+  : "${CORE_DNS_PORT:?Set CORE_DNS_PORT}"
+  : "${CORE_DOT_PORT:?Set CORE_DOT_PORT}"
+  : "${TECH_PROD_HTTP_PORT:?Set TECH_PROD_HTTP_PORT}"
+  : "${DNS_NETWORK:?Set DNS_NETWORK}"
+  : "${TECH_CONTAINER_HOST:?Set TECH_CONTAINER_HOST for the container healthcheck}"
+  INT_DOMAIN="$COREDNS_DOMAIN"
+  ZONE_FILE="${SCRIPT_DIR}/${INT_DOMAIN}.zone"
+  ACME_ZONE_FILE="${SCRIPT_DIR}/zones/${COREDNS_ACME_ZONE}.db"
+  export INT_DOMAIN CORE_DNS_PORT CORE_DOT_PORT TECH_HOST TECH_CONTAINER_HOST TECH_PROD_HTTP_PORT DNS_NETWORK
+
 
   if [[ -z "${TECHNITIUM_API_KEY:-}" || "${TECHNITIUM_API_KEY}" == "REPLACE_WITH_API_KEY" ]]; then
     log "ERROR: TECHNITIUM_API_KEY not set in ${ENV_FILE}"
@@ -69,7 +72,7 @@ wait_for_technitium() {
 stage_setup() {
   require_env
   log "Stage: setup — deploying Technitium alongside CoreDNS"
-  log "CoreDNS continues running on ports 53/853 — no interruption."
+  log "CoreDNS continues running on configured production DNS ports — no interruption."
 
   mkdir -p "${SCRIPT_DIR}/data"
 
@@ -78,7 +81,7 @@ stage_setup() {
 
   wait_for_technitium
 
-  log "Technitium deployed. Web UI: http://localhost:${TECH_PORT}"
+  log "Technitium deployed. Web UI: http://${TECH_HOST}:${TECH_PORT}"
   log "Next: run './migrate-technitium.sh import' to migrate zone data."
 }
 
@@ -90,7 +93,7 @@ stage_import() {
   # Parse the CoreDNS zone file and create Technitium zones via API
   # Zone 1: ${INT_DOMAIN} (internal)
   log "Creating zone: ${INT_DOMAIN}"
-  tech_api "POST" "zones" "$(cat <<'JSON'
+  tech_api "POST" "zones" "$(cat <<JSON
 {
   "name": "${INT_DOMAIN}",
   "type": "Master",
@@ -101,11 +104,11 @@ stage_import() {
 JSON
 )"
 
-  # Zone 2: _acme-challenge.${INT_DOMAIN} (ACME DNS-01)
-  log "Creating zone: _acme-challenge.${INT_DOMAIN}"
-  tech_api "POST" "zones" "$(cat <<'JSON'
+  # Zone 2: ${COREDNS_ACME_ZONE} (ACME DNS-01)
+  log "Creating zone: ${COREDNS_ACME_ZONE}"
+  tech_api "POST" "zones" "$(cat <<JSON
 {
-  "name": "_acme-challenge.${INT_DOMAIN}",
+  "name": "${COREDNS_ACME_ZONE}",
   "type": "Master",
   "ttl": 60,
   "networks": [],
@@ -178,7 +181,7 @@ JSON
         fi
 
         log "  Adding ACME record: ${name} TXT ${rdata}"
-        tech_api "POST" "zones/_acme-challenge.${INT_DOMAIN}/records" "$(cat <<JSON
+        tech_api "POST" "zones/${COREDNS_ACME_ZONE}/records" "$(cat <<JSON
 {
   "type": "TXT",
   "name": "${name}",
@@ -210,8 +213,9 @@ JSON
 stage_verify() {
   log "Stage: verify — comparing CoreDNS vs Technitium records"
 
-  local core_dns="127.0.0.1"
-  local tech_dns="127.0.0.1"
+  require_env
+  local core_dns="$CORE_DNS_HOST"
+  local tech_dns="$TECH_HOST"
   local all_pass=true
 
   # Test internal zone
@@ -230,8 +234,8 @@ stage_verify() {
 
   # Test ACME zone
   local core_acme tech_acme
-  core_acme=$(dig @${core_dns} -p ${CORE_DNS_PORT} "_acme-challenge.${INT_DOMAIN}" NS +short 2>/dev/null || echo "FAIL")
-  tech_acme=$(dig @${tech_dns} -p ${TECH_DNS_PORT} "_acme-challenge.${INT_DOMAIN}" NS +short 2>/dev/null || echo "FAIL")
+  core_acme=$(dig @${core_dns} -p ${CORE_DNS_PORT} "${COREDNS_ACME_ZONE}" NS +short 2>/dev/null || echo "FAIL")
+  tech_acme=$(dig @${tech_dns} -p ${TECH_DNS_PORT} "${COREDNS_ACME_ZONE}" NS +short 2>/dev/null || echo "FAIL")
 
   if [[ "${core_acme}" == "${tech_acme}" ]]; then
     log "  PASS: ACME zone NS records match"
@@ -241,7 +245,7 @@ stage_verify() {
   fi
 
   # Test DoT
-  if curl -s --insecure "https://localhost:${TECH_DOT_PORT}/" >/dev/null 2>&1; then
+  if curl -s --insecure "https://${TECH_HOST}:${TECH_DOT_PORT}/" >/dev/null 2>&1; then
     log "  PASS: Technitium DoT on port ${TECH_DOT_PORT}"
   else
     log "  WARN: Technitium DoT may need TLS config in web UI"
@@ -258,6 +262,7 @@ stage_verify() {
 
 # ── Stage: cutover ─────────────────────────────────────────────────────────
 stage_cutover() {
+  require_env
   log "Stage: cutover — switching to Technitium on production ports"
 
   # 1. Stop CoreDNS
@@ -266,7 +271,7 @@ stage_cutover() {
   docker rm coredns-public 2>/dev/null || true
 
   # 2. Update Technitium compose to use production ports
-  log "Updating Technitium to production ports (53/853/5380)..."
+  log "Updating Technitium to configured production ports..."
   cat > "${SCRIPT_DIR}/docker-compose.yml" <<'COMPOSE'
 version: "3.8"
 
@@ -281,18 +286,18 @@ services:
       - ./data:/data
       - ./certs:/certs:ro
     ports:
-      - "53:53/udp"
-      - "53:53/tcp"
-      - "853:853/tcp"
-      - "5380:5380/tcp"
+      - "${CORE_DNS_PORT}:${CORE_DNS_PORT}/udp"
+      - "${CORE_DNS_PORT}:${CORE_DNS_PORT}/tcp"
+      - "${CORE_DOT_PORT}:${CORE_DOT_PORT}/tcp"
+      - "${TECH_PROD_HTTP_PORT}:${TECH_PROD_HTTP_PORT}/tcp"
     environment:
-      - TECHNITIUM_HTTP_PORT=5380
-      - TECHNITIUM_DNS_PORT=53
-      - TECHNITIUM_DOT_PORT=853
+      - TECHNITIUM_HTTP_PORT=${TECH_PROD_HTTP_PORT}
+      - TECHNITIUM_DNS_PORT=${CORE_DNS_PORT}
+      - TECHNITIUM_DOT_PORT=${CORE_DOT_PORT}
       - TECHNITIUM_DATA_PATH=/data
     restart: unless-stopped
     healthcheck:
-      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:5380/"]
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://${TECH_CONTAINER_HOST}:${TECH_PROD_HTTP_PORT}/"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -301,19 +306,19 @@ services:
 networks:
   public:
     external: true
-    name: coolify
+    name: ${DNS_NETWORK}
 COMPOSE
 
   # 3. Restart Technitium on production ports
   docker compose -f "${COMPOSE_FILE}" up -d
 
-  wait_for_technitium
+  TECH_PORT="$TECH_PROD_HTTP_PORT" wait_for_technitium
 
   # 4. Verify production ports
   log "Verifying Technitium on production ports..."
   for record in "logto.${INT_DOMAIN}" "workbench.${INT_DOMAIN}"; do
     local result
-    result=$(dig @127.0.0.1 -p 53 "${record}" CNAME +short 2>/dev/null || echo "FAIL")
+    result=$(dig @"${TECH_HOST}" -p "${CORE_DNS_PORT}" "${record}" CNAME +short 2>/dev/null || echo "FAIL")
     if [[ "${result}" != "FAIL" ]]; then
       log "  PASS: ${record} -> ${result}"
     else
@@ -322,12 +327,13 @@ COMPOSE
     fi
   done
 
-  log "Cutover complete. Technitium is now authoritative on ports 53/853/5380."
+  log "Cutover complete. Technitium is now authoritative on configured production DNS ports."
   log "CoreDNS container has been removed. Zone data preserved in ${SCRIPT_DIR}/data/."
 }
 
 # ── Stage: rollback ────────────────────────────────────────────────────────
 stage_rollback() {
+  require_env
   log "Stage: rollback — restoring CoreDNS"
 
   # Stop Technitium
@@ -350,9 +356,9 @@ services:
       - ./zones:/zones
       - ./certs:/certs:ro
     ports:
-      - "53:53/udp"
-      - "53:53/tcp"
-      - "853:853/tcp"
+      - "${CORE_DNS_PORT}:${CORE_DNS_PORT}/udp"
+      - "${CORE_DNS_PORT}:${CORE_DNS_PORT}/tcp"
+      - "${CORE_DOT_PORT}:${CORE_DOT_PORT}/tcp"
     networks:
       - public
     restart: unless-stopped
@@ -366,7 +372,7 @@ services:
 networks:
   public:
     external: true
-    name: coolify
+    name: ${DNS_NETWORK}
 COMPOSE
 
   docker compose -f "${COMPOSE_FILE}" up -d

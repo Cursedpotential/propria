@@ -57,6 +57,7 @@ from app.runtime import (
     runs,
     sentiment,
     source_inspection,
+    service_port_registry,
     source_unit_marks,
     tools,
     upload,
@@ -68,6 +69,7 @@ logger = logging.getLogger("workbench")
 # Order matters only for overlapping paths; it matches the pre-fold main.py exactly.
 WORKBENCH_ROUTERS = (
     health.router,
+    service_port_registry.router,
     analysis.router,
     analysis_timeline.router,
     context_sources.router,

@@ -8,18 +8,26 @@
  */
 import type { ContextSelection } from "./context-reader-client";
 
-/** The tailnet address the viewer is served on today (ovh-app, tool-runtime). */
-export const DEFAULT_SBV_WEB_ORIGIN = "http://100.72.169.40:8085";
-
 export function buildSbvViewerUrl(
   selection: ContextSelection,
   recordOrdinal?: number,
   configuredOrigin?: string
 ): string | null {
   if (!selection.generation_id) return null;
+  const origin = configuredOrigin?.trim();
+  const params = new URLSearchParams({
+    unit_id: selection.unit_id,
+    occurrence_id: selection.occurrence_id,
+    version_id: selection.version_id,
+    generation_id: selection.generation_id,
+  });
+  if (recordOrdinal !== undefined && Number.isSafeInteger(recordOrdinal) && recordOrdinal > 0)
+    params.set("record", String(recordOrdinal));
+  // The existing Workbench static mount is the default route, not a host or port.
+  if (!origin) return `/sbv/?${params}`;
   let destination: URL;
   try {
-    destination = new URL(configuredOrigin?.trim() || DEFAULT_SBV_WEB_ORIGIN);
+    destination = new URL(origin);
   } catch {
     return null;
   }
@@ -33,20 +41,12 @@ export function buildSbvViewerUrl(
     destination.hash
   )
     return null;
-  const params = new URLSearchParams({
-    unit_id: selection.unit_id,
-    occurrence_id: selection.occurrence_id,
-    version_id: selection.version_id,
-    generation_id: selection.generation_id,
-  });
-  if (recordOrdinal !== undefined && Number.isSafeInteger(recordOrdinal) && recordOrdinal > 0)
-    params.set("record", String(recordOrdinal));
   return `${destination.origin}/?${params}`;
 }
 
 /** Keep the owner's Workbench session on this origin when the SBV tab submits a selection. */
 export function openSbvForReview(url: string, selection: ContextSelection, workflowId: string): boolean {
-  const target = new URL(url);
+  const target = new URL(url, window.location.origin);
   const popup = window.open("about:blank", "_blank");
   if (!popup) return false;
   popup.opener = null;
