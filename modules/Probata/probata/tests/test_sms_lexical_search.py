@@ -1,4 +1,5 @@
 """Lexical query contract with a real optional SurrealDB 4.0.1 memory fixture."""
+
 import asyncio
 import json
 import os
@@ -34,11 +35,13 @@ def test_raw_indexed_and_explicit_fallback_query_contract():
 def test_search_backend_checks_live_ready_state(monkeypatch):
     states = ["ready", "started"]
     calls = []
+
     async def sql(*queries):
         calls.append(queries)
         if queries[0].startswith("INFO FOR TABLE"):
             return [{"indexes": {"sms_raw_body_fts": "exists", "sms_raw_parts_fts": "exists"}}]
         return [{"building": {"status": status}} for status in states]
+
     monkeypatch.setattr(sms_routes, "_sql", sql)
     run = lambda table, q, mode: asyncio.run(sms_routes._search_backend(table, q, mode))
     assert run("sms_raw", "word", "standard") == "literal_fallback"
@@ -64,14 +67,16 @@ def test_real_401_index_build_and_mms_explain():
         setup.append(f"DEFINE TABLE {table} SCHEMALESS;")
         if table != "sms_raw":
             setup.append(f"CREATE {table}:fixture SET body='blue fox', parts=[{{ct:'text/plain',text:'blue fox'}}];")
-    setup.extend([
-        "CREATE sms_raw:body SET body='blue fox',date_sort=1,thread_key='one';",
-        "CREATE sms_raw:mms SET parts=[{ct:'text/plain',text:'blue fox'}],date_sort=2,thread_key='one';",
-        "CREATE sms_raw:smil SET parts=[{ct:'application/smil',text:'blue fox'}],date_sort=3,thread_key='one';",
-        "CREATE sms_raw:both SET body='blue fox',parts=[{ct:'text/plain',text:'blue fox'}],date_sort=4,thread_key='one';",
-        "CREATE sms_raw:attachment SET parts=[{ct:'image/jpeg'}],date_sort=5,thread_key='one';",
-        "CREATE sms_raw:other SET body='blue fox',date_sort=6,thread_key='two';",
-    ])
+    setup.extend(
+        [
+            "CREATE sms_raw:body SET body='blue fox',date_sort=1,thread_key='one';",
+            "CREATE sms_raw:mms SET parts=[{ct:'text/plain',text:'blue fox'}],date_sort=2,thread_key='one';",
+            "CREATE sms_raw:smil SET parts=[{ct:'application/smil',text:'blue fox'}],date_sort=3,thread_key='one';",
+            "CREATE sms_raw:both SET body='blue fox',parts=[{ct:'text/plain',text:'blue fox'}],date_sort=4,thread_key='one';",
+            "CREATE sms_raw:attachment SET parts=[{ct:'image/jpeg'}],date_sort=5,thread_key='one';",
+            "CREATE sms_raw:other SET body='blue fox',date_sort=6,thread_key='two';",
+        ]
+    )
     for step in manifest["steps"]:
         if step["phase"] == "start":
             for entry in step.get("files", []):
@@ -85,17 +90,35 @@ def test_real_401_index_build_and_mms_explain():
     predicate = sms_routes._message_filters("sms_raw", None, None, "blue fox")[0]
     score = sms_routes._lexical_score("sms_raw", "blue fox", "bm25")
     fallback = sms_routes._message_filters("sms_raw", None, None, "blue fox", indexed=False)[0]
-    setup.extend([
-        f"RETURN {{lexical_fixture: {{hits: (SELECT VALUE id FROM sms_raw WHERE thread_key='one' AND {predicate} ORDER BY id), "
-        f"literal_hits: (SELECT VALUE id FROM sms_raw WHERE thread_key='one' AND {fallback} ORDER BY id), "
-        f"count: (SELECT VALUE count() FROM sms_raw WHERE thread_key='one' AND {predicate} GROUP ALL), "
-        f"ranked: (SELECT id, date_sort, {score} AS lexical_score FROM sms_raw WHERE thread_key='one' AND {predicate} "
-        "ORDER BY lexical_score DESC, date_sort, id LIMIT 2), "
-        f"plan: (SELECT id FROM sms_raw WHERE {predicate} EXPLAIN)}}}};",
-    ])
-    result = subprocess.run([binary, "sql", "--endpoint", "mem://", "--namespace", "synthetic", "--database", "fixture",
-                             "--json", "--hide-welcome"], input="\n".join(setup) + "\n", text=True,
-                            capture_output=True, timeout=180, check=True)
+    setup.extend(
+        [
+            f"RETURN {{lexical_fixture: {{hits: (SELECT VALUE id FROM sms_raw WHERE thread_key='one' AND {predicate} ORDER BY id), "
+            f"literal_hits: (SELECT VALUE id FROM sms_raw WHERE thread_key='one' AND {fallback} ORDER BY id), "
+            f"count: (SELECT VALUE count() FROM sms_raw WHERE thread_key='one' AND {predicate} GROUP ALL), "
+            f"ranked: (SELECT id, date_sort, {score} AS lexical_score FROM sms_raw WHERE thread_key='one' AND {predicate} "
+            "ORDER BY lexical_score DESC, date_sort, id LIMIT 2), "
+            f"plan: (SELECT id FROM sms_raw WHERE {predicate} EXPLAIN)}}}};",
+        ]
+    )
+    result = subprocess.run(
+        [
+            binary,
+            "sql",
+            "--endpoint",
+            "mem://",
+            "--namespace",
+            "synthetic",
+            "--database",
+            "fixture",
+            "--json",
+            "--hide-welcome",
+        ],
+        input="\n".join(setup) + "\n",
+        text=True,
+        capture_output=True,
+        timeout=180,
+        check=True,
+    )
     assert "Parse error" not in result.stdout + result.stderr
     matches = []
     for line in result.stdout.splitlines():
