@@ -47,6 +47,7 @@ import (
 	"time"
 
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
+	"github.com/lowcarbdev/sbv/pkg/smsaddress"
 )
 
 const (
@@ -584,7 +585,7 @@ func recipientIdentities(values []parseonly.Recipient) []string {
 // normalizeParty keeps digits for phone numbers (dropping a NANP leading 1) and
 // a file-name-safe lower-case form for short codes, e-mail senders and names.
 func normalizeParty(value string) string {
-	value = strings.TrimSpace(strings.ToLower(value))
+	value = strings.TrimSpace(strings.ToLower(smsaddress.StripNANPCallerIDPrefix(value)))
 	// "self" is the decoder's name for the phone's owner: present in every
 	// thread, so it says nothing about WHICH thread (seen live 2026-09-20).
 	if value == "" || value == "null" || value == "insert-address-token" || value == "self" {

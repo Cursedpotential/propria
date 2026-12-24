@@ -1,6 +1,10 @@
 package internal
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/lowcarbdev/sbv/pkg/smsaddress"
+)
 
 // normalizePhoneNumber removes all non-numeric characters except leading +
 // and standardizes US phone numbers to include the +1 country code
@@ -9,6 +13,10 @@ func normalizePhoneNumber(phoneNumber string) string {
 	if phoneNumber == "" {
 		return ""
 	}
+
+	// Strip a verified explicit caller-ID dialing prefix before the generic
+	// digit normalization would erase its star. Raw source/H2 remain untouched.
+	phoneNumber = smsaddress.StripNANPCallerIDPrefix(phoneNumber)
 
 	// Check if it starts with +
 	hasPlus := strings.HasPrefix(phoneNumber, "+")

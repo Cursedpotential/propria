@@ -16,10 +16,18 @@ from typing import Any
 _NOT_ADDRESS = {"", "null", "insert-address-token"}
 
 
+def _strip_nanp_caller_id_prefix(address: str) -> str:
+    """Mirror SBV's explicit *67 + complete NANP rule; never infer bare 67."""
+    dial = re.sub(r"[\s().-]", "", address.strip())
+    match = re.fullmatch(r"\*67(?:\+?1)?([2-9][0-9]{2}[2-9][0-9]{6})", dial)
+    return "+1" + match[1] if match else address
+
+
 def normalize(number: str) -> str:
     """normalizePhoneNumber: digits only; +1 for 10 digits and + for 11 starting with 1 when there was no +."""
     if not number:
         return ""
+    number = _strip_nanp_caller_id_prefix(number)
     digits = re.sub(r"[^0-9]", "", number)
     if not digits:
         return ""
@@ -34,7 +42,7 @@ def normalize(number: str) -> str:
 
 def party(address: str) -> str:
     """smsaddress.Party."""
-    t = address.strip().lower()
+    t = _strip_nanp_caller_id_prefix(address).strip().lower()
     if "@" in t:
         return t
     d = re.sub(r"[^0-9]", "", t)

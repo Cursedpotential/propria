@@ -163,10 +163,13 @@ func TestDeriveReportsPartsWithoutPayload(t *testing.T) {
 }
 
 func TestNormalizePartyJoinsNumberSpellings(t *testing.T) {
-	for _, value := range []string{"+1 (810) 555-0101", "18105550101", "810-555-0101"} {
+	for _, value := range []string{"+1 (810) 555-0101", "18105550101", "810-555-0101", "*678105550101", "*6718105550101", "*67 +1 (810) 555-0101"} {
 		if got := normalizeParty(value); got != "8105550101" {
 			t.Fatalf("%q -> %q", value, got)
 		}
+	}
+	if got := normalizeParty("678105550101"); got != "678105550101" {
+		t.Fatalf("bare digit identity was reclassified: %q", got)
 	}
 	if got := normalizeParty("Verizon@vtext.com"); got != "verizon@vtext.com" {
 		t.Fatalf("got %q", got)

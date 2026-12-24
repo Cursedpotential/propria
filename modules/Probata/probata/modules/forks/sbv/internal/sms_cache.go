@@ -73,7 +73,8 @@ type SMSThread struct {
 // names, row shapes), so a cache from an older build is rebuilt instead of reused.
 // 2 (2026-12-03): attachment file name from the part's cl, then name; a non-text/plain part without data is missing.
 // 3 (2026-12-03): each attachment row carries part_index, the position of its part in the message.
-const smsCacheBuild = "3"
+// 4 (2026-12-24): normalize explicit *67 NANP dialing modifiers in derived thread keys; raw attributes/H2 unchanged.
+const smsCacheBuild = "4"
 
 const smsCacheSchema = `PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;
 CREATE TABLE cache_row (

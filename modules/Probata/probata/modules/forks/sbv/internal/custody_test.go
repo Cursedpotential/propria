@@ -131,6 +131,18 @@ func TestHashRecordH2_RawNotNormalized(t *testing.T) {
 	}
 }
 
+// Explicit caller-ID prefix changes derived routing only, never raw evidence.
+func TestCallerIDPrefixDoesNotCollapseRawH2(t *testing.T) {
+	a := []byte(`<sms address="*678105550101" date="1500000000000" type="2" body="fixture" />`)
+	b := []byte(`<sms address="+18105550101" date="1500000000000" type="2" body="fixture" />`)
+	if normalizePhoneNumber("*678105550101") != normalizePhoneNumber("+18105550101") {
+		t.Fatal("caller-ID prefix did not normalize to the same derived number")
+	}
+	if HashRecordH2(a) == HashRecordH2(b) {
+		t.Fatal("raw evidence H2 changed to the normalized identity")
+	}
+}
+
 // --- H3 -----------------------------------------------------------------------
 
 func TestChainH3_DeterministicAndReproducible(t *testing.T) {
