@@ -1,83 +1,30 @@
-// Byline: Claude Code · Sonnet 5.5 · 2026-12-23
-// TanStack DB collection for messages — reactive client-first store on top of
-// TanStack Query. Wraps the imported-messages API so filtering, sorting and
-// selection stay reactive without re-fetching from the server for every change.
-// 140k+ messages in the normalized table make differential dataflow worthwhile.
-"use client";
+import type { ImportedMessage } from "@/lib/imported-client";
 
-import { createCollection } from "@tanstack/react-db";
-import { queryCollectionOptions } from "@tanstack/query-db-collection";
-import { z } from "zod";
-
-import { importedApi, type ImportedMessage } from "@/lib/imported-client";
-
-// ── Zod schema for message records ─────────────────────────────────────────
-export const messageSchema = z.object({
-  id: z.string(),
-  at: z.string().nullable(),
-  body: z.string(),
-  outgoing: z.boolean(),
-  sender: z.object({
-    id: z.string(),
-    label: z.string(),
-    number: z.string().nullable(),
-  }),
-  attachments: z.number(),
-  party: z.enum(["first_party", "third_party", null]),
-  certainty: z.string().nullable(),
-});
-
-export type MessageRecord = z.infer<typeof messageSchema>;
-
-// ── Convert API message to DB record ───────────────────────────────────────
-function toDbRecord(message: ImportedMessage): MessageRecord {
-  return {
-    id: message.id,
-    at: message.at,
-    body: message.body,
-    outgoing: message.outgoing,
-    sender: {
-      id: message.sender.id,
-      label: message.sender.label,
-      number: message.sender.number ?? null,
-    },
-    attachments: message.attachments,
-    party: message.party,
-    certainty: message.certainty,
-  };
+/** Query pages belong to one thread; retain the original API record and its attribution.
+ * Older pages precede newer pages. Duplicate IDs retain the most recent page's record.
+ */
+export function mergeMessagePages(pages: readonly { items: ImportedMessage[] }[]): ImportedMessage[] {
+  const records = new Map<string, ImportedMessage>();
+  for (const page of [...pages].reverse()) {
+    for (const message of page.items) records.set(message.id, message);
+  }
+  return [...records.values()];
 }
 
-// ── Message collection — module-level singleton ────────────────────────────
-// Syncs with TanStack Query for server fetching; provides reactive local
-// queries via useLiveQuery for filtering/sorting 140k+ messages locally.
-export const messageCollection = createCollection(
-  queryCollectionOptions({
-    queryKey: ["db-messages"],
-    queryFn: async () => {
-      // Seed collection is empty; messages are added via addMessages() below
-      // when a conversation is opened. This keeps the collection as a local
-      // reactive cache rather than pre-loading all 140k messages.
-      return [] as MessageRecord[];
-    },
-    getKey: (item) => item.id,
-    schema: messageSchema,
-    syncMode: "on-demand",
-    onInsert: async ({ transaction }) => {
-      // Messages are immutable — no server writes from this collection
-    },
-    onUpdate: async ({ transaction }) => {
-      // Selection state lives in TanStack Store/Form, not DB writes
-    },
-    onDelete: async ({ transaction }) => {
-      // Messages are immutable records
-    },
-  })
-);
-
-/** Add fetched messages to the reactive collection. Call after each Query page load. */
-export function addMessages(messages: ImportedMessage[]) {
-  const records = messages.map(toDbRecord);
-  messageCollection.insert(records);
+/** Only complete table-qualified identities can enter the platform export API.
+ * Imported PG UUIDs do not prove a corresponding raw-table identity.
+ */
+export function groupExportIds(ids: readonly string[]): { table: string; ids: string[] }[] {
+  const groups = new Map<string, string[]>();
+  for (const id of ids) {
+    const separator = id.indexOf(":");
+    if (separator <= 0 || separator === id.length - 1) {
+      throw new Error("This imported record does not expose a raw message-table ID. Select the original row in Message tables to export it.");
+    }
+    const table = id.slice(0, separator);
+    const group = groups.get(table) ?? [];
+    if (!group.includes(id)) group.push(id);
+    groups.set(table, group);
+  }
+  return [...groups].map(([table, ids]) => ({ table, ids }));
 }
-
-export type { MessageDisplayRow } from "@/hooks/use-preview-messages";

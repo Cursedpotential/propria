@@ -18,9 +18,7 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { createStore, useStore } from "@tanstack/store";
-import { useForm } from "@tanstack/react-form";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { ConversationToolbar } from "@/components/conversations/conversation-actions";
@@ -33,77 +31,52 @@ import { Empty, ErrorBox, LoadMore, Loading } from "@/components/mobile/mobile-u
 import { MessageBubble } from "@/components/sbv/message-bubble";
 import { Button } from "@/components/ui/button";
 import { importedApi, type ImportedSource } from "@/lib/imported-client";
-import { addMessages, messageCollection } from "@/lib/message-collection";
+import { mergeMessagePages, groupExportIds } from "@/lib/message-collection";
 import { createSmsExport } from "@/lib/platform-workbench-api";
 import { useBrowserSearchParams } from "@/lib/router-compat";
-import { cn } from "@/lib/utils";
-import { eq } from "@tanstack/db";
-import { useLiveQuery } from "@tanstack/react-db";
 import type { MessageDisplayRow } from "@/hooks/use-preview-messages";
 
 // ── TanStack Store: shared print-selection state across message rows ──────
-export const printSelectionStore = createStore<Set<string>>(new Set());
-
-// ── TanStack Table column helper ──────────────────────────────────────────
 const columnHelper = createColumnHelper<MessageDisplayRow>();
 
-const COLUMNS = [
+const columns = [
   columnHelper.accessor((row) => row.message.message_id, {
     id: "printMark",
     header: () => "Print",
-    cell: ({ getValue, row }) => {
-      const messageId = getValue() as string;
-      const storeSelected = printSelectionStore.getState().has(messageId);
-      return (
-        <label
-          className="flex items-center gap-1 cursor-pointer shrink-0 mt-0.5"
-          onClick={() => togglePrint(messageId)}
-        >
-          <Checkbox
-            checked={storeSelected}
-            onCheckedChange={() => togglePrint(messageId)}
-            className="size-5 shrink-0"
-            aria-label={`Mark message for printing`}
-            data-testid={`message-print-checkbox-${messageId}`}
-            data-print-selected={storeSelected}
-          />
-        </label>
-      );
-    },
+    cell: ({ row }) => (
+      <Checkbox
+        checked={row.getIsSelected()}
+        onCheckedChange={(checked) => row.toggleSelected(checked === true)}
+        aria-label="Mark message for printing"
+        data-testid={`message-print-checkbox-${row.original.message.message_id}`}
+        data-print-selected={row.getIsSelected()}
+      />
+    ),
   }),
-  columnHelper.accessor((row) => row, {
+  columnHelper.display({
     id: "bubble",
     header: () => "Message",
-    cell: ({ getValue }) => {
-      const displayRow = getValue() as MessageDisplayRow;
-      return (
-        <MessageBubble
-          key={displayRow.message.message_id}
-          row={displayRow}
-          previewHandle=""
-          mode="LIVE"
-          showSenderLabel={displayRow.direction !== "out"}
-          highlighted={false}
-        />
-      );
-    },
+    cell: ({ row }) => (
+      <MessageBubble
+        row={row.original}
+        previewHandle=""
+        mode="LIVE"
+        showSenderLabel={row.original.direction !== "out"}
+        highlighted={false}
+      />
+    ),
   }),
-  columnHelper.accessor((row) => {
-    const r = row.original;
-    if (r.direction === "out") return "You";
-    return r.senderName ?? "Other";
-  }, {
+  columnHelper.accessor((row) => row.direction === "out" ? "You" : row.senderName, {
     id: "sender",
     header: () => "Sender",
-    cell: ({ getValue }) => (
-      <span className="text-xs text-pw-text-muted shrink-0 whitespace-nowrap mt-0.5">
-        {getValue() as string}
+    cell: ({ row, getValue }) => (
+      <span className="text-xs text-pw-text-muted">
+        {getValue()}{row.original.senderAddress ? ` · ${row.original.senderAddress}` : ""}
       </span>
     ),
   }),
 ];
 
-// ── SOURCE PICKER ──────────────────────────────────────────────────────────
 const SOURCE_COLUMNS: ImportedColumn<ImportedSource>[] = [
   { id: "file", title: "File", width: 220, grow: 1, phone: true, text: (s) => s.file_name },
   { id: "status", title: "Status", width: 140, phone: true, text: (s) => statusLabel(s.status), sort: (s) => s.status },
@@ -197,227 +170,96 @@ function Messages({ threadId }: { threadId: string }) {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.older_cursor ?? undefined,
   });
-  const messages = useMemo(() => [...(query.data?.pages ?? [])].reverse().flatMap((page) => page.items), [query.data]);
-
-  // TanStack React Form for print-selection state
-  const form = useForm({
-    defaultValues: { selectedIds: [] as string[] },
-  });
-
-  const selectedIds = form.getFieldValue("selectedIds");
-
-  // Sync TanStack React Form state with TanStack Store (shared across rows)
-  const storeSelected = useStore(printSelectionStore);
-  useMemo(() => {
-    if (JSON.stringify([...storeSelected].sort()) !== JSON.stringify([...selectedIds].sort())) {
-      printSelectionStore.setState(new Set(selectedIds));
-    }
-  }, [selectedIds, storeSelected]);
-
-  // Add fetched messages to TanStack DB collection for reactive local queries
-  useEffect(() => {
-    if (messages.length > 0) {
-      addMessages(messages);
-    }
-  }, [messages]);
-
-  // TanStack DB live query: reactive filtering/sorting over the local collection
-  const { data: liveMessages } = useLiveQuery((q) =>
-    q.from({ m: messageCollection }).orderBy(({ m }) => m.at, "desc")
-  );
-
   const displayRows = useMemo(
-    () =>
-      (liveMessages ?? messages.map((message, index) => ({
-        ...toMessageRow(message, index),
-        _index: index,
-      }))).map((message, index) => {
-        const dbMsg = message as MessageRecord & { _index?: number };
-        return {
-          ...toMessageRow(
-            {
-              id: dbMsg.id,
-              at: dbMsg.at,
-              body: dbMsg.body,
-              sender: dbMsg.sender,
-              outgoing: dbMsg.outgoing,
-              attribution: { direction: dbMsg.outgoing ? "sent" : "received" },
-              party: dbMsg.party,
-              attachments: dbMsg.attachments,
-              certainty: dbMsg.certainty,
-            },
-            index
-          ),
-          _index: index,
-        };
-      }),
-    [liveMessages, messages]
+    () => mergeMessagePages(query.data?.pages ?? []).map(toMessageRow),
+    [query.data],
   );
-
-  if (query.isPending) return <Loading />;
-  if (query.isError) return <ErrorBox error={query.error} onRetry={() => void query.refetch()} />;
-
-  // TanStack Table for message rows
+  const [selection, setSelection] = useState<Record<string, boolean>>({});
+  const [exportError, setExportError] = useState("");
+  const selectedIds = Object.keys(selection).filter((id) => selection[id]);
   const table = useReactTable({
     data: displayRows,
-    columns: COLUMNS,
+    columns,
+    getRowId: (row) => row.message.message_id,
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
     getFilteredRowModel: getFilteredRowModel(),
-    state: {
-      sorting: [],
-      columnFilters: [],
-      pagination: { pageIndex: 0, pageSize: displayRows.length },
-    },
-    autoResetPage: false,
-    autoResetSorting: false,
-    autoResetFilters: false,
+    state: { rowSelection: selection },
+    onRowSelectionChange: setSelection,
   });
-
   const rows = table.getRowModel().rows;
-
-  // TanStack Virtual: virtual scroller for the message table
   const parentRef = useRef<HTMLDivElement>(null);
-
-  const rowVirtualizer = useVirtualizer({
+  const virtualizer = useVirtualizer({
     count: rows.length,
-    getScrollElement: useCallback(() => parentRef.current, []),
-    estimateSize: useCallback(() => ESTIMATED_ROW_HEIGHT, []),
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => ESTIMATED_ROW_HEIGHT,
     overscan: 10,
   });
 
-  const totalHeight = rowVirtualizer.getTotalSize();
-  const startIndex = rowVirtualizer.startIndex;
-  const endIndex = rowVirtualizer.endIndex;
-  const virtualItems = rowVirtualizer.getVirtualItems();
-
-  const handleSelectChange = (next: string[]) => {
-    form.setFieldValue("selectedIds", next);
-  };
-
-  const handlePrint = async () => {
-    if (selectedIds.length === 0) return;
+  async function handlePrint() {
+    if (!selectedIds.length) return;
+    setExportError("");
     try {
-      const { export_id } = await createSmsExport("sms_raw", selectedIds, "Selected messages", "");
-      window.open(`/workspace/sms/print/${export_id}`, "_blank");
+      const groups = groupExportIds(selectedIds);
+      const { export_id } = await createSmsExport(
+        groups[0].table, groups[0].ids, "Selected messages", "", undefined, groups,
+      );
+      window.open(`/sms/print/${encodeURIComponent(export_id)}`, "_blank", "noopener,noreferrer");
     } catch (error) {
-      console.error("Export failed:", error);
+      setExportError(error instanceof Error ? error.message : "Export failed");
     }
-  };
+  }
+
+  if (query.isPending) return <Loading />;
+  if (query.isError) return <ErrorBox error={query.error} onRetry={() => void query.refetch()} />;
+  const items = virtualizer.getVirtualItems();
+  const top = items[0]?.start ?? 0;
+  const bottom = items.length ? virtualizer.getTotalSize() - items[items.length - 1].end : 0;
 
   return (
     <div className="space-y-1.5 px-3 py-3" aria-label="Conversation">
       {query.hasNextPage ? (
-        <LoadMore
-          onClick={() => void query.fetchNextPage()}
-          loading={query.isFetchingNextPage}
-          label="Load earlier messages"
-        />
-      ) : (
-        <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>
-      )}
-
-      <div
-        ref={parentRef}
-        className="overflow-auto border border-pw-border-subtle rounded-pw-control"
-        style={{ height: "600px", position: "relative" }}
-      >
-        <div
-          style={{
-            height: totalHeight,
-            width: "100%",
-            position: "relative",
-          }}
-        >
-          <table className="w-full text-left border-collapse">
-            <thead>
-              {table.getHeaderGroups().map((headerGroup) => (
-                <tr key={headerGroup.id}>
-                  {headerGroup.headers.map((header) => (
-                    <th
-                      key={header.id}
-                      className="px-2 py-1 text-xs text-pw-text-muted border-b border-pw-border-subtle bg-pw-surface/50 sticky top-0 z-10"
-                      style={{ position: "sticky", top: 0 }}
-                      colSpan={header.colSpan}
-                    >
-                      {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
-                    </th>
+        <LoadMore onClick={() => void query.fetchNextPage()} loading={query.isFetchingNextPage}
+          label="Load earlier messages" />
+      ) : <p className="py-2 text-center text-xs text-pw-text-muted">Start of this conversation</p>}
+      <div ref={parentRef} className="h-[600px] overflow-auto rounded-pw-control border border-pw-border-subtle">
+        <table className="w-full border-collapse text-left">
+          <thead className="sticky top-0 z-10 bg-pw-surface">
+            {table.getHeaderGroups().map((group) => (
+              <tr key={group.id}>
+                {group.headers.map((header) => (
+                  <th key={header.id} colSpan={header.colSpan} className="px-2 py-1 text-xs text-pw-text-muted">
+                    {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
+                  </th>
+                ))}
+              </tr>
+            ))}
+          </thead>
+          <tbody>
+            {top > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: top }} /></tr>}
+            {items.map((item) => {
+              const row = rows[item.index];
+              return (
+                <tr key={row.id} data-index={item.index} ref={virtualizer.measureElement}
+                  className="border-b border-pw-border-subtle">
+                  {row.getVisibleCells().map((cell) => (
+                    <td key={cell.id} className="px-2 py-1 align-top">
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
                   ))}
                 </tr>
-              ))}
-            </thead>
-            <tbody>
-              {virtualItems.map((virtualItem) => {
-                const row = rows[virtualItem.index];
-                const message = row.original;
-                const isPrintSelected = selectedIds.includes(message.message.message_id);
-                return (
-                  <tr
-                    key={message.message.message_id}
-                    className={cn(
-                      "border-b border-pw-border-subtle hover:bg-pw-surface-hover",
-                      isPrintSelected && "bg-pw-accent-fill/5 ring-1 ring-pw-accent/20"
-                    )}
-                    style={{
-                      position: "absolute",
-                      top: 0,
-                      left: 0,
-                      width: "100%",
-                      height: virtualItem.size,
-                      transform: `translateY(${virtualItem.start}px)`,
-                    }}
-                  >
-                    <td className="px-2 py-1">
-                      <label
-                        className="flex items-center gap-1 cursor-pointer shrink-0 mt-0.5"
-                        onClick={() => {
-                          const next = isPrintSelected
-                            ? selectedIds.filter((id) => id !== message.message.message_id)
-                            : [...selectedIds, message.message.message_id];
-                          handleSelectChange(next);
-                        }}
-                      >
-                        <Checkbox
-                          checked={isPrintSelected}
-                          onCheckedChange={(value) => {
-                            const next =
-                              value === true
-                                ? [...selectedIds, message.message.message_id]
-                                : selectedIds.filter((id) => id !== message.message.message_id);
-                            handleSelectChange(next);
-                          }}
-                          className="size-5 shrink-0"
-                          aria-label={`Mark message ${message.index + 1} for printing`}
-                          data-testid={`message-print-checkbox-${message.message.message_id}`}
-                          data-print-selected={isPrintSelected}
-                        />
-                      </label>
-                    </td>
-                    <td className="px-2 py-1 min-w-0">
-                      <div className="flex items-start gap-2">
-                        {flexRender(row.getValue("bubble"), row.getContext())}
-                      </div>
-                    </td>
-                    <td className="px-2 py-1 text-xs text-pw-text-muted shrink-0 whitespace-nowrap mt-0.5">
-                      {message.original.direction === "out" ? "You" : message.original.senderName ?? "Other"}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+              );
+            })}
+            {bottom > 0 && <tr aria-hidden="true"><td colSpan={columns.length} style={{ height: bottom }} /></tr>}
+          </tbody>
+        </table>
       </div>
-
+      {exportError && <p role="alert" className="text-sm">{exportError} <a className="underline" href="/workspace?view=messages">Open message tables</a>.</p>}
       {selectedIds.length > 0 && (
-        <div className="mt-3 flex items-center gap-2 rounded-pw-control border p-2">
+        <div className="flex items-center gap-2 rounded-pw-control border p-2">
           <span className="text-xs font-semibold">{selectedIds.length} selected for print</span>
-          <Button type="button" variant="outline" size="sm" onClick={() => handleSelectChange([])}>
-            Clear
-          </Button>
-          <Button type="button" variant="default" size="sm" onClick={handlePrint}>
-            Print {selectedIds.length}
-          </Button>
+          <Button type="button" variant="outline" size="sm" onClick={() => setSelection({})}>Clear</Button>
+          <Button type="button" variant="default" size="sm" onClick={() => void handlePrint()}>Print {selectedIds.length}</Button>
         </div>
       )}
     </div>
@@ -477,7 +319,7 @@ export default function ConversationsPage() {
                 Extractions
               </Button>
             </div>
-            {view === "messages" ? <Messages threadId={threadId} /> : <ExtractionsView threadId={threadId} />}
+            {view === "messages" ? <Messages key={threadId} threadId={threadId} /> : <ExtractionsView threadId={threadId} />}
           </>
         ) : (
           <Empty>Open a conversation to read it and see what the extractors found.</Empty>
