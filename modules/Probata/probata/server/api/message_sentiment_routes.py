@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import os
 from datetime import timedelta
-from typing import Annotated
+from typing import Annotated, Literal
+from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.concurrency import run_in_threadpool
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
 from temporalio.exceptions import WorkflowAlreadyStartedError
 
@@ -20,6 +21,7 @@ from server.analysis.message_sentiment import (
 )
 from server.analysis.message_stretch_review import stage_message_stretch
 from server.decider import Decider, require_decider
+from server.case_management.service import CaseManagementError
 
 Owner = Annotated[Decider, Depends(require_decider)]
 RunID = Annotated[str, Path(pattern="^" + RUN_PREFIX + r"[0-9a-f]{64}$")]
@@ -33,11 +35,20 @@ class SentimentRun(BaseModel):
     error: str | None = None
 
 
-class StretchReviewInput(BaseModel):
-    comparison_candidate: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+class StretchSourceInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
     source_id: MessageID
     revision: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
     stretch_start: int | None = Field(default=None, ge=1, le=32)
+
+
+class StretchReviewInput(StretchSourceInput):
+    comparison_candidate: Annotated[str, Field(pattern=r"^[0-9a-f]{64}$")]
+
+
+class StandaloneStretchReviewInput(StretchSourceInput):
+    matter_id: UUID
+    approve_source_scope: Literal[True]
 
 
 class StretchReviewReceipt(BaseModel):
@@ -64,17 +75,22 @@ async def read_run(run_id: RunID, _actor: Owner) -> SentimentRun:
 
 
 @router.post("/{run_id}/review", operation_id="stageMessageStretchReview")
-async def stage_review(run_id: RunID, body: StretchReviewInput, actor: Owner) -> StretchReviewReceipt:
+async def stage_review(run_id: RunID, body: StretchReviewInput | StandaloneStretchReviewInput, actor: Owner) -> StretchReviewReceipt:
     if actor.is_test:
         raise HTTPException(403, "The test caller cannot stage reviews of real messages")
     run = await read_run(run_id, actor)
     if not isinstance(run.receipt, DiscourseReceipt):
         raise HTTPException(409, "Complete the initial conversation analysis before staging a stretch")
     try:
+        standalone = isinstance(body, StandaloneStretchReviewInput)
         candidate_id = await run_in_threadpool(
-            stage_message_stretch, run.receipt, body.comparison_candidate, body.source_id, body.revision,
-            stretch_start=body.stretch_start,
+            stage_message_stretch, run.receipt, None if standalone else body.comparison_candidate,
+            body.source_id, body.revision, stretch_start=body.stretch_start,
+            matter_id=body.matter_id if standalone else None,
+            approved_by=(actor.principal or actor.subject) if standalone else None,
         )
+    except CaseManagementError as error:
+        raise HTTPException(error.status_code, error.detail) from None
     except ValueError as error:
         raise HTTPException(409, str(error)) from None
     return StretchReviewReceipt(candidate_id=candidate_id)

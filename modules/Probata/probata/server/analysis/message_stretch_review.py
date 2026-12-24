@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
+from uuid import UUID
 
 from server.analysis.chat_claim_runs import SAVE_CANDIDATES, analysis_connection, key
 from server.analysis.message_discourse import DISCOURSE_RECIPE, DiscourseReceipt, pin_discourse_run
@@ -47,15 +48,25 @@ def _turn_pin(turn: dict) -> dict:
 
 
 def stage_message_stretch(
-    receipt: DiscourseReceipt, claim_id: str, anchor_id: str, revision: str, *, stretch_start: int | None = None,
+    receipt: DiscourseReceipt, claim_id: str | None, anchor_id: str, revision: str, *,
+    stretch_start: int | None = None, matter_id: UUID | None = None, approved_by: str | None = None,
 ) -> str:
-    """Use a vetted comparison anchor to scope one existing workflow result to the same matter."""
-    from server.analysis.claim_assessment import read_assessment
+    """Stage a completed, explicitly scoped stretch without asserting that its description is true."""
+    if (claim_id is None) == (matter_id is None):
+        raise ValueError("Provide a comparison or an explicitly approved matter, not both")
+    standalone = matter_id is not None
+    matter = None
+    if standalone:
+        if not approved_by:
+            raise ValueError("Owner must approve the standalone source scope")
+        from server.case_management.service import get_matter
+
+        matter = str(get_matter(matter_id).id)
 
     if receipt.recipe != DISCOURSE_RECIPE:
         raise ValueError("Start current conversation analysis to stage a review")
     ids = [source.message_id for source in receipt.inputs]
-    if stretch_start is None and anchor_id not in ids:
+    if (standalone or stretch_start is None) and anchor_id not in ids:
         raise ValueError("The cited message is outside this run")
     selected = read_selection(Selection(message_ids=ids))
     if pin_discourse_run(selected, receipt.model, receipt.decision_model, receipt.applied_rule, receipt.providers)["run_id"] != receipt.run_id:
@@ -67,18 +78,24 @@ def stage_message_stretch(
         raise ValueError("This run does not contain one matching stretch")
     stretch = stretches[0]
     stretch_ids = ids[stretch.start - 1:stretch.end]
-    selected_id = anchor_id if stretch_start is None else stretch_ids[0]
-    stage_key = key([receipt.run_id, stretch.start, stretch.end, claim_id])
+    if standalone and anchor_id not in stretch_ids:
+        raise ValueError("The cited message is outside the chosen stretch")
+    selected_id = anchor_id if standalone or stretch_start is None else stretch_ids[0]
+    scope_key = ["owner-selected-matter", matter, selected_id] if standalone else [claim_id]
+    stage_key = key([receipt.run_id, stretch.start, stretch.end, *scope_key])
     run = record_id("processing_run", stage_key)
     stamp = datetime_value(datetime.now(UTC))
     with analysis_connection() as db:
-        assessment = read_assessment(db, claim_id)
-        if not assessment or not any(message["source_id"] == anchor_id and message["revision"] == revision
-                                     and message["thread_id"] == receipt.thread_id
-                                     for message in assessment["messages"]):
-            raise ValueError("The source conversation does not match a pinned message in this comparison")
-        matter = db.query("SELECT VALUE matter_ref FROM ONLY $record",
-                          {"record": record_id("analysis_candidate", claim_id)}).first()
+        if not standalone:
+            from server.analysis.claim_assessment import read_assessment
+
+            assessment = read_assessment(db, claim_id)
+            if not assessment or not any(message["source_id"] == anchor_id and message["revision"] == revision
+                                         and message["thread_id"] == receipt.thread_id
+                                         for message in assessment["messages"]):
+                raise ValueError("The source conversation does not match a pinned message in this comparison")
+            matter = db.query("SELECT VALUE matter_ref FROM ONLY $record",
+                              {"record": record_id("analysis_candidate", claim_id)}).first()
         turns = _read_turns(db, stretch_ids)
         original = {row["message_id"]: row for row in selected}
         if (not matter or [turn["source_id"] for turn in turns] != stretch_ids or len(turns) < 2
@@ -88,7 +105,7 @@ def stage_message_stretch(
                        or turn["raw_id"] != original[turn["source_id"]]["raw_id"]
                        or turn.get("source_version") != original[turn["source_id"]].get("source_version")
                        for turn in turns)
-                or (stretch_start is None and not any(turn["source_id"] == anchor_id and turn["revision"] == revision
+                or ((standalone or stretch_start is None) and not any(turn["source_id"] == anchor_id and turn["revision"] == revision
                                                       for turn in turns))):
             raise ValueError("The saved stretch changed while reopening its input turns")
         pins = [_turn_pin(turn) for turn in turns]
@@ -110,17 +127,22 @@ def stage_message_stretch(
             "statement": stretch.description, "exact_text": turns[stretch_ids.index(selected_id)]["body"],
             "status": "pending", "anchors": anchors,
             "payload": {"message_pins": pins, "thread_id": receipt.thread_id, "selected_id": selected_id,
-                        "analysis": stretch.model_dump(), "comparison_candidate": claim_id,
+                        "analysis": stretch.model_dump(),
                         "recipe": receipt.recipe, "segmentation_model": receipt.model,
                         "decision_model": receipt.decision_model, "input_cutoff": receipt.cutoff},
             "provenance": {"origin": "ai_proposal", "author": receipt.model, "model_name": receipt.decision_model,
                            "recipe_version": receipt.recipe, "run": receipt.run_id},
         }
+        if standalone:
+            content["payload"]["scope_approval"] = {"matter_id": matter, "approved_by": approved_by,
+                                                     "selection_run": receipt.run_id}
+        else:
+            content["payload"]["comparison_candidate"] = claim_id
         _checked_query(db, SAVE_CANDIDATES, {"run": run, "receipt": run_content, "message_pins": pins,
                      "candidates": [{"id": record_id("analysis_candidate", stage_key), "content": content}]})
         stored = db.query("SELECT payload FROM ONLY $candidate", {"candidate": record_id("analysis_candidate", stage_key)}).first()
         if not stored or any(stored["payload"].get(field) != value for field, value in content["payload"].items()):
-            raise ValueError("This stretch is already staged with a different comparison message")
+            raise ValueError("This stretch is already staged with different source scope or anchor")
     return stage_key
 
 
