@@ -1,6 +1,6 @@
 # Reviewed single-function rollout handoff: explicit *67 dialing
 
-Status: **ready for operator review; not applied to the live database**.
+Status: **completed on live Analysis SurrealDB 4.0.1 at 21:53:22 UTC; independently verified**.
 Target: the existing Analysis SurrealDB schema, using the configured
 `analysis/main` target and owner-controlled SurrealKit connection. Source:
 `2ff4065e1`, canonical file
@@ -135,9 +135,37 @@ frozen artifact were executed against official SurrealDB 4.0.1 embedded
 memory: all six assertions passed, including rollback exact definition and
 synthetic literals. No production execution was attempted.
 
-**Pending production review.** Start this exact manifest only after the
+**Production ordering requirement.** Start this exact manifest only after the
 lexical rollout completes all eight native full-text indexes and their
 readiness assertions and the deployment owner verifies ordering. The
 subsequent vector rollout must chain from the leaf target above. Do not
 reconcile unrelated live drift, run a broad plan, or execute a whole-file
 definition overwrite.
+
+## Production receipt (2026-12-24 21:53 UTC)
+
+The owner-approved exact manifest was staged in the existing platform API
+container with the verified SurrealKit 1.0.0-rc.3 binary. The lexical
+predecessor's final manifest `e01e70bbfc9a31bfa84f3c7a1f59ced4978a08409cb994b6e4dacf46faa2ca52`
+was copied with all eight digest-verified frozen files. Its ledger and index
+readiness had completed at 21:52:05.353826813Z; an independent status read
+confirmed all 24 lexical start steps and compatibility level 4. The leaf's
+source hash matched the lexical target; its original approved manifest and
+frozen SQL hashes were unchanged and passed targeted lint again.
+
+- Live leaf precondition: exact old definition equality and 14-value synthetic
+  vector both returned true independently. No prior leaf ledger record existed.
+- `rollout start` exited 0 with all five start steps completed. The only
+  forward schema statement was the frozen `fn::sbr_party` overwrite.
+- Standalone live readback of the new definition and 14-value vector both
+  returned true, after the start step had committed.
+- `rollout complete` exited 0. Final ledger status was `completed` at
+  **2026-12-24T21:53:22.699548552Z** (start 21:52:52.014241116Z), with all
+  five expected completed steps, target hash `0233e32d6cd473dafbd9f03379b6bef9e0cc62cc0103bfa4c6d0459c2b3f47f7`.
+- Existing platform API container remained running/healthy on independent
+  Docker health readback. No broader schema sync, raw record mutation,
+  backfill, or case-data reads were performed; no rollback was needed.
+
+The next vector rollout must chain from this exact completed leaf. Worker
+binary deployment and any authorized processing/replay remain distinct
+operations; this receipt establishes the database function is ready.
