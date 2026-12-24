@@ -1,0 +1,1 @@
+DEFINE INDEX IF NOT EXISTS sms_raw_parts_fts ON sms_raw FIELDS parts.text FULLTEXT ANALYZER case_text BM25(1.2,0.75) CONCURRENTLY;

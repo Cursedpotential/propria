@@ -6,58 +6,588 @@ compatibility = "phased"
 renames = []
 
 [[steps]]
-id = "build_textnow_raw_fulltext"
+id = "build_textnow_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/textnow_raw.surql"
-hash = "9fd13832e40c542fed860d04241b8385b9de2dce3a520075108552cbb1a3f970"
+hash = "b846e8b111352d295dfc077b4f1f086b188a779216766d78e66cb589c410026b"
 
 [[steps]]
-id = "build_google_voice_raw_fulltext"
+id = "wait_textnow_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw;
+IF $state.building.status != 'ready' { THROW 'Index textnow_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_textnow_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX textnow_raw_body_fts ON textnow_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_google_voice_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/google_voice_raw.surql"
-hash = "03ed11dafde63d0e8a3896562dfd2849fb903efaea9499e77055aaf249faed39"
+hash = "898eaa5deda6a180ab6da3855ef3a11ef9ad117cc921b14a681455b46c3a5394"
 
 [[steps]]
-id = "build_katrina_sms_raw_fulltext"
+id = "wait_google_voice_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw;
+IF $state.building.status != 'ready' { THROW 'Index google_voice_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_google_voice_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX google_voice_raw_body_fts ON google_voice_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_katrina_sms_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/katrina_sms_raw.surql"
-hash = "9e822f05b5d3fc94e9abb05ae65079c1de6f1151e536a42364ed1a871d3ad7bd"
+hash = "4f29491ec41fdc29be5c70bf41a8513d5c6eff0c9d527f55e7b3bfd5ecd4c486"
 
 [[steps]]
-id = "build_sms_raw_fulltext"
+id = "wait_katrina_sms_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { THROW 'Index katrina_sms_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_katrina_sms_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX katrina_sms_raw_body_fts ON katrina_sms_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_katrina_sms_raw_parts_fts"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/katrina_sms_raw_parts_fts.surql"
+hash = "c50df93862471ecb2bbf75dfedb0f96f2fede8b466c7afdc95c9df3cc93d10e1"
+
+[[steps]]
+id = "wait_katrina_sms_raw_parts_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw;
+IF $state.building.status != 'ready' { THROW 'Index katrina_sms_raw_parts_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_katrina_sms_raw_parts_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX katrina_sms_raw_parts_fts ON katrina_sms_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_sms_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/sms_raw.surql"
-hash = "e657cca8ba004a3d57cba4702b580a553bc0477e1614bbd1d6095f5a97af9ae9"
+hash = "aa3ca8315bd06e1b5872178f2526e5d42805e85243b622530e2e1c249013c959"
 
 [[steps]]
-id = "build_imessage_raw_fulltext"
+id = "wait_sms_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw;
+IF $state.building.status != 'ready' { THROW 'Index sms_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_sms_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX sms_raw_body_fts ON sms_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_sms_raw_parts_fts"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/sms_raw_parts_fts.surql"
+hash = "b3660c36ecf6d5d42dd0a32c45ed153d6ec17313be63e0a64459d0fce97f5340"
+
+[[steps]]
+id = "wait_sms_raw_parts_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw;
+IF $state.building.status != 'ready' { THROW 'Index sms_raw_parts_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_sms_raw_parts_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX sms_raw_parts_fts ON sms_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_imessage_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/imessage_raw.surql"
-hash = "010150cab6de7577ee36bbc50621a5ec6a7e2aeabe3bc6428f7d6a6d88c1e4e3"
+hash = "9c33851be61843975a64043c4afb442b29ed429575c449a5275cf35256ad59c5"
 
 [[steps]]
-id = "build_facebook_raw_fulltext"
+id = "wait_imessage_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw;
+IF $state.building.status != 'ready' { THROW 'Index imessage_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_imessage_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX imessage_raw_body_fts ON imessage_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
+
+[[steps]]
+id = "build_facebook_raw_body_fts"
 phase = "start"
 kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/facebook_raw.surql"
-hash = "a5b4ea4f803746ed44ea6082b843f469ac4b50753b5937faa9c2c3d4cbfda4fd"
+hash = "7be1d47ac4874183a219f335adfb3e5d55361b17387206a9eebd8f4af7b8c493"
+
+[[steps]]
+id = "wait_facebook_raw_body_fts"
+phase = "start"
+kind = "run_sql"
+sql = '''
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 1s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 2s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 4s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 8s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { SLEEP 15s; };
+LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw;
+IF $state.building.status != 'ready' { THROW 'Index facebook_raw_body_fts did not become ready; inspect status before resuming' };
+'''
+
+[[steps]]
+id = "verify_facebook_raw_body_fts"
+phase = "start"
+kind = "assert_sql"
+sql = "LET $state = INFO FOR INDEX facebook_raw_body_fts ON facebook_raw; RETURN $state.building.status = 'ready';"
+expect = "true"
 
 [[steps]]
 id = "rollback_expand_schema"
