@@ -140,13 +140,13 @@ test("the container wiki is generated from the manifest and invents nothing", ()
 
 test("the manifest and member status text follow the spec", () => {
   const strings = load("../src/components/intake/intake-strings.ts");
-  assert.equal(strings.manifestText("credential_missing"), "Mark saved in catalog. Manifest not written: B2 write credential missing.");
+  assert.equal(strings.manifestText("credential_missing"), "Mark saved. Manifest needs storage access.");
   assert.equal(strings.manifestText("pending"), "Writing manifest…");
   assert.equal(strings.manifestText("written", 4), "Manifest rev 4");
   assert.equal(strings.manifestText("failed", undefined, "quota"), "Manifest write failed: quota");
   assert.equal(strings.noRouteText("kakao_html"), "No route for kakao_html");
   assert.equal(strings.S.memberChanged, "changed since mark");
-  assert.equal(strings.S.memberMissing, "missing from B2");
+  assert.equal(strings.S.memberMissing, "original unavailable");
 });
 
 test("no component on this surface offers a format picker or a move, rename, delete or split control", () => {
@@ -165,7 +165,7 @@ test("the Sources card mounts the native Sources module and the old picker, unit
   for (const gone of ["../src/components/units/vault-unit-picker.tsx", "../src/components/units/logical-unit-browser.tsx", "../src/components/intake/intake-source-package.tsx", "../src/app/datasets/page.tsx"]) assert.throws(() => text(gone), /ENOENT/);
   const page = text("../src/app/unit-workspace/page.tsx");
   // The approved workspace shell retains the operational panels in expansion and uses read-only overview summaries.
-  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesScreen />") && !page.includes("IntakeCompactCard"));
+  assert.ok(page.includes("<UnitProcessProgress />") && page.includes("<SourcesScreen active={active} />") && !page.includes("IntakeCompactCard"));
   const progress = text("../src/components/units/unit-process-progress.tsx");
   assert.ok(progress.includes("PackageProcessPanel") && progress.includes("readOnly"));
 });

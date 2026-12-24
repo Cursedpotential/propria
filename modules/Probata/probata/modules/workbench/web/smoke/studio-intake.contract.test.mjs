@@ -136,7 +136,7 @@ test("findings and scan summaries keep the kit's wording; missing parts list can
 
 test("the card's Intake mode is Workbench components, not an iframe or a second app", () => {
   const page = text("../src/app/unit-workspace/page.tsx");
-  assert.match(page, /<SourcesScreen \/>/, "the expanded card is the one Sources screen (plan regions A to E)");
+  assert.match(page, /<SourcesScreen active=\{active\} \/>/, "the expanded card is the one Sources screen (plan regions A to E)");
   assert.doesNotMatch(page, /<iframe/);
   assert.match(page, /useSourcesLive\(active\)/, "the retained Sources module streams only while active");
   assert.match(page, /<SourcesView active=\{expanded === "package"\}/, "only the visible Sources panel enables its live stream");
@@ -194,7 +194,9 @@ test("a package from any selected file or folder: locate, expand, package types;
   assert.match(screen, /onToggleExpanded=\{toggle\}/, "the folder tree expands independently of preview");
   assert.match(screen, /<PackageMembership\b/, "selected items appear in the package membership panel");
   assert.doesNotMatch(screen, /AssemblyPane|AssemblyBrowser|useStudioAssembly/, "the source tree is the single Browse picker");
-  assert.match(screen, /selection=\{\{/, "Browse rows use the Dremio tree selection controls");
+  assert.match(screen, /<ResourceTree\b[\s\S]*?onToggleExpanded=\{toggle\}/, "folder tree retains independent navigation");
+  assert.match(screen, /<FolderFiles\b[\s\S]*?actions=\{actions\}/, "folder listing receives shared package selection actions");
+  assert.match(screen, /type="checkbox"[\s\S]*?checked=\{!!parent \|\| actions\.direct\(item\)\}[\s\S]*?onChange=\{\(event\) => actions\.pick\(item, event\.target\.checked\)\}/, "file and folder rows reflect and update package membership");
   const placement = text("../src/components/sources/create-blocks.tsx");
   assert.match(placement, /proposalApi.prepareApply\(/, "Review freezes the complete selected membership");
   assert.match(text("../src/components/sources/apply-placement.ts"), /cellOperations.apply\(/, "Apply places those reviewed pins");

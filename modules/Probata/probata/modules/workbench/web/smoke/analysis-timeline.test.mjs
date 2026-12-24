@@ -26,12 +26,22 @@ test("filters and window survive in the URL without dropping other workspace pin
   assert.deepEqual([state.from, state.to, state.axis, state.review], ["2025-03-01", "2025-04-01", "said", ["reviewed", "candidate"]]);
   const cleared = new URL(timeline.timelineStateHref(next, { from: "", axis: "occurred" }), "https://test.invalid").searchParams;
   assert.equal(cleared.get("tl_from"), null);
-  assert.equal(cleared.get("tl_axis"), null);
+  assert.equal(cleared.get("tl_axis"), "occurred");
+  assert.equal(timeline.readTimelineState(cleared).axis, "occurred");
+  assert.equal(cleared.get("container"), "c-1");
 });
 
-test("malformed URL values are dropped, not guessed", () => {
-  const state = timeline.readTimelineState(new URLSearchParams("tl_from=March&tl_review=kept,reviewed&tl_axis=recorded&tl_subject=Katrina%20Kinzel"));
-  assert.deepEqual([state.from, state.review, state.axis, state.subject], ["", ["reviewed"], "occurred", ""]);
+test("malformed date, enumerated filters and axis are dropped while typed person input is preserved", () => {
+  const state = timeline.readTimelineState(new URLSearchParams("tl_from=March&tl_review=kept,reviewed&tl_axis=recorded&tl_subject=Example%20Person"));
+  assert.deepEqual([state.from, state.review, state.axis, state.subject], ["", ["reviewed"], "occurred", "Example Person"]);
+  // TASK-316: keep typed input exactly (including a quoted UUID); /api/timeline validates the person key.
+  const subject = "person:⟨12345678-1234-1234-1234-123456789abc⟩";
+  const href = timeline.timelineStateHref(new URLSearchParams("container=c-1"), { subject, axis: "discovered" });
+  const reopened = timeline.readTimelineState(new URL(href, "https://test.invalid").searchParams);
+  assert.equal(reopened.subject, subject);
+  assert.equal(reopened.axis, "discovered");
+  assert.equal(timeline.timelineQuery("places", reopened).get("subject"), subject);
+  assert.equal(timeline.timelineQuery("claims", reopened).get("axis"), "discovered");
 });
 
 test("the API query carries the window, axis and filters; the undated view carries no window", () => {

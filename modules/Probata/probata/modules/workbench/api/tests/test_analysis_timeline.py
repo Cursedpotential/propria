@@ -147,6 +147,16 @@ def test_undated_view_never_dates_an_item(stub):
     assert response.json()["window"]["applies"] is False and response.json()["kind"] == "claims"
 
 
+def test_place_subject_preserves_typed_uuid_and_rejects_display_name():
+    identifier = "12345678-1234-1234-1234-123456789abc"
+    for subject in (identifier, f"person:`{identifier}`", f"person:⟨{identifier}⟩"):
+        request = service.build_request(view="places", subject=subject)
+        assert request.subject == identifier
+    with pytest.raises(service.TimelineError) as exc:
+        service.build_request(view="places", subject="Example Person")
+    assert exc.value.status_code == 422
+
+
 def test_place_lanes_bind_the_subject_and_keep_basis_meaning(stub):
     assert _client().get("/api/timeline", params={"view": "places"}).status_code == 422
     stub["store"] = StubStore(rows=[{"id": "timeline_entry:1", "lane": "believed", "start": "2025-03-02T15:00:00Z", "basis": "claim:k1",

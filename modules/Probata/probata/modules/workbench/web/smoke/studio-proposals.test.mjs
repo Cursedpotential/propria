@@ -254,8 +254,8 @@ test("routes, navigation and the Sources card reach the screen; only the decisio
     new URL("../src/app/unit-workspace/workspace-chrome.tsx", import.meta.url),
     "utf8",
   );
-  assert.match(chrome, /entry\("proposals", Inbox, "Proposals"/);
-  assert.match(chrome, /if \(place === "search" \|\| place === "proposals"\) return `\/\$\{place\}/);
+  assert.match(chrome, /if \(id === "proposals"\) return entry\(id, Inbox, "Proposals"/);
+  assert.match(chrome, /if \(place === "search" \|\| place === "proposals" \|\| place === "sms"\)\s*return `\/\$\{place\}/);
   assert.match(
     readFileSync(
       new URL(
