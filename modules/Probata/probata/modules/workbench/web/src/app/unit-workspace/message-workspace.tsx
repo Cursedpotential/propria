@@ -44,6 +44,10 @@ import {
   messageContactLabel,
   messageDirection,
   loadedSelectionState,
+  parseSearchMode,
+  wantsRelevance,
+  messageSearchSort,
+  messageSearchLabel,
   easternDateBoundary,
   easternDateTime,
   windowOffsets,
@@ -226,6 +230,7 @@ function MessageGrid({
   setPrefs,
   sorting,
   setSorting,
+  ranking,
   inspect,
   scope,
   busy,
@@ -246,6 +251,7 @@ function MessageGrid({
   prefs: Preferences;
   setPrefs: React.Dispatch<React.SetStateAction<Preferences>>;
   sorting: SortingState;
+  ranking: boolean;
   setSorting: React.Dispatch<React.SetStateAction<SortingState>>;
   inspect: (row: Message) => void;
   scope: string;
@@ -398,7 +404,7 @@ function MessageGrid({
       columnVisibility: prefs.visibility,
       columnSizing: prefs.sizing,
       columnPinning: prefs.pinning,
-      sorting,
+      sorting: ranking ? [] : sorting,
     },
     onSortingChange: setSorting,
     columnResizeMode: "onChange",
@@ -409,7 +415,7 @@ function MessageGrid({
   // Non-date sorts preserve their former loaded-window semantics. Date order
   // always comes from the server, so sparse absolute indices remain stable.
   const sortedByIndex = new Map<number, (typeof ordered)[number]>();
-  const localSort = sorting.some((item) => item.id !== "date");
+  const localSort = !ranking && sorting.some((item) => item.id !== "date");
   if (localSort) {
     const grouped = new Map<number, typeof ordered>();
     for (const row of ordered) {
@@ -798,6 +804,9 @@ function Inspector({
         <div className="grid gap-1">
           <strong>Provenance</strong>
           <SourceLinks row={message} />
+          {typeof message.lexical_score === "number" && Number.isFinite(message.lexical_score) && (
+            <p>BM25 lexical score: {message.lexical_score.toFixed(3)}</p>
+          )}
           <p className="break-all">Record: {message.source?.record || message.id}</p>
           {!!message.original_address && <p className="break-all">Original address: {message.original_address}</p>}
           <p className="break-all">Location: {message.source?.location || "Unavailable"}</p>
@@ -1228,7 +1237,13 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
     q: params.get("mw_q") || "",
     from: params.get("mw_from") || "",
     to: params.get("mw_to") || "",
-    mode: params.get("mw_mode") === "fuzzy" ? "fuzzy" : "standard",
+    mode: parseSearchMode(params.get("mw_mode")),
+    order:
+      params.get("mw_order") === "relevance" &&
+      parseSearchMode(params.get("mw_mode")) === "standard" &&
+      !!params.get("mw_q")?.trim()
+        ? "relevance"
+        : "chronological",
     contact: params.get("mw_contact") || "",
     platform: params.get("mw_platform") || "",
     device: params.get("mw_device") || "",
@@ -1291,8 +1306,48 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
     refetchOnWindowFocus: false,
   });
   const threads = conversations.data?.items ?? [];
-  const serverSort: "asc" | "desc" = sorting.find((value) => value.id === "date")?.desc === false ? "asc" : "desc";
-  const scope = JSON.stringify([current?.id, threadScope, filterKey, serverSort]);
+  const chronologicalSort: "asc" | "desc" =
+    sorting.find((value) => value.id === "date")?.desc === false ? "asc" : "desc";
+  const chronologicalFilterKey = JSON.stringify({ ...filter, order: "chronological" });
+  const chronologicalScope = JSON.stringify([current?.id, threadScope, chronologicalFilterKey, chronologicalSort]);
+  const rankedScope = JSON.stringify([current?.id, threadScope, filterKey, "relevance"]);
+  function windowQuery(offset: number, queryScope: string, sort: "asc" | "desc" | "relevance", enabled = true) {
+    return {
+      queryKey: ["message-workspace-page", queryScope, offset],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        messageWorkspaceData.readWindow(
+          {
+            table: current!.id,
+            address: threadScope || undefined,
+            q: filter.q,
+            from: easternDateBoundary(filter.from),
+            to: easternDateBoundary(filter.to, true),
+            mode: filter.mode,
+            contact: filter.contact,
+            platform: effectivePlatform,
+            device: filter.device,
+            direction: filter.direction,
+            sort,
+            offset,
+            limit: WINDOW_SIZE,
+          },
+          signal
+        ),
+      enabled: !!current && enabled,
+      retry: false as const,
+      staleTime: 120_000,
+      gcTime: 600_000,
+      refetchOnWindowFocus: false,
+    };
+  }
+  // Chronological first page is also the real server readiness check. Never
+  // request relevance when the server reports literal fallback instead of BM25.
+  const baseline = useQuery(windowQuery(0, chronologicalScope, chronologicalSort));
+  const serverSort = messageSearchSort(filter, baseline.data?.search_backend, chronologicalSort);
+  const ranking = serverSort === "relevance";
+  const ranked = useQuery(windowQuery(0, rankedScope, "relevance", ranking));
+  const scope = ranking ? rankedScope : chronologicalScope;
+  const first = ranking ? ranked : baseline;
   useEffect(
     () => () => {
       jumpAbort.current?.abort();
@@ -1307,36 +1362,6 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
   }
   const anchor = scrollAnchors.get(scope) ?? 0;
   const range = visible?.scope === scope ? visible : { start: anchor, end: anchor + 20 };
-  function windowQuery(offset: number) {
-    return {
-      queryKey: ["message-workspace-page", scope, offset],
-      queryFn: ({ signal }: { signal: AbortSignal }) =>
-        messageWorkspaceData.readWindow(
-          {
-            table: current!.id,
-            address: threadScope || undefined,
-            q: filter.q,
-            from: easternDateBoundary(filter.from),
-            to: easternDateBoundary(filter.to, true),
-            mode: filter.mode,
-            contact: filter.contact,
-            platform: effectivePlatform,
-            device: filter.device,
-            direction: filter.direction,
-            sort: serverSort,
-            offset,
-            limit: WINDOW_SIZE,
-          },
-          signal
-        ),
-      enabled: !!current,
-      retry: false as const,
-      staleTime: 120_000,
-      gcTime: 600_000,
-      refetchOnWindowFocus: false,
-    };
-  }
-  const first = useQuery(windowQuery(0));
   const total = first.data?.total ?? first.data?.items.length ?? 0;
   const startBlock = Math.floor(range.start / WINDOW_SIZE) * WINDOW_SIZE;
   const endBlock = Math.floor(range.end / WINDOW_SIZE) * WINDOW_SIZE;
@@ -1351,7 +1376,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       .forEach((query) => queryClient.removeQueries({ queryKey: query.queryKey, exact: true, type: "inactive" }));
   }, [queryClient, scope, startBlock, endBlock]);
   const windows = useQueries({
-    queries: otherOffsets.map(windowQuery),
+    queries: otherOffsets.map((offset) => windowQuery(offset, scope, serverSort)),
     combine: (results) => ({
       data: results.map((result) => result.data),
       isFetching: results.some((result) => result.isFetching),
@@ -1374,9 +1399,16 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
     isLoading: first.isLoading,
     isError: first.isError || !!windows.error,
     error: first.error || windows.error,
-    refetch: () => queryClient.invalidateQueries({ queryKey: ["message-workspace-page", scope] }),
+    refetch: () => {
+      void queryClient.invalidateQueries({ queryKey: ["message-workspace-page", scope] });
+      if (ranking) void queryClient.invalidateQueries({ queryKey: ["message-workspace-page", chronologicalScope] });
+    },
   };
   async function jumpToDate(day: string, time: string) {
+    if (ranking) {
+      setJumpNotice("Jump to date/time uses chronological order. Choose Chronological in Advanced filters to jump.");
+      return;
+    }
     const date = easternDateTime(day, time || "00:00");
     if (!date || !current || !total) {
       setJumpNotice("No matching messages to jump to.");
@@ -1394,7 +1426,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       const after = to !== undefined && date >= to;
       let target: number;
       if (before || after) {
-        target = serverSort === "asc" ? (before ? 0 : total - 1) : before ? total - 1 : 0;
+        target = chronologicalSort === "asc" ? (before ? 0 : total - 1) : before ? total - 1 : 0;
         setJumpNotice("Requested date is outside the active date range; jumped to its nearest end.");
       } else {
         const count = await messageWorkspaceData.readWindow(
@@ -1407,9 +1439,9 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
             platform: effectivePlatform,
             device: filter.device,
             direction: filter.direction,
-            from: serverSort === "asc" ? from : new Date(Date.parse(date) + 1).toISOString(),
-            to: serverSort === "asc" ? date : to,
-            sort: serverSort,
+            from: chronologicalSort === "asc" ? from : new Date(Date.parse(date) + 1).toISOString(),
+            to: chronologicalSort === "asc" ? date : to,
+            sort: chronologicalSort,
             offset: 0,
             limit: 1,
           },
@@ -1454,6 +1486,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       mw_from: value.from,
       mw_to: value.to,
       mw_mode: value.mode,
+      mw_order: wantsRelevance(value) ? "relevance" : "",
       mw_contact: value.contact,
       mw_platform: value.platform,
       mw_device: value.device,
@@ -1799,7 +1832,11 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
             prefs={prefs}
             setPrefs={setPrefs}
             sorting={sorting}
-            setSorting={setSorting}
+            ranking={ranking}
+            setSorting={(value) => {
+              setSorting(ranking && typeof value === "function" ? value([]) : value);
+              if (filter.order === "relevance") setParams({ mw_order: "" });
+            }}
             inspect={inspect}
             scope={scope}
             busy={page.isFetching}
@@ -1836,7 +1873,15 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
         </span>
         <span>
           {rows.length} loaded | {selected.size} selected
-          {prefs.mode === "detailed" ? " | non-date sorts within loaded windows" : ""}
+          {prefs.mode === "detailed" && !ranking ? " | non-date sorts within loaded windows" : ""}
+          {filter.q.trim() &&
+            first.data?.search_backend &&
+            ` | ${messageSearchLabel(first.data.search_backend, ranking)}`}
+          {wantsRelevance(filter) &&
+            baseline.data &&
+            baseline.data.search_backend !== "bm25" &&
+            " | Relevance unavailable; chronological results"}
+          {ranking && ranked.isFetching && !ranked.data && " | Loading ranked results..."}
         </span>
       </footer>
     </section>

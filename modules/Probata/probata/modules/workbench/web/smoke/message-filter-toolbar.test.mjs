@@ -94,3 +94,41 @@ test("facet chip shows ten-digit US label without replacing the filter's canonic
   assert.equal(selectedFacetLabel("contact", value, [{ value, label: value }]), "8105550123");
   assert.deepEqual(facetChips({ ...EMPTY_FILTER, contact: value }, false), [{ dimension: "contact", value }]);
 });
+
+test("ranked search uses the same authenticated tables API and preserves real backend/score for addressed and unaddressed results", async () => {
+  const original = globalThis.fetch;
+  const message = { id: "message:ranked", body: "fixture", lexical_score: 4.25 };
+  try {
+    globalThis.fetch = async (path, init) => {
+      const url = new URL(path, "https://test.invalid");
+      assert.equal(url.searchParams.get("sort"), "relevance");
+      assert.equal(url.searchParams.get("mode"), "standard");
+      assert.equal(url.searchParams.get("q"), "court order");
+      assert.equal(init.credentials, "same-origin");
+      const addressed = url.pathname.endsWith("/messages");
+      if (addressed) assert.equal(url.searchParams.get("address"), "thread:one");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: addressed ? [{ message }] : [message], total: 1, search_backend: "bm25" }),
+      };
+    };
+    const request = { table: "message", q: "court order", mode: "standard", sort: "relevance", offset: 0, limit: 20 };
+    for (const address of [undefined, "thread:one"]) {
+      const result = await messageWorkspaceData.readWindow({ ...request, address });
+      assert.equal(result.search_backend, "bm25");
+      assert.equal(result.items[0].lexical_score, 4.25);
+    }
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("advanced search exposes literal, full-text and fuzzy with explicit ranked order, no semantic pretense", async () => {
+  const source = await readFile(new URL("message-filter-toolbar.tsx", base), "utf8");
+  assert.match(source, /option value="standard">Full-text/);
+  assert.match(source, /option value="literal"/);
+  assert.match(source, /option value="fuzzy"/);
+  assert.match(source, /option value="chronological"/);
+  assert.match(source, /option value="relevance"/);
+  assert.doesNotMatch(source, /Semantic search/);
+});

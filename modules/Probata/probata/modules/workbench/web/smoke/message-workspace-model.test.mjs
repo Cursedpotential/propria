@@ -29,6 +29,10 @@ const {
   indexMessageWindows,
   reindexRows,
   loadedSelectionState,
+  parseSearchMode,
+  wantsRelevance,
+  messageSearchSort,
+  messageSearchLabel,
   usPhoneDisplay,
   displayContactNumbers,
 } = await import(
@@ -168,4 +172,21 @@ test("source-proven private-dial alias displays canonical peer while retaining e
   assert.equal(displayContactNumbers(raw), "8105550123");
   assert.equal(messageContactLabel(raw), "8105550123");
   assert.equal(raw.original_address, "*67+18105550123");
+});
+
+test("native full-text remains chronological by default; relevance requires explicit query, standard mode and BM25", () => {
+  const standard = { q: "court order", mode: "standard", order: "chronological" };
+  const requested = { ...standard, order: "relevance" };
+  assert.equal(parseSearchMode("literal"), "literal");
+  assert.equal(parseSearchMode("fuzzy"), "fuzzy");
+  assert.equal(parseSearchMode("unknown"), "standard");
+  assert.equal(messageSearchSort(standard, "bm25", "desc"), "desc");
+  assert.equal(wantsRelevance(requested), true);
+  assert.equal(messageSearchSort(requested, "bm25", "asc"), "relevance");
+  assert.equal(messageSearchSort(requested, "literal_fallback", "asc"), "asc");
+  assert.equal(messageSearchSort({ ...requested, mode: "literal" }, "bm25", "desc"), "desc");
+  assert.equal(messageSearchSort({ ...requested, mode: "fuzzy" }, "bm25", "desc"), "desc");
+  assert.equal(messageSearchSort({ ...requested, q: "" }, "bm25", "desc"), "desc");
+  assert.equal(messageSearchLabel("literal_fallback", false), "Literal fallback (full-text index not ready)");
+  assert.equal(messageSearchLabel("bm25", true), "BM25 relevance");
 });

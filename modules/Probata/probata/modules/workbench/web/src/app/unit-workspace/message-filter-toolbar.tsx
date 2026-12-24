@@ -2,7 +2,7 @@ import { useState, type ButtonHTMLAttributes } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { messageWorkspaceData, type MessageFacetResponse } from "@/lib/message-workspace-data";
-import { EMPTY_FILTER, type Filter } from "./message-workspace-model";
+import { EMPTY_FILTER, parseSearchMode, type Filter } from "./message-workspace-model";
 import {
   availableDimensions,
   DIMENSION_LABELS,
@@ -186,14 +186,42 @@ export function FilterToolbar({
                 <select
                   className="mw-control"
                   value={field.state.value}
-                  onChange={(event) => field.handleChange(event.target.value === "fuzzy" ? "fuzzy" : "standard")}
+                  onChange={(event) => {
+                    const mode = parseSearchMode(event.target.value);
+                    field.handleChange(mode);
+                    if (mode !== "standard") form.setFieldValue("order", "chronological");
+                  }}
                 >
-                  <option value="standard">Standard</option>
+                  <option value="standard">Full-text</option>
+                  <option value="literal">Literal (exact substring)</option>
                   <option value="fuzzy">Fuzzy</option>
                 </select>
               </label>
             )}
           </form.Field>
+          <form.Subscribe selector={(state) => state.values.mode === "standard" && !!state.values.q.trim()}>
+            {(canRank) => (
+              <form.Field name="order">
+                {(field) => (
+                  <label>
+                    Result order
+                    <select
+                      className="mw-control"
+                      value={field.state.value}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value === "relevance" ? "relevance" : "chronological")
+                      }
+                    >
+                      <option value="chronological">Chronological</option>
+                      <option value="relevance" disabled={!canRank}>
+                        BM25 relevance
+                      </option>
+                    </select>
+                  </label>
+                )}
+              </form.Field>
+            )}
+          </form.Subscribe>
           <form.Field name="direction">
             {(field) => (
               <label>
@@ -210,7 +238,10 @@ export function FilterToolbar({
               </label>
             )}
           </form.Field>
-          <p>Filters apply to the selected source or conversation.</p>
+          <p>
+            Filters apply to the selected source or conversation. Full-text uses BM25 when indexed; literal is exact
+            text and fuzzy is approximate. Jump to date/time uses chronological order.
+          </p>
         </div>
       </details>
       <details className="mw-pop">

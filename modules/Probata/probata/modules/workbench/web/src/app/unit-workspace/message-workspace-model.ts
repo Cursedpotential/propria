@@ -1,6 +1,6 @@
 /** Pure message workspace identity and presentation helpers. No network or source mutation. */
 import { addDays, easternMidnightUtc } from "./geo/geo-scope";
-import type { Message } from "@/lib/message-workspace-data";
+import type { Message, MessageSearchBackend, MessageSearchMode } from "@/lib/message-workspace-data";
 import { formatContactDisplay, phonePlatform, usPhoneDisplay } from "@/lib/message-phone-display";
 export { formatContactDisplay, phonePlatform, usPhoneDisplay } from "@/lib/message-phone-display";
 export type {
@@ -13,7 +13,8 @@ export type Filter = {
   q: string;
   from: string;
   to: string;
-  mode: "standard" | "fuzzy";
+  mode: MessageSearchMode;
+  order: "chronological" | "relevance";
   contact: string;
   platform: string;
   device: string;
@@ -24,11 +25,39 @@ export const EMPTY_FILTER: Filter = {
   from: "",
   to: "",
   mode: "standard",
+  order: "chronological",
   contact: "",
   platform: "",
   device: "",
   direction: "",
 };
+export function parseSearchMode(value: string | null | undefined): MessageSearchMode {
+  return value === "literal" || value === "fuzzy" ? value : "standard";
+}
+export function wantsRelevance(filter: Pick<Filter, "q" | "mode" | "order">): boolean {
+  return !!filter.q.trim() && filter.mode === "standard" && filter.order === "relevance";
+}
+export function messageSearchSort(
+  filter: Pick<Filter, "q" | "mode" | "order">,
+  backend: MessageSearchBackend | undefined,
+  chronological: "asc" | "desc"
+): "asc" | "desc" | "relevance" {
+  return wantsRelevance(filter) && backend === "bm25" ? "relevance" : chronological;
+}
+export function messageSearchLabel(backend: MessageSearchBackend | undefined, ranked: boolean): string {
+  switch (backend) {
+    case "bm25":
+      return ranked ? "BM25 relevance" : "BM25 chronological";
+    case "literal_fallback":
+      return "Literal fallback (full-text index not ready)";
+    case "literal":
+      return "Literal text match";
+    case "fuzzy":
+      return "Fuzzy text match";
+    default:
+      return "";
+  }
+}
 export const WINDOW_SIZE = 200;
 export type Selection = ReadonlyMap<string, { table: string; id: string }>;
 export function rowKey(table: string, id: string) {

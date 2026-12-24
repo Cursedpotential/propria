@@ -55,6 +55,7 @@ export interface Message {
   recipient_ids?: string[];
   attachments?: MessageAttachment[];
   annotation?: MessageAnnotation;
+  lexical_score?: number;
   source?: {
     record?: string;
     name?: string;
@@ -66,6 +67,8 @@ export interface Message {
     raw_href?: string;
   };
 }
+export type MessageSearchMode = "standard" | "literal" | "fuzzy";
+export type MessageSearchBackend = "bm25" | "literal_fallback" | "literal" | "fuzzy";
 export interface MessageWindowRequest {
   table: string;
   address?: string;
@@ -74,17 +77,18 @@ export interface MessageWindowRequest {
   limit: number;
   from?: string;
   to?: string;
-  mode?: "standard" | "fuzzy";
+  mode?: MessageSearchMode;
   contact?: string;
   platform?: string;
   device?: string;
   direction?: string;
-  sort?: "asc" | "desc" | "date" | "date_asc" | "date_desc";
+  sort?: "asc" | "desc" | "date" | "date_asc" | "date_desc" | "relevance";
 }
 export interface MessageWindow {
   items: Message[];
   total?: number;
   next_offset?: number | null;
+  search_backend?: MessageSearchBackend;
 }
 export interface MessageExportGroup {
   table: string;
@@ -196,14 +200,16 @@ export const messageWorkspaceData: MessageWorkspaceData = {
     }
     if (address) {
       parameters.set("address", address);
-      const page = await request<{ items: { message: Message }[]; total: number }>(
-        `${apiTable(table)}/messages?${parameters}`,
-        signal
-      );
+      const page = await request<{
+        items: { message: Message }[];
+        total: number;
+        search_backend?: MessageSearchBackend;
+      }>(`${apiTable(table)}/messages?${parameters}`, signal);
       return {
         items: page.items.map((item) => ({ ...item.message, table })),
         total: page.total,
         next_offset: offset + limit < page.total ? offset + limit : null,
+        search_backend: page.search_backend,
       };
     }
     const page = await request<MessageWindow>(`${apiTable(table)}/window?${parameters}`, signal);
