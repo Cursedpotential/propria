@@ -1,7 +1,7 @@
 name: propria-surreal-hetzner
 services:
   surreal-data:
-    image: surrealdb/surrealdb:v4.0.1@sha256:408eb8e5c9436670525e2bc2634b1e50ba74ce1b447eaf0094c35f73b67f9cb6
+    image: surrealdb/surrealdb:v4.1.5@sha256:6fab040facf541eeb5bb69a4cb5b4d0cf5f0b65e1083b2bcc766ca5c11a3f918
     container_name: propria-surreal-hetzner
     # Coolify skips host-only env files during Git builds. Use runtime variables.
     environment:
@@ -38,5 +38,6 @@ services:
       - "${HETZNER_CONTROL_TAILNET_IP:?Missing private bind address}:18471:8000"
       - "${HETZNER_CONTROL_TAILNET_IP:?Missing private bind address}:${SURREAL_PGWIRE_PORT:-18472}:5432"
     user: root
-    mem_limit: 2g
+    mem_limit: 4g
+    memswap_limit: 6g
     restart: unless-stopped
