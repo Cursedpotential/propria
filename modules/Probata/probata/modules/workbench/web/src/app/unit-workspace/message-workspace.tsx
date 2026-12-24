@@ -55,6 +55,7 @@ import {
   type MessageTable,
   type Selection,
 } from "./message-workspace-model";
+import { FilterToolbar } from "./message-filter-toolbar";
 import "./message-workspace.css";
 
 const selectionStore = createStore<Selection>(new Map());
@@ -174,179 +175,6 @@ function MediaPreview({ part }: { part: Attachment }) {
   );
 }
 
-function FilterToolbar({
-  initial,
-  onApply,
-  detailed,
-  showPlatform,
-  jump,
-  jumping,
-}: {
-  initial: Filter;
-  onApply: (value: Filter) => void;
-  detailed: boolean;
-  showPlatform: boolean;
-  jump: (day: string, time: string) => void;
-  jumping: boolean;
-}) {
-  const form = useForm({ defaultValues: initial, onSubmit: ({ value }) => onApply(value) });
-  const [jumpDay, setJumpDay] = useState("");
-  const [jumpTime, setJumpTime] = useState("00:00");
-  return (
-    <form
-      className="mw-bar mw-filters"
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
-      <form.Field name="q">
-        {(field) => (
-          <input
-            aria-label="Search messages"
-            placeholder="Search messages"
-            className="mw-control mw-grow"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      <form.Field name="from">
-        {(field) => (
-          <input
-            aria-label="From date (Eastern)"
-            type="date"
-            className="mw-control"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      <form.Field name="to">
-        {(field) => (
-          <input
-            aria-label="Through date (Eastern)"
-            type="date"
-            className="mw-control"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      {detailed && (
-        <>
-          <form.Field name="contact">
-            {(field) => (
-              <input
-                aria-label="Contact filter"
-                placeholder="Contact"
-                className="mw-control mw-wide"
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            )}
-          </form.Field>
-          {showPlatform && (
-            <form.Field name="platform">
-              {(field) => (
-                <input
-                  aria-label="Platform filter"
-                  placeholder="Platform"
-                  className="mw-control mw-wide"
-                  value={field.state.value}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-              )}
-            </form.Field>
-          )}
-          <form.Field name="device">
-            {(field) => (
-              <input
-                aria-label="Device filter"
-                placeholder="Device"
-                className="mw-control mw-wide"
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-              />
-            )}
-          </form.Field>
-          <details className="mw-pop">
-            <summary className="mw-control">Advanced filters</summary>
-            <div className="mw-pop-panel">
-              <form.Field name="mode">
-                {(field) => (
-                  <label>
-                    Search mode{" "}
-                    <select
-                      value={field.state.value}
-                      onChange={(event) => field.handleChange(event.target.value === "fuzzy" ? "fuzzy" : "standard")}
-                      className="mw-control"
-                    >
-                      <option value="standard">Standard</option>
-                      <option value="fuzzy">Fuzzy</option>
-                    </select>
-                  </label>
-                )}
-              </form.Field>
-              <form.Field name="direction">
-                {(field) => (
-                  <label>
-                    Direction{" "}
-                    <select
-                      className="mw-control"
-                      value={field.state.value}
-                      onChange={(event) => field.handleChange(event.target.value)}
-                    >
-                      <option value="">All</option>
-                      <option value="received">Incoming</option>
-                      <option value="sent">Outgoing</option>
-                    </select>
-                  </label>
-                )}
-              </form.Field>
-              <p>Filters apply to the entire selected source. Dates are Eastern calendar days.</p>
-            </div>
-          </details>
-        </>
-      )}
-      <details className="mw-pop">
-        <summary className="mw-control">Jump to date/time</summary>
-        <div className="mw-pop-panel">
-          <label>
-            Eastern date{" "}
-            <input
-              type="date"
-              value={jumpDay}
-              onChange={(event) => setJumpDay(event.target.value)}
-              className="mw-control"
-            />
-          </label>
-          <label>
-            Eastern time{" "}
-            <input
-              type="time"
-              value={jumpTime}
-              onChange={(event) => setJumpTime(event.target.value)}
-              className="mw-control"
-            />
-          </label>
-          <Control disabled={!jumpDay || jumping} onClick={() => jump(jumpDay, jumpTime)}>
-            {jumping ? "Finding..." : "Jump"}
-          </Control>
-        </div>
-      </details>
-      <Control type="submit">Apply</Control>
-      <Control
-        onClick={() => {
-          form.reset(EMPTY_FILTER);
-          onApply(EMPTY_FILTER);
-        }}
-      >
-        Reset
-      </Control>
-    </form>
-  );
-}
 function ResizeHandle({ resize, bottom = false }: { resize: (delta: number) => void; bottom?: boolean }) {
   function start(event: PointerEvent<HTMLDivElement>) {
     event.preventDefault();
@@ -1631,16 +1459,14 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       setExportError(error instanceof Error ? error.message : String(error));
     }
   }
-  const inspect = useCallback(
-    (row: Message) => {
-      setInspector({ ...row, table: current?.id });
-    },
-    [current?.id]
-  );
+  function inspect(row: Message) {
+    setInspector({ ...row, table: current?.id });
+  }
   const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["message-workspace-page"] });
     void queryClient.invalidateQueries({ queryKey: ["message-workspace-tables"] });
     void queryClient.invalidateQueries({ queryKey: ["message-workspace-conversations"] });
+    void queryClient.invalidateQueries({ queryKey: ["message-workspace-facets"] });
   }, [queryClient]);
   const inspectorBody = inspector ? (
     <Inspector
@@ -1754,11 +1580,12 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       </header>
       {aiHostRef && <div className="mw-bar mw-ai-host" ref={aiHostRef} />}
       <FilterToolbar
-        key={filterKey}
+        key={JSON.stringify([current?.id, threadScope, filterKey])}
         initial={filter}
         onApply={applyFilter}
-        detailed={prefs.mode === "detailed"}
         showPlatform={current?.kind === "normalized"}
+        table={current?.id}
+        address={threadScope || undefined}
         jump={(day, time) => void jumpToDate(day, time)}
         jumping={jumping}
       />

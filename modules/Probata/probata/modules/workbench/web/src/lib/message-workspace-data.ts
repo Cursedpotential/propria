@@ -102,9 +102,25 @@ export interface MessageExport {
   downloadUrl: string;
   printUrl: string;
 }
+export type MessageFacetDimension = "contact" | "platform" | "device" | "direction";
+export interface MessageFacetOption {
+  value: string;
+  label: string;
+}
+export interface MessageFacetResponse {
+  items: MessageFacetOption[];
+  has_more: boolean;
+}
+export interface MessageFacetRequest {
+  table: string;
+  address?: string;
+  dimension: MessageFacetDimension;
+  q?: string;
+}
 export interface MessageWorkspaceData {
   listTables(signal?: AbortSignal): Promise<{ items: MessageTable[] }>;
   listConversations(table: string, signal?: AbortSignal): Promise<{ items: MessageConversation[] }>;
+  listFacets(input: MessageFacetRequest, signal?: AbortSignal): Promise<MessageFacetResponse>;
   readWindow(request: MessageWindowRequest, signal?: AbortSignal): Promise<MessageWindow>;
   listContacts(
     query: string,
@@ -161,6 +177,12 @@ function annotationDefaults(note: Partial<MessageAnnotation>): MessageAnnotation
 export const messageWorkspaceData: MessageWorkspaceData = {
   listTables: (signal) => request("/v1/sms/tables", signal),
   listConversations: (table, signal) => request(`${apiTable(table)}/conversations`, signal),
+  listFacets: ({ table, address, dimension, q }, signal) => {
+    const parameters = new URLSearchParams({ dimension, limit: "100" });
+    if (address) parameters.set("address", address);
+    if (q?.trim()) parameters.set("q", q.trim());
+    return request(`${apiTable(table)}/facets?${parameters}`, signal);
+  },
   async readWindow(input, signal) {
     const { table, address, offset, limit, ...filters } = input;
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 250) {

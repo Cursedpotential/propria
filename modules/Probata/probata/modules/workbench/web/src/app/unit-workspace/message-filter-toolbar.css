@@ -1,0 +1,40 @@
+/* Compact two-stage selectors and applied-filter chips use the existing message controls. */
+.mw-facet-toolbar .mw-facet-dimension {
+  flex: 0 0 auto;
+  width: 95px;
+}
+.mw-facet-toolbar .mw-facet-value {
+  flex: 0 1 165px;
+  min-width: 82px;
+  max-width: 165px;
+}
+.mw-facet-toolbar .mw-facet-search {
+  flex: 0 1 108px;
+  min-width: 65px;
+  max-width: 108px;
+}
+.mw-facet-toolbar .mw-filter-chips {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  max-width: 40%;
+  overflow-x: auto;
+}
+.mw-filter-chip {
+  flex-shrink: 0;
+  border-color: var(--pw-color-accent);
+  background: var(--pw-color-surface-selected);
+  white-space: nowrap;
+  max-width: 175px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@media (max-width: 850px) {
+  .mw-facet-toolbar .mw-facet-value {
+    flex-basis: 105px;
+  }
+  .mw-facet-toolbar .mw-filter-chips {
+    max-width: 25%;
+  }
+}

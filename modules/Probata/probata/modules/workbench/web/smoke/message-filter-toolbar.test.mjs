@@ -1,0 +1,90 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import ts from "typescript";
+
+const compile = (source) =>
+  "data:text/javascript;base64," +
+  Buffer.from(
+    ts.transpileModule(source, {
+      compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+    }).outputText
+  ).toString("base64");
+const base = new URL("../src/app/unit-workspace/", import.meta.url);
+const geo = compile(await readFile(new URL("geo/geo-scope.ts", base), "utf8"));
+const workspace = compile(
+  (await readFile(new URL("message-workspace-model.ts", base), "utf8")).replace(
+    '"./geo/geo-scope"',
+    JSON.stringify(geo)
+  )
+);
+const { availableDimensions, selectedFacetLabel, facetChips } = await import(
+  compile(
+    (await readFile(new URL("message-filter-model.ts", base), "utf8")).replace(
+      '"./message-workspace-model"',
+      JSON.stringify(workspace)
+    )
+  )
+);
+const { EMPTY_FILTER } = await import(workspace);
+const { messageWorkspaceData } = await import(
+  compile(await readFile(new URL("../src/lib/message-workspace-data.ts", import.meta.url), "utf8"))
+);
+
+test("platform facet only appears for a normalized source; independent values become removable chips", () => {
+  assert.deepEqual(availableDimensions(true), ["contact", "platform", "device"]);
+  assert.deepEqual(availableDimensions(false), ["contact", "device"]);
+  const filter = { ...EMPTY_FILTER, contact: "Contact Person", platform: "sms", device: "Primary phone" };
+  assert.deepEqual(facetChips(filter, false), [
+    { dimension: "contact", value: "Contact Person" },
+    { dimension: "device", value: "Primary phone" },
+  ]);
+  assert.deepEqual(facetChips({ ...filter, contact: "" }, true), [
+    { dimension: "platform", value: "sms" },
+    { dimension: "device", value: "Primary phone" },
+  ]);
+});
+test("use actual available label and never show an internal person identifier as a chip fallback", () => {
+  const value = "person:116b3dc1-eda3-4d0d-a8ab-f361845df8c1";
+  assert.equal(selectedFacetLabel("contact", value, [{ value, label: "Actual contact" }]), "Actual contact");
+  assert.equal(selectedFacetLabel("contact", value, []), "Selected contact");
+});
+test("facet transport uses authenticated relative table endpoint, real dimension, and explicit thread/search scope", async () => {
+  const original = globalThis.fetch;
+  const signal = new AbortController().signal;
+  try {
+    globalThis.fetch = async (path, init) => {
+      const url = new URL(path, "https://test.invalid");
+      assert.equal(url.pathname, "/v1/sms/tables/raw%3Atable/facets");
+      assert.equal(url.searchParams.get("dimension"), "device");
+      assert.equal(url.searchParams.get("address"), "thread:1");
+      assert.equal(url.searchParams.get("q"), "Pixel");
+      assert.equal(url.searchParams.get("limit"), "100");
+      assert.equal(init.signal, signal);
+      assert.equal(init.credentials, "same-origin");
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({ items: [{ value: "Pixel", label: "Pixel" }], has_more: false }),
+      };
+    };
+    assert.deepEqual(
+      await messageWorkspaceData.listFacets(
+        { table: "raw:table", address: "thread:1", dimension: "device", q: "Pixel" },
+        signal
+      ),
+      { items: [{ value: "Pixel", label: "Pixel" }], has_more: false }
+    );
+  } finally {
+    globalThis.fetch = original;
+  }
+});
+test("compact toolbar uses two selectors, removable chips, and one date jump, not manual range inputs", async () => {
+  const source = await readFile(new URL("message-filter-toolbar.tsx", base), "utf8");
+  assert.match(source, /aria-label="Filter by"/);
+  assert.match(source, /aria-label="Filter value"/);
+  assert.match(source, /aria-label="Applied filters"/);
+  assert.match(source, /Jump to date\/time/);
+  assert.match(source, /Advanced filters/);
+  assert.doesNotMatch(source, /name="(?:from|to)"/);
+});
