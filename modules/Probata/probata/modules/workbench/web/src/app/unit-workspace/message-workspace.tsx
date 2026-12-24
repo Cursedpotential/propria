@@ -30,6 +30,7 @@ import { useLiveQuery } from "@tanstack/react-db";
 import { useForm } from "@tanstack/react-form";
 import { Checkbox } from "@/components/ui/checkbox";
 import { MessageBubbleContent } from "@/components/sbv/message-bubble";
+import { HumanMessagePreviewDialog } from "./human-message-preview-dialog";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { messageWorkspaceData } from "@/lib/message-workspace-data";
 import type { MessageAiScope } from "@/lib/message-ai-scope";
@@ -1719,6 +1720,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
         <Control disabled={!selected.size || exportBusy} onClick={() => void exportSelection("evidence")}>
           Evidence package
         </Control>
+        <HumanMessagePreviewDialog groups={selectedGroups(selected)} />
         {!leftOpen && <Control onClick={() => setLeftOpen(true)}>Message sources</Control>}
         <label
           className="mw-select-all"
