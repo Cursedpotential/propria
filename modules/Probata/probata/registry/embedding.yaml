@@ -13,3 +13,16 @@ embedding:
     - &retained_model nvidia/nemotron-3-embed-1b
   # Preserve existing CocoIndex memo identities for this compatible space.
   cache_identity_model: *retained_model
+
+# Human conversation retrieval is independent of existing AI-chat embeddings.
+# Jina v5-text-small is a text-only 1024-dimensional space; API role is task.
+message_embedding:
+  model: jina-embeddings-v5-text-small
+  dimensions: 1024
+  litellm_alias_prefix: embedding/jina/
+  input_parameter: task
+  request_dimensions: true
+  input_types:
+    query: retrieval.query
+    passage: retrieval.passage
+  cache_identity_model: jina-embeddings-v5-text-small

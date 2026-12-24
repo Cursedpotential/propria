@@ -69,6 +69,7 @@ def create_app() -> FastAPI:
     from server.api.activity_routes import register_activity_routes
     from server.api.errors import register_error_shape
     from server.api.message_sentiment_routes import router as message_sentiment_router
+    from server.api.message_semantic_routes import router as message_semantic_router
     from server.api.sms_routes import register_sms_routes
     from server.api.sms_export import register_sms_export_routes
     from server.api.vault_worker import register_vault_worker
@@ -78,6 +79,7 @@ def create_app() -> FastAPI:
     register_sms_routes(app)
     register_sms_export_routes(app)
     app.include_router(message_sentiment_router)
+    app.include_router(message_semantic_router)
     register_vault_worker(app)
     register_case_management_routes(app)
     register_knowledge_reconcile_routes(app)

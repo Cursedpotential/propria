@@ -13,7 +13,7 @@ func TestMessagePassagesContextAndCoverage(t *testing.T) {
 		{ID: "message:d", Body: "Unanchored"},
 	}
 	p, r := messagePassages(rows)
-	if len(p) != 1 || len(p[0].Pieces) != 2 || r.Read != 4 || r.EmbeddedMessages != 2 || r.Empty != 1 || r.MissingAnchor != 1 {
+	if len(p) != 1 || len(p[0].Pieces) != 2 || r.Read != 4 || r.EligibleMessages != 2 || r.Empty != 1 || r.MissingAnchor != 1 {
 		t.Fatalf("bad coverage: %+v", r)
 	}
 	if !strings.Contains(p[0].Text, "Where did") || !strings.Contains(p[0].Text, "On the counter") {
@@ -31,7 +31,7 @@ func TestMessagePassagesLongUnicode(t *testing.T) {
 	body := strings.Repeat("界😀", 3000)
 	row := messageRow{ID: "message:a", Raw: "sms_raw:a", Pin: "a", Direction: "sent", Body: body}
 	p, r := messagePassages([]messageRow{row})
-	if len(p) < 2 || r.EmbeddedMessages != 1 {
+	if len(p) < 2 || r.EligibleMessages != 1 {
 		t.Fatal("long record not covered")
 	}
 	last := 0
@@ -50,7 +50,7 @@ func TestMessagePassagesLongUnicode(t *testing.T) {
 	}
 }
 func TestMessageIndexRequestBounded(t *testing.T) {
-	r := MessageIndexRequest{Thread: "thread:a", BeforeDate: "2026-12-24T00:00:00Z", LimitPages: 2}
+	r := MessageIndexRequest{Thread: "thread:a", BeforeDate: "2026-12-24T00:00:00Z", LimitPages: 2, MaxTokens: 1000}
 	if r.validate() != nil {
 		t.Fatal("valid request rejected")
 	}

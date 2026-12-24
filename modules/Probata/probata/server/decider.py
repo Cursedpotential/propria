@@ -41,6 +41,7 @@ IDENTITY_PATHS = tuple(re.compile(p) for p in (
     r"^/v1/sms/tables/message/records/[^/]+$",
     r"^/v1/sms/annotation$",
     r"^/v1/sms/contacts$",
+    r"^/v1/sms/semantic-search$",
     r"^/v1/sms/tables/[^/]+/facets$",
     r"^/v1/sms/sentiment/runs(?:/[^/]+(?:/review)?)?$",
     r"^/v1/sms/packages/[^/]+/process$",

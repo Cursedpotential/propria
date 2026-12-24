@@ -29,8 +29,10 @@ type request struct {
 }
 
 func run(ctx context.Context, req request) (any, error) {
-	if err := req.Pin.Validate(); err != nil {
-		return nil, err
+	if req.Op != "message-search" {
+		if err := req.Pin.Validate(); err != nil {
+			return nil, err
+		}
 	}
 	if req.Op == "ask" {
 		config, err := historyagent.PlatformModel()
@@ -39,12 +41,18 @@ func run(ctx context.Context, req request) (any, error) {
 		}
 		return historyagent.Run(ctx, historyagent.Request{PackageID: req.Pin.PackageID, Instruction: req.Instruction, Scope: req.Scope, Pin: &req.Pin}, config, os.Getenv("PLATFORM_API_URL"))
 	}
-	store, close, err := chatshistory.OpenRuntime(ctx, false)
+	openRuntime := chatshistory.OpenRuntime
+	if req.Op == "message-search" {
+		openRuntime = chatshistory.OpenMessageRuntime
+	}
+	store, close, err := openRuntime(ctx, false)
 	if err != nil {
 		return nil, err
 	}
 	defer close()
 	switch req.Op {
+	case "message-search":
+		return store.SearchMessagePassages(ctx, req.Query)
 	case "coverage":
 		return store.Coverage(ctx, req.Pin, req.Expected, req.Failed, req.Excluded)
 	case "search":

@@ -100,6 +100,7 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
         CREATE message:c SET thread=thread:test, raw=sms_raw:c, date=d'2026-12-01T00:00:00Z', direction='received', body='';
         CREATE message:d SET thread=thread:other, raw=sms_raw:d, date=d'2026-12-01T00:00:00Z', direction='received', body='Other thread';`)
 	var passageCalls atomic.Int32
+	var queryCalls atomic.Int32
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var req struct {
 			Input []string `json:"input"`
@@ -110,10 +111,12 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 		}
 		if req.Mode == "passage" {
 			passageCalls.Add(1)
+		} else if req.Mode == "query" {
+			queryCalls.Add(1)
 		}
 		vec := make([]float64, 2048)
 		vec[0] = 1
-		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"index": 0, "embedding": vec}}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"index": 0, "embedding": vec}}, "usage": map[string]any{"total_tokens": 8}})
 	}))
 	defer provider.Close()
 	e := &Embedder{settings: embeddingConfig{Model: "fixture", Space: "fixture", Dimensions: 2048, InputTypes: map[string]string{"query": "query", "passage": "passage"}}, endpoint: provider.URL, client: provider.Client()}
@@ -121,13 +124,28 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := MessageIndexRequest{Thread: "thread:test", BeforeDate: "2026-12-24T00:00:00Z", LimitPages: 1}
+	if _, err := store.SearchMessagePassages(ctx, "keys"); err == nil || queryCalls.Load() != 0 {
+		t.Fatal("empty semantic index invoked provider or returned success")
+	}
+	req := MessageIndexRequest{Thread: "thread:test", BeforeDate: "2026-12-24T00:00:00Z", LimitPages: 1, MaxTokens: 1000}
+	planReq := req
+	planReq.PlanOnly = true
+	planReq.MaxTokens = 0
+	plan, err := store.indexMessagePage(ctx, planReq)
+	if err != nil || plan.Passages != 1 || plan.EligibleMessages != 2 || plan.EmbeddedMessages != 0 || plan.PlannedTokenUpper == 0 || passageCalls.Load() != 0 {
+		t.Fatalf("read-only plan: %+v %v", plan, err)
+	}
+	tooSmall := req
+	tooSmall.MaxTokens = 1
+	if _, err = store.indexMessagePage(ctx, tooSmall); err == nil || passageCalls.Load() != 0 {
+		t.Fatal("insufficient budget invoked provider")
+	}
 	one, err := store.indexMessagePage(ctx, req)
-	if err != nil || one.Read != 3 || one.EmbeddedMessages != 2 || one.Empty != 1 || one.Created != 1 || !one.Done {
+	if err != nil || one.Read != 3 || one.EmbeddedMessages != 2 || one.Empty != 1 || one.Created != 1 || one.ActualTokens != 8 || one.ModelRequests != 1 || !one.Done {
 		t.Fatalf("first receipt: %+v %v", one, err)
 	}
 	two, err := store.indexMessagePage(ctx, req)
-	if err != nil || two.Existing != 1 || two.Created != 0 || passageCalls.Load() != 1 {
+	if err != nil || two.Existing != 1 || two.Created != 0 || two.ActualTokens != 0 || two.ModelRequests != 0 || passageCalls.Load() != 1 {
 		t.Fatalf("replay receipt: %+v %v calls=%d", two, err, passageCalls.Load())
 	}
 	hits, err := store.SearchMessagePassages(ctx, "keys")

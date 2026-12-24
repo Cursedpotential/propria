@@ -3,6 +3,7 @@ package chatshistory
 import (
 	"context"
 	"errors"
+	"net/http"
 	"os"
 	"strings"
 
@@ -20,6 +21,16 @@ func readSettingFile(name string) (string, error) {
 // OpenRuntime uses the Platform reader or the existing P2 worker writer. Each
 // caller authenticates as its own database user against Analysis.
 func OpenRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
+	return openEmbeddingRuntime(ctx, writer, LoadEmbedder)
+}
+
+// OpenMessageRuntime uses the same credential, endpoint and Analysis runtime,
+// but the named human-message embedding profile rather than the AI-chat space.
+func OpenMessageRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
+	return openEmbeddingRuntime(ctx, writer, LoadMessageEmbedder)
+}
+
+func openEmbeddingRuntime(ctx context.Context, writer bool, load func(string, string, string, *http.Client) (*Embedder, error)) (*Store, func(), error) {
 	key, err := readSettingFile("LITELLM_API_KEY_FILE")
 	if err != nil {
 		return nil, nil, err
@@ -28,7 +39,7 @@ func OpenRuntime(ctx context.Context, writer bool) (*Store, func(), error) {
 	if registry == "" {
 		registry = "/app/registry/embedding.yaml"
 	}
-	embedder, err := LoadEmbedder(registry, os.Getenv("LITELLM_BASE_URL"), key, nil)
+	embedder, err := load(registry, os.Getenv("LITELLM_BASE_URL"), key, nil)
 	if err != nil {
 		return nil, nil, err
 	}

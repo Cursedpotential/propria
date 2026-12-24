@@ -19,12 +19,14 @@ import (
 )
 
 type embeddingConfig struct {
-	Model       string            `yaml:"model"`
-	Dimensions  int               `yaml:"dimensions"`
-	AliasPrefix string            `yaml:"litellm_alias_prefix"`
-	Compatible  []string          `yaml:"compatible_stored_models"`
-	Space       string            `yaml:"cache_identity_model"`
-	InputTypes  map[string]string `yaml:"input_types"`
+	Model             string            `yaml:"model"`
+	Dimensions        int               `yaml:"dimensions"`
+	AliasPrefix       string            `yaml:"litellm_alias_prefix"`
+	Compatible        []string          `yaml:"compatible_stored_models"`
+	Space             string            `yaml:"cache_identity_model"`
+	InputTypes        map[string]string `yaml:"input_types"`
+	InputParameter    string            `yaml:"input_parameter"`
+	RequestDimensions bool              `yaml:"request_dimensions"`
 }
 
 type Embedder struct {
@@ -37,17 +39,30 @@ type Embedder struct {
 // LoadEmbedder accepts the project's mounted embedding.yaml and the configured
 // LiteLLM base URL and credential, with no default model or provider endpoint.
 func LoadEmbedder(registryPath, endpoint, apiKey string, client *http.Client) (*Embedder, error) {
+	return loadEmbeddingProfile(registryPath, endpoint, apiKey, client, "embedding")
+}
+
+// LoadMessageEmbedder selects the independently configured human-message space.
+func LoadMessageEmbedder(registryPath, endpoint, apiKey string, client *http.Client) (*Embedder, error) {
+	return loadEmbeddingProfile(registryPath, endpoint, apiKey, client, "message_embedding")
+}
+
+func loadEmbeddingProfile(registryPath, endpoint, apiKey string, client *http.Client, profile string) (*Embedder, error) {
 	raw, err := os.ReadFile(registryPath)
 	if err != nil {
 		return nil, err
 	}
-	var doc struct {
-		Embedding embeddingConfig `yaml:"embedding"`
-	}
+	var doc map[string]embeddingConfig
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, err
 	}
-	cfg := doc.Embedding
+	cfg := doc[profile]
+	if cfg.InputParameter == "" {
+		cfg.InputParameter = "input_type"
+	}
+	if cfg.InputParameter != "input_type" && cfg.InputParameter != "task" {
+		return nil, errors.New("unsupported embedding input-role field")
+	}
 	if cfg.Model == "" || cfg.Space == "" || cfg.AliasPrefix == "" || cfg.Dimensions < 1 ||
 		cfg.InputTypes["passage"] == "" || cfg.InputTypes["query"] == "" || !cfg.accepts(cfg.Space) {
 		return nil, errors.New("incomplete or incompatible embedding registry")
@@ -84,16 +99,29 @@ func (e *Embedder) embed(ctx context.Context, side, input string) ([]float64, er
 }
 
 func (e *Embedder) embedBatch(ctx context.Context, side string, inputs []string) ([][]float64, error) {
-	body, err := json.Marshal(map[string]any{
+	vectors, _, err := e.embedBatchWithUsage(ctx, side, inputs)
+	return vectors, err
+}
+
+func (e *Embedder) embedBatchWithUsage(ctx context.Context, side string, inputs []string) ([][]float64, int, error) {
+	parameter := e.settings.InputParameter
+	if parameter == "" {
+		parameter = "input_type"
+	}
+	payload := map[string]any{
 		"model": e.settings.AliasPrefix + e.settings.Model,
-		"input": inputs, "input_type": e.settings.InputTypes[side],
-	})
+		"input": inputs, parameter: e.settings.InputTypes[side],
+	}
+	if e.settings.RequestDimensions {
+		payload["dimensions"] = e.settings.Dimensions
+	}
+	body, err := json.Marshal(payload)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, e.endpoint, bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	if e.key != "" {
@@ -101,41 +129,44 @@ func (e *Embedder) embedBatch(ctx context.Context, side string, inputs []string)
 	}
 	resp, err := e.client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("LiteLLM embedding returned HTTP %d", resp.StatusCode)
+		return nil, 0, fmt.Errorf("LiteLLM embedding returned HTTP %d", resp.StatusCode)
 	}
 	var result struct {
 		Data []struct {
 			Index  int       `json:"index"`
 			Vector []float64 `json:"embedding"`
 		} `json:"data"`
+		Usage struct {
+			TotalTokens int `json:"total_tokens"`
+		} `json:"usage"`
 	}
 	if err := json.NewDecoder(io.LimitReader(resp.Body, 4<<20)).Decode(&result); err != nil {
-		return nil, errors.New("malformed embedding response")
+		return nil, 0, errors.New("malformed embedding response")
 	}
 	if len(result.Data) != len(inputs) {
-		return nil, errors.New("embedding response count differs from request")
+		return nil, 0, errors.New("embedding response count differs from request")
 	}
 	vectors := make([][]float64, len(inputs))
 	for _, item := range result.Data {
 		if item.Index < 0 || item.Index >= len(inputs) || vectors[item.Index] != nil ||
 			len(item.Vector) != e.settings.Dimensions {
-			return nil, errors.New("embedding index or dimension differs from registry request")
+			return nil, 0, errors.New("embedding index or dimension differs from registry request")
 		}
 		nonzero := false
 		for _, value := range item.Vector {
 			if math.IsNaN(value) || math.IsInf(value, 0) {
-				return nil, errors.New("non-finite embedding")
+				return nil, 0, errors.New("non-finite embedding")
 			}
 			nonzero = nonzero || value != 0
 		}
 		if !nonzero {
-			return nil, errors.New("zero vector has undefined cosine similarity")
+			return nil, 0, errors.New("zero vector has undefined cosine similarity")
 		}
 		vectors[item.Index] = item.Vector
 	}
-	return vectors, nil
+	return vectors, result.Usage.TotalTokens, nil
 }
