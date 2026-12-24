@@ -17,6 +17,10 @@ type Conversation = { address: string; contact_name?: string; message_count: num
 const PAGE_SIZE = 75;
 const selectionStore = createStore<Map<string, string>>(new Map());
 export const printSelectionStore = selectionStore;
+const subscribeSelection = (notify: () => void) => {
+  const subscription = selectionStore.subscribe(notify);
+  return () => subscription.unsubscribe();
+};
 
 async function read<T>(path: string, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path, { credentials: "same-origin", signal });
@@ -53,7 +57,7 @@ function Media({ part }: { part: Attachment }) {
 const helper = createColumnHelper<Message>();
 
 export function TanStackMessageViewer({ selection: _selection }: { selection?: ContextSelection | null }) {
-  const selected = useSyncExternalStore(selectionStore.subscribe.bind(selectionStore), () => selectionStore.state);
+  const selected = useSyncExternalStore(subscribeSelection, selectionStore.get);
   const [tableId, setTableId] = useState("");
   const [threadId, setThreadId] = useState("");
   const [q, setQ] = useState("");
