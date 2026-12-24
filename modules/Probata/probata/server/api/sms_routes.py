@@ -92,7 +92,12 @@ NORMALIZED_TIMELINE_COLUMNS = (
     "thread.counterparts AS addresses, attachments, raw.attachment_references AS attachment_references, "
     "type::record('run', raw.run).cell_id AS cell_id, "
     "platform, kind, device.line.normalized_value AS device_line, "
-    "device.model_name ?? raw.device_name ?? device.native_key AS device_name, raw.address AS counterpart, "
+    "device.model_name ?? raw.device_name ?? device.native_key AS device_name, "
+    "raw.address ?? raw.metadata.telephone ?? raw.thread_key AS counterpart, "
+    "raw.sender_number ?? (IF direction = 'received' { "
+    "(raw.addrs.filter(|$a: any| $a.type = '137'))[0].address ?? raw.metadata.telephone ?? raw.address "
+    "} ELSE { NONE }) AS sender_number, "
+    "raw.contact_name AS native_contact_name, thread.counterparts.name AS counterpart_names, "
     "raw AS source_record, raw.source_position ?? raw.source.pos ?? raw.ordinal AS source_position, "
     "raw.archive_member AS source_member, type::record('run', raw.run).source_file_name AS source_name, "
     "raw.source_b2_address ?? type::record('run', raw.run).source_b2_address AS source_location, "
@@ -574,7 +579,13 @@ def _timeline_items(rows: list[dict]) -> list[dict]:
         message.update(thread=row.get("thread"), recipients=row.get("recipients") or [],
                        recipient_ids=row.get("recipient_ids") or [], sender_id=row.get("sender_id"),
                        platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
-                       device_name=row.get("device_name"), counterpart=row.get("counterpart"))
+                       device_name=row.get("device_name"), counterpart=row.get("counterpart"),
+                       sender_number=row.get("sender_number"))
+        # Canonical linked names are separate from the original native label
+        # and address; a sent message must not show the device owner as peer.
+        peer_names = ", ".join(dict.fromkeys(name for name in row.get("counterpart_names") or [] if name))
+        message["contact_name"] = peer_names or row.get("native_contact_name")
+        message["native_contact_name"] = row.get("native_contact_name")
         message["source"] = {
             field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
             if row.get(f"source_{field}") is not None

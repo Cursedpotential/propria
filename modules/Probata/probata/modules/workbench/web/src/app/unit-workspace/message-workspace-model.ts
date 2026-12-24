@@ -28,7 +28,9 @@ export function selectedGroups(selected: Selection) {
   return [...groups].map(([table, ids]) => ({table, ids}));
 }
 export function contactNumbers(row: Message): string {
-  return [...new Set([row.sender_number, row.counterpart, ...(row.addresses ?? []).map(value => typeof value === "string" ? value : value.normalized_value)].filter(Boolean))].join(", ");
+  // A canonical graph reference is not the source's phone number/handle.
+  const sourceValues = [row.sender_number, row.counterpart, ...(row.addresses ?? []).map(value => typeof value === "string" ? value : value.normalized_value)];
+  return [...new Set(sourceValues.filter((value): value is string => typeof value === "string" && !!value && !/^(person|identifier|thread|message):/.test(value)))].join(", ");
 }
 export function easternDateBoundary(day: string, exclusiveEnd = false): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day+"T00:00:00Z"))) return;
