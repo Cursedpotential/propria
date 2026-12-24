@@ -14,6 +14,10 @@
       "hash": "cd318966b9c24f4cef0e64d93f73f6f461ecd249eeaad5eeab5bff225eb1bc58"
     },
     {
+      "path": "schema/03_katrina_projection.surql",
+      "hash": "2a478f41cc76e2383b63bfe0df30b0d92c945916fa085030399496c87499c24a"
+    },
+    {
       "path": "schema/tables/agent_chat_session.surql",
       "hash": "4d8034f26842872b5abb36c93f920abde0eb67c067a2eced27c1c3a7a2e72fa9"
     },
@@ -334,8 +338,16 @@
       "hash": "51a17d4f8c073fbeb4778f0510abc4adca9b7725af1c5d78c38e985d67dd394e"
     },
     {
+      "path": "schema/tables/katrina_message.surql",
+      "hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
       "path": "schema/tables/katrina_sms_raw.surql",
       "hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
+    },
+    {
+      "path": "schema/tables/katrina_thread.surql",
+      "hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
     },
     {
       "path": "schema/tables/knowledge_snapshot.surql",

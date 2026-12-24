@@ -147,6 +147,14 @@
     },
     {
       "kind": "event",
+      "scope": "katrina_message",
+      "name": "katrina_message_custody_guard",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "17d6303edc77affb13914d5d9c9e6310ab7a10a11b5fe3de8866da73eb045481",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "event",
       "scope": "person",
       "name": "ref_rev_copy_advances",
       "source_path": "schema/tables/person.surql",
@@ -17059,6 +17067,478 @@
     },
     {
       "kind": "field",
+      "scope": "katrina_message",
+      "name": "acquisition_basis",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "55cd08344f6124f45d6506fd8695c0d0cdaf8ce6968b5bc84c758d8e8bade157",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "6d1df4a12337b3dc02cbb5ec9e3d591b1c208cbea5a69cdf4da3b11bdefc7fdd",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments.*",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "20644c2c584fe21a206bd102800135664a9f86de7ad53528d0d6f143fef2a3f3",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments.*.bytes",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "0c17b9ffe7933f9bf79709bf053a9182d9c38b9066fb406f17392b0de00decfd",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments.*.mime",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "aaf9a2dd94645ad1b1cd81e12385aad975a58fc45fecb9b21eedb272b342e451",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments.*.path",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "d848cf22ac0bb5f954299b1bee2ecf9370b23eb159d3bd2501ea9527628f2d7b",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "attachments.*.sha256",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "5db28c24da0e5d8cf59dfd072eea7be69cdc40f9d52a9bc6c62beab0e1dcc4c0",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "block_status",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "b7f929d9ee24ba7f55a2256949aeb08ba80540c3c6e3c9b2e4a1bf6dee0f5f16",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "body",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "aba0425057df72ecbbe9f99c1d047fd4ef6276796c41cd615ac362aab9afd133",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "date",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "deafe2a8d9c145c5a222ddb24423cfc83af9a74665f20739c2315bbdd5cb1340",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "date_raw",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "59c25d3a626aaba5e2ee36d5ccbd5002cb3304dfd4e22524931c0663761f9b74",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "date_sent",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "565a4a7741ff5fded9cb141eac4fe3127aba2315ff1cc122ffa66c9ffb6f7e52",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "delivery",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "1462bdb3fdc48adcb5bd5e8ceccee6540eef702117286bd2a8fe003c7adc6dbf",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "device",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "8312b4a57a254fc36359353a950e860ebc9ccb7ed38f34b119b56b0c7d3ff8ba",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "device_revision",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "c3217416920b2aaddb387116a272ab1352dac64148ab2e9e12e64bec2c61117f",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "direction",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "bf031271c0e0135f0cf75f7bf20ecc72d49c3c0857c48ea8a593b3898c0566f5",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "kind",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "c60881da40c17addef8929bffe6097cff1b944c07ec8e0c09ab2eb162f519cca",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "own_lines",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "f471bcba381e6c9e0dc2bb0578dcbe6c69c5a9b101ee711d84cdebbc21a2abd9",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "own_lines.*",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "c6513c3765807099e11ad3ec14867b6143248f09786d2121e57b5034feaa012b",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "platform",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "b5afdba7f6f96993dc15d835b8065ed56b9deabfdf26a6b1540f80932493b673",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "raw",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "73f1cedc5249d375ecf0ffc6334fefa3b97988cb82bd5d15501265eeb73ac9ac",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "recipients",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "ea966555398092636becf82c255f24b12fa3392ae534714592a9ec2642621aad",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "recipients.*",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "142523cb01bb41c57471fa326751bfc521e8c0bc9abe0cf7678535dd6113d8b6",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "1f46373465de8aa17edcfc0e45bc0ce48a5c9928a5d73c54681ab68e2013ab2d",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.image_height",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "c4b9d755cfcd04ff92a7a4050f09014a1362cc228e5fcaa3c76a4072323eb417",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.image_sha256",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "1db023faaeab3c452c94543a46b5bbbbd0f061a991a5883849a409d49bdaac7b",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.image_width",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "5c34a818b71aab606c29e1d8d9ae37efd15791a9a6adc77eb67cf1a408cc2345",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.occurrence_ref",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "456121f5c1fec31ad3aa7213efd6d86696691ec95f0530d3426a364ed0d166d5",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.ocr_confidence",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "9c33799470885b49e431bd9d3548bd313f40c534f583bb7b786412739ed49f2a",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.ocr_engine",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "f8899706e86155a5de9c8be1e2be106bd0454d51ff96bad636b44c0698108b40",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.ocr_version",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "f96d88cbec6ac06575b0bb13efe0bbfdae084bda2ea076f07334d0365ca3afdb",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.pixel_bounds",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "06ce0797687ea1cb0e57ac6c0773b78f10b3d2eae6201870066c26288f7e6e97",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.pixel_bounds.height",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "5f7afcc79469eff88b7eb35010187805020fe71875bca1eccc8072301851180e",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.pixel_bounds.width",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "efa2f5893d3c4964744d86a6dd369f267b331f035449458066265fee788465fb",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.pixel_bounds.x",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "3e7a01ce92cb1cf1ac2f9a94a9a2a97c29cf1c5c87b2f95930ecf12aac76c176",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.pixel_bounds.y",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "f08f5af741791333b5b5c4b67b135d9ab4db0c87ba27db8998f33ed0c375298c",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.unit_id",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "0312cadb5f20a43a1a02c239df5cbaf8b95e3d12c61e951abbd5fb3e986fd333",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot.version_id",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "81c1354096eed724de8afade875b5d936400b3605dc3e6cd543965abaa8c4b89",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "screenshot_pkg_kind",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "594beb187a565aa8f90e689939fc7d37cce0b5d61be8b59b1e3bd5e183d7ba4c",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "sender",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "8d0d02757096a7566aaecc65972bc25d954fc074972970f0cd4f5c0c3c7faf18",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_cell",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "0085bf39806ca62421a745098212253897ac18def9cd55a159ac2b313a4d4972",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_holder",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "a8bda31e12db9867096bbf84943a42870b8d87ea171af092a7020b4965b3e32a",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_holder_revision",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "dcaf2089ed338d3ff153ad3a93d446da200fd0e6da064cb3c3575f2530fbb78d",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_kind",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "0abfd38d3acebd889327751dede0b07f506e60d44fccce5abe90ab62f7eb0822",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_review",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "ac56c6987bab3d10fde80feae9a24f1a89cf5a1074f92d7a1ac1f0dc7e97290d",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_run",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "65756f8e3fe708b6e64469ddaa67b5bc2f9ebef69a69ae6481ac0e0caf8eb1fa",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_time",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "e59c5ea108e2c0a25f2f0b4fc7a1e2abe22ab428831d6a37e5d36e8ed5ed3498",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_time_status",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "a79cc7447af09f0579d5de38f1a961f17c304ce963f747a3179af8b8d184c8dc",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "source_version",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "5b1599ba4d0eff4c6284df0e85d1b0dcae6ffbdddf68c9da75fa1ba8bf9dae73",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "thread",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "21bf1230e530ede9251fcd305f76a7e31a7fec04c37adc481eedc25d24628a14",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_message",
+      "name": "tz_inferred",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "1ef5da2887220fd709423d22aca927f5a67e7bcf58e12350f3178695d3ed0451",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "conversation_key",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "e6dd0926bb431ad9124a124ab47278da961b06d0d9c99d38aefa79668b94415f",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "counterparts",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "da00eb2a80f2807b1374f613323cf216f4ff8fbd9b72c338515463b1bd9fca8e",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "counterparts.*",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "fbcdd1ffe951731c3fe3106cb13209815db4b3d7f94e89571c43a15afc1736fc",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "device",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "8f3e03f603d6d65d8fb48ef5574c8b908cd2eedc6cc3d176fe0a6df8eec8216e",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "is_group",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "277e11e4eefd437641120dcd04e5e90890c34886e192ca277d8e6e28a2bf46b6",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "platform",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "7cb12c32e86e33d688bc1941dde11ee164f56581673651caf3cbaccbe7cc737c",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "source_holder",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "366a35c10b62337b07d34592fed3376776b5be878d52028a569d3986a2c250f8",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
+      "scope": "katrina_thread",
+      "name": "source_holder_revision",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "45dee7feef89a8608e7dd5206ed0697a91ede21d2fa80d1bd47d3fb0d115a43c",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+    },
+    {
+      "kind": "field",
       "scope": "knowledge_snapshot",
       "name": "as_of",
       "source_path": "schema/tables/knowledge_snapshot.surql",
@@ -27612,6 +28092,22 @@
     {
       "kind": "function",
       "scope": null,
+      "name": "fn::katrina_run_context",
+      "source_path": "schema/03_katrina_projection.surql",
+      "statement_hash": "2de5fcf838cfaf8fcf15fcdc714f0064409d79cab1c436611d489919005ea2df",
+      "file_hash": "2a478f41cc76e2383b63bfe0df30b0d92c945916fa085030399496c87499c24a"
+    },
+    {
+      "kind": "function",
+      "scope": null,
+      "name": "fn::normalize_katrina_message_page",
+      "source_path": "schema/03_katrina_projection.surql",
+      "statement_hash": "9a4e69eb89ef7721945385fd91e386fbf0c77aa22c06d9c64fb6d6e4047b1b6b",
+      "file_hash": "2a478f41cc76e2383b63bfe0df30b0d92c945916fa085030399496c87499c24a"
+    },
+    {
+      "kind": "function",
+      "scope": null,
       "name": "fn::normalize_run",
       "source_path": "schema/02_functions.surql",
       "statement_hash": "3068df5e8d97e40f284ddaec863b04c9d6f8462a151de36a5b1250cc6cf98bd7",
@@ -29131,6 +29627,46 @@
     },
     {
       "kind": "index",
+      "scope": "katrina_message",
+      "name": "katrina_message_body",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "0f2335bf6059752614d646a1ebbf7ee90646f7e1af5f95e29a1914ce813f99e8",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_message",
+      "name": "katrina_message_date",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "fb1e0727a1b984443e4b6d74c08e65c95f7ea1cd6cd8e7660592ccb3d8ee0bd8",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_message",
+      "name": "katrina_message_raw_link",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "93edd5328c936d552ed302a9c02419c92fef79f6588befd2f16f3464c55dfe5a",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_message",
+      "name": "katrina_message_sender_time",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "613665cb52cce574ea0fd8ee4d50660cceb557a1e734511e549ba34cc2f270eb",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_message",
+      "name": "katrina_message_thread_time",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "f47caeca0c3f02a96b38f6ad77555443be9bdeae0335be2be5e862cd3c37f02c",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "index",
       "scope": "katrina_sms_raw",
       "name": "katrina_sms_raw_body_fts",
       "source_path": "schema/tables/katrina_sms_raw.surql",
@@ -29160,6 +29696,14 @@
       "source_path": "schema/tables/katrina_sms_raw.surql",
       "statement_hash": "eb1be8f15dbe661140a70e28a712205c9b9dfa8244e1621676dafe16b4d05c20",
       "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_thread",
+      "name": "katrina_thread_counterparts",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "18644b5583bacd73d9969abc60594ea0fc81a9f74a6b37d6c421630ce774bd53",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
     },
     {
       "kind": "index",
@@ -30468,10 +31012,26 @@
     {
       "kind": "table",
       "scope": null,
+      "name": "katrina_message",
+      "source_path": "schema/tables/katrina_message.surql",
+      "statement_hash": "be003372d94ae6818ac64380d28f69ec551c8e3bca81730aafe49f6e27a14ac6",
+      "file_hash": "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+    },
+    {
+      "kind": "table",
+      "scope": null,
       "name": "katrina_sms_raw",
       "source_path": "schema/tables/katrina_sms_raw.surql",
       "statement_hash": "2271be95037ea2ce5eb0891acf2fa468daa807b1b990d60fc17c132deba93f6c",
       "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "katrina_thread",
+      "source_path": "schema/tables/katrina_thread.surql",
+      "statement_hash": "70f274f83b4d2d541f59985f27bde50fea8c0b64ea4ecb472a42db43a9095205",
+      "file_hash": "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
     },
     {
       "kind": "table",

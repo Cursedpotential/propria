@@ -1,0 +1,402 @@
+id = "20261224232027__katrina_normalized_projection"
+name = "katrina_normalized_projection"
+source_schema_hash = "34f5bba048ec749140dbb1e33967b0e68f5e5ea56d886f2246be5796fdfdab05"
+target_schema_hash = "44901f61e3ee8d2bb945597eb752c8548660b77a4a3eb667cc54ad26cce108be"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_new_tables_absent"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).tables.katrina_message=NONE AND (INFO FOR DB).tables.katrina_thread=NONE AND (INFO FOR DB).functions.katrina_run_context=NONE AND (INFO FOR DB).functions.normalize_katrina_message_page=NONE;"
+expect = "true"
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/03_katrina_projection.surql"
+hash = "2a478f41cc76e2383b63bfe0df30b0d92c945916fa085030399496c87499c24a"
+
+[[steps.files]]
+path = "schema/tables/katrina_message.surql"
+hash = "e9734908505f8605bb0f4ff76ec71ea0b3956a513de3e32d4ccc6bfa2aded708"
+
+[[steps.files]]
+path = "schema/tables/katrina_thread.surql"
+hash = "c3bbad268d181d42b195ed332c71470d6e5c10810e22925841a295d9254fe150"
+
+[[steps]]
+id = "assert_separate_schema_functions_and_empty"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN string::contains((INFO FOR DB).tables.katrina_message,'SCHEMAFULL') AND string::contains((INFO FOR DB).tables.katrina_thread,'SCHEMAFULL') AND (INFO FOR DB).functions.katrina_run_context!=NONE AND (INFO FOR DB).functions.normalize_katrina_message_page!=NONE AND (INFO FOR TABLE katrina_message).fields.source_version!=NONE AND (INFO FOR TABLE katrina_message).fields.source_kind!=NONE AND (INFO FOR TABLE katrina_message).fields.raw!=NONE AND (INFO FOR TABLE katrina_message).fields.source_holder!=NONE AND (INFO FOR TABLE katrina_message).events.katrina_message_custody_guard!=NONE AND string::contains((INFO FOR TABLE katrina_message).indexes.katrina_message_date,'FIELDS date') AND string::contains((INFO FOR TABLE katrina_message).indexes.katrina_message_body,'FULLTEXT') AND (INFO FOR TABLE katrina_message).indexes.katrina_message_raw_link!=NONE AND (INFO FOR TABLE katrina_message).indexes.katrina_message_thread_time!=NONE AND (INFO FOR TABLE katrina_message).indexes.katrina_message_sender_time!=NONE AND (INFO FOR TABLE katrina_thread).indexes.katrina_thread_counterparts!=NONE AND count((SELECT VALUE id FROM katrina_message LIMIT 1))=0 AND count((SELECT VALUE id FROM katrina_thread LIMIT 1))=0;"
+expect = "true"
+
+[[steps]]
+id = "assert_new_indexes_ready"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR INDEX katrina_message_date ON katrina_message).building.status='ready' AND (INFO FOR INDEX katrina_message_body ON katrina_message).building.status='ready' AND (INFO FOR INDEX katrina_message_raw_link ON katrina_message).building.status='ready' AND (INFO FOR INDEX katrina_message_thread_time ON katrina_message).building.status='ready' AND (INFO FOR INDEX katrina_message_sender_time ON katrina_message).building.status='ready' AND (INFO FOR INDEX katrina_thread_counterparts ON katrina_thread).building.status='ready';"
+expect = "true"
+
+[[steps]]
+id = "assert_new_tables_empty_before_rollback"
+phase = "rollback"
+kind = "assert_sql"
+sql = "RETURN count((SELECT VALUE id FROM katrina_message LIMIT 1))=0 AND count((SELECT VALUE id FROM katrina_thread LIMIT 1))=0;"
+expect = "true"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "event"
+scope = "katrina_message"
+name = "katrina_message_custody_guard"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "acquisition_basis"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments.*.bytes"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments.*.mime"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments.*.path"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "attachments.*.sha256"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "block_status"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "body"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "date"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "date_raw"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "date_sent"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "delivery"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "device"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "device_revision"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "direction"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "kind"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "own_lines"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "own_lines.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "platform"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "raw"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "recipients"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "recipients.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.image_height"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.image_sha256"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.image_width"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.occurrence_ref"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.ocr_confidence"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.ocr_engine"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.ocr_version"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.pixel_bounds"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.pixel_bounds.height"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.pixel_bounds.width"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.pixel_bounds.x"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.pixel_bounds.y"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.unit_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot.version_id"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "screenshot_pkg_kind"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "sender"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_cell"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_holder"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_holder_revision"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_kind"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_review"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_run"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_time"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_time_status"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "source_version"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "thread"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_message"
+name = "tz_inferred"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "conversation_key"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "counterparts"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "counterparts.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "device"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "is_group"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "platform"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "source_holder"
+
+[[steps.entities]]
+kind = "field"
+scope = "katrina_thread"
+name = "source_holder_revision"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::katrina_run_context"
+
+[[steps.entities]]
+kind = "function"
+name = "fn::normalize_katrina_message_page"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_message"
+name = "katrina_message_body"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_message"
+name = "katrina_message_date"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_message"
+name = "katrina_message_raw_link"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_message"
+name = "katrina_message_sender_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_message"
+name = "katrina_message_thread_time"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_thread"
+name = "katrina_thread_counterparts"
+
+[[steps.entities]]
+kind = "table"
+name = "katrina_message"
+
+[[steps.entities]]
+kind = "table"
+name = "katrina_thread"

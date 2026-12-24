@@ -1,0 +1,10 @@
+DEFINE TABLE OVERWRITE katrina_thread TYPE NORMAL SCHEMAFULL COMMENT 'Separate normalized conversation index for Katrina source collection; never populates Unified thread' PERMISSIONS NONE;
+DEFINE FIELD OVERWRITE conversation_key ON katrina_thread TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE platform ON katrina_thread TYPE string PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_holder ON katrina_thread TYPE record<person> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE source_holder_revision ON katrina_thread TYPE int PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE device ON katrina_thread TYPE none | record<device> PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE is_group ON katrina_thread TYPE bool PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterparts ON katrina_thread TYPE array<record<person | identifier>> DEFAULT [] PERMISSIONS FULL;
+DEFINE FIELD OVERWRITE counterparts.* ON katrina_thread TYPE record<person | identifier> PERMISSIONS FULL;
+DEFINE INDEX OVERWRITE katrina_thread_counterparts ON katrina_thread FIELDS counterparts.*;
