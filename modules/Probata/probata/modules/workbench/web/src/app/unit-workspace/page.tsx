@@ -202,6 +202,9 @@ function WorkspaceSession({
     handle ||
     packageId ||
     legacyParams.has("raw_message_source") ||
+    legacyParams.has("occurrence") ||
+    legacyParams.has("version") ||
+    legacyParams.has("generation") ||
     legacyParams.get("view") === "reader"
   );
   const open = (section: WorkspaceSection) => {
@@ -710,6 +713,13 @@ function ExpandedModule(
         </div>
       );
     if (section === "viewer") {
+      if (["raw_message_source", "occurrence", "version", "generation"].some((key) => props.params.has(key))) {
+        return (
+          <SummaryState title="Source selection unavailable" error>
+            Open this source with its complete version and occurrence coordinates from Sources.
+          </SummaryState>
+        );
+      }
       return <UnitIntakeWorkspace />;
     }
     return (
