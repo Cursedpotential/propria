@@ -49,6 +49,8 @@ from server.api.sms_routes import (
     _message_notes,
     _message_sql,
     _message_table,
+    _placement_service,
+    _resolve_cell_original,
     _raw_conversation_names,
     _timeline_items,
 )
@@ -56,6 +58,12 @@ from server.api.sms_routes import (
 EXPORT_ID = re.compile(r"^[0-9a-f]{32}$")
 MAX_MESSAGES = 5000
 DEFAULT_TTL_SECONDS = 7 * 24 * 3600
+
+
+class ExportGroup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    table: str = Field(min_length=1)
+    ids: list[str] = Field(min_length=1)
 
 
 class ExportRequest(BaseModel):
@@ -70,6 +78,8 @@ class ExportRequest(BaseModel):
     end: datetime | None = None
     title: str = Field(default="", max_length=200)
     notes: str = Field(default="", max_length=8000)
+    groups: list[ExportGroup] | None = None
+    evidence: bool = False
 
 
 def _export_dir() -> Path:
@@ -188,6 +198,54 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
     return items
 
 
+async def _attach_original_evidence(app: FastAPI, items: list[dict[str, Any]]) -> None:
+    """Capture original table rows and exact source pins; never substitute normalized text."""
+    grouped: dict[str, set[str]] = {}
+    for item in items:
+        raw_id = (item.get("source") or {}).get("record") if item["id"].startswith(f"{NORMALIZED_MESSAGE_TABLE}:") else item["id"]
+        if not isinstance(raw_id, str) or ":" not in raw_id:
+            raise HTTPException(409, "A selected message has no original raw record")
+        table = raw_id.split(":", 1)[0]
+        if _message_table(table):
+            raise HTTPException(409, "A normalized record is not an original raw record")
+        grouped.setdefault(table, set()).add(raw_id)
+        item["raw_id"] = raw_id
+    originals: dict[str, dict] = {}
+    for table, ids in grouped.items():
+        records = _record_list(list(ids), table)
+        rows, = await _message_sql(
+            f"SELECT *, source_b2_address ?? type::record('run', run).source_b2_address AS evidence_source_location, "
+            f"source_b2_version_id ?? type::record('run', run).source_b2_version_id AS evidence_source_version, "
+            f"type::record('run', run).cell_id AS evidence_cell_id FROM {table} WHERE id IN {records};"
+        )
+        originals.update({row["id"]: row for row in rows})
+    placements: dict[tuple[str, str, str], tuple[dict, dict]] = {}
+    for item in items:
+        original = originals.get(item["raw_id"])
+        if original is None:
+            raise HTTPException(409, "A selected original raw record is unavailable")
+        source = item.get("source") or {}
+        location = original.get("evidence_source_location")
+        version = original.get("evidence_source_version")
+        if not location or not version or not original.get("evidence_cell_id"):
+            raise HTTPException(409, "Selected original has no complete version-pinned Cell source reference")
+        if (source.get("location") and source["location"] != location) or (source.get("version") and source["version"] != version):
+            raise HTTPException(409, "Original source reference changed")
+        cell = original["evidence_cell_id"]
+        key = (cell, location, version)
+        if key not in placements:
+            placements[key] = await run_in_threadpool(
+                _resolve_cell_original, _placement_service(app).workspace, cell, location, version
+            )
+        move, member = placements[key]
+        item["source"] = source | {"record": item["raw_id"], "location": location, "version": version,
+                                   "cell_id": cell, "package_id": move["package"],
+                                   "membership_revision": move["membership_revision"],
+                                   "member_operation": member["operation"], "placed_version": member["commit"],
+                                   "sha256": member["sha256"]}
+        item["raw_record"] = original
+
+
 async def _thread_names(table: str, items: list[dict[str, Any]]) -> dict[str, str]:
     """One contact label per thread id (normalized) or thread key (raw)."""
     if table == NORMALIZED_MESSAGE_TABLE:
@@ -223,13 +281,15 @@ def _write_export(path: Path, body: ExportRequest, items: list[dict[str, Any]], 
             "CREATE TABLE messages (seq INTEGER PRIMARY KEY, id TEXT NOT NULL, thread TEXT, date TEXT,"
             " direction TEXT, sender TEXT, contact_name TEXT, addresses TEXT, body TEXT, source TEXT,"
             " annotation TEXT, item_json TEXT NOT NULL);"
+            "CREATE TABLE original_records (message_id TEXT PRIMARY KEY, raw_id TEXT NOT NULL, raw_json TEXT NOT NULL, source_json TEXT NOT NULL);"
             "CREATE TABLE attachments (message_id TEXT NOT NULL, media_id TEXT, mime TEXT, name TEXT,"
             " streamable INTEGER, href TEXT);"
         )
         meta = {
             "export_id": path.stem,
             "created_at": datetime.now(UTC).isoformat(),
-            "table": body.table,
+            "table": body.table if not body.groups else "mixed",
+            "evidence": str(body.evidence).lower(),
             "table_label": MESSAGE_TABLES.get(body.table, (body.table, ""))[0],
             "title": body.title.strip() or "Selected messages",
             "notes": body.notes.strip(),
@@ -243,11 +303,13 @@ def _write_export(path: Path, body: ExportRequest, items: list[dict[str, Any]], 
             connection.execute(
                 "INSERT INTO messages VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);",
                 (seq, item["id"], thread, item.get("date"), item.get("direction"), item.get("sender"),
-                 names.get(thread or ""), json.dumps(addresses, ensure_ascii=False), item.get("body"),
+                 item.get("contact_name") or names.get(thread or ""), json.dumps(addresses, ensure_ascii=False), item.get("body"),
                  json.dumps(source, ensure_ascii=False) if source else None,
                  json.dumps(item["annotation"], ensure_ascii=False) if item.get("annotation") else None,
                  json.dumps(item, ensure_ascii=False)),
             )
+            if item.get("raw_record") is not None:
+                connection.execute("INSERT INTO original_records VALUES (?, ?, ?, ?);", (item["id"], item["raw_id"], json.dumps(item["raw_record"], ensure_ascii=False), json.dumps(source, ensure_ascii=False)))
             for attachment in item.get("attachments") or []:
                 connection.execute(
                     "INSERT INTO attachments VALUES (?, ?, ?, ?, ?, ?);",
@@ -277,10 +339,34 @@ def register_sms_export_routes(app: FastAPI) -> None:
     @app.post("/v1/sms/exports", tags=["sms"], summary="Snapshot selected messages for printing")
     async def create_export(body: ExportRequest) -> dict:
         _sweep_old_exports()
-        items = await _selected_items(body)
+        names: dict[str, str] = {}
+        if body.groups:
+            if body.ids or body.thread or body.threads or body.start or body.end:
+                raise HTTPException(422, "Choose grouped record selection or single-table selection")
+            if sum(len(group.ids) for group in body.groups) > MAX_MESSAGES:
+                raise HTTPException(422, f"Select at most {MAX_MESSAGES} messages")
+            items = []
+            for group in body.groups:
+                part = await _selected_items(ExportRequest(table=group.table, ids=group.ids))
+                group_names = await _thread_names(group.table, part)
+                for item in part:
+                    item["table"] = group.table
+                    item["contact_name"] = group_names.get(_message_thread(item) or "")
+                names.update(group_names)
+                items.extend(part)
+            if len({item["id"] for item in items}) != len(items):
+                raise HTTPException(422, "Duplicate record selection")
+            items.sort(key=lambda item: (item.get("date") or "", item["id"]))
+        else:
+            items = await _selected_items(body)
+            names = await _thread_names(body.table, items)
+            for item in items:
+                item["table"] = body.table
+                item["contact_name"] = names.get(_message_thread(item) or "")
         if not items:
             raise HTTPException(422, "Nothing selected")
-        names = await _thread_names(body.table, items)
+        if body.evidence:
+            await _attach_original_evidence(app, items)
         export_id = uuid.uuid4().hex
         path = _export_dir() / f"{export_id}.db"
         await run_in_threadpool(_write_export, path, body, items, names)

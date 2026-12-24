@@ -463,11 +463,11 @@ export function reviewDecisionRequest(action: "edit", edited: Record<string, unk
   return { action, edited };
 }
 
-export async function createSmsExport(table: string, ids: string[], title?: string, notes?: string, threads?: string[]) {
+export async function createSmsExport(table: string, ids: string[], title?: string, notes?: string, threads?: string[], groups?: { table: string; ids: string[] }[], evidence = false) {
   const res = await fetch("/v1/sms/exports", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ table, ids, threads, title, notes }),
+    body: JSON.stringify({ table, ids, threads, title, notes, groups, evidence }),
   });
   if (!res.ok) throw new Error((await res.json()).detail || "Export failed");
   return res.json() as Promise<{ export_id: string; message_count: number; attachment_count: number }>;

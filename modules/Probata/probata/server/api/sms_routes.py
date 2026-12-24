@@ -27,6 +27,7 @@ from collections import defaultdict
 from datetime import UTC, datetime
 from pathlib import Path, PurePosixPath
 from typing import Any, Literal
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, HTTPException, Query, Request, Response
 from server.studio.sms_source import HOLDER_BY_CELL, PinnedBackup, resolve as resolve_sms
@@ -65,11 +66,15 @@ RAW_MESSAGE_COLUMNS = (
     "id, date, <int>date AS date_sort, body, type, msg_box, element, address, addrs, "
     "(parts ?? []).map(|$part| {seq: $part.seq, ct: $part.ct, text: $part.text, path: $part.path, "
     "cl: $part.cl, name: $part.name, fn: $part.fn}) AS parts, "
-    "type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir"
+    "type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir, "
+    "contact_name, source_position, type::record('run', run).source_file_name AS source_name, "
+    "type::record('run', run).source_b2_address AS source_location, "
+    "type::record('run', run).source_b2_version_id AS source_version"
 )
 NATIVE_ATTACHMENT_COLUMNS = (
     "attachment_references, archive_member AS source_member, source_b2_address AS source_location, "
-    "source_b2_version_id AS source_version, type::record('run', run).cell_id AS cell_id"
+    "source_b2_version_id AS source_version, type::record('run', run).cell_id AS cell_id, "
+    "type::record('run', run).source_file_name AS source_name, source_position"
 )
 NORMALIZED_NATIVE_ATTACHMENT_COLUMNS = (
     "raw.attachment_references AS attachment_references, raw.archive_member AS source_member, "
@@ -342,6 +347,46 @@ async def _message_sql(*statements):
     return [rows, *rest]
 
 
+def _raw_source_href(table: str, record_key: str, source: dict) -> str | None:
+    if not source.get("version") or not source.get("location"):
+        return None
+    return f"/v1/sms/tables/{table}/raw-records/{record_key}/original?" + urlencode(
+        {"version": source["version"], "location": source["location"]}
+    )
+
+
+def _resolve_cell_original(workspace, cell: str, location: str, version: str) -> tuple[dict, dict]:
+    """Resolve an exact current placement or a byte-verified prior identity, not a guessed path."""
+    from propria_containerkit.preview import PinnedPreviewUnavailable
+    from server.studio.cell_vault import CellVault
+    from server.studio.placement import vault_location
+
+    vault = CellVault(workspace, cell)
+    matches = []
+    for package, candidate in vault.moves.items():
+        for member in candidate.get("members", []):
+            if member.get("role") != "original" or not member.get("association_ids"):
+                continue
+            current = vault_location(candidate, member)
+            previous = (vault.verified.get(member["operation"]) or {}).get("source") or {}
+            for ref in (current, previous):
+                if not all(ref.get(key) for key in ("storage_scheme", "bucket", "key", "version")):
+                    continue
+                address = f"{ref['storage_scheme']}:{ref['bucket']}/{ref['key']}"
+                if (location, version) == (address, ref["version"]) and (
+                    ref.get("sha256"), ref.get("size")
+                ) == (member.get("sha256"), member.get("size")):
+                    try:
+                        move = vault.require_completed(package)
+                    except PinnedPreviewUnavailable as exc:
+                        raise HTTPException(exc.status, str(exc)) from exc
+                    matches.append((move, member))
+                    break
+    if len(matches) != 1:
+        raise HTTPException(409, "Original source and version do not resolve to a unique completed Cell member")
+    return matches[0]
+
+
 def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: bool) -> dict[str, Any]:
     record = row["id"]
     key = base64.urlsafe_b64encode(record.encode()).decode().rstrip("=")
@@ -397,10 +442,21 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
                           if str(part.get("ct") or "").strip().lower().startswith("text/plain")
                           and isinstance(part.get("text"), str) and part["text"].strip().lower() not in ("", "null")]
             body = " ".join(text_parts) or None
-    return {"type": "message", "message": {
+    message = {
         "id": record, "date": date, "body": body, "direction": direction, "sender": sender,
         "addresses": addresses, "attachments": attachments,
-    }}
+    }
+    if not normalized:
+        message["contact_name"] = row.get("contact_name")
+        message["source"] = {
+            "record": record, "raw_href": f"/v1/sms/tables/{table}/raw-records/{key}",
+            **{field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position")
+               if row.get(f"source_{field}") is not None},
+        }
+        href = _raw_source_href(table, key, message["source"])
+        if href:
+            message["source"]["href"] = href
+    return {"type": "message", "message": message}
 
 
 def _timeline_continuation(cursor: str) -> str:
@@ -462,6 +518,15 @@ def _timeline_items(rows: list[dict]) -> list[dict]:
             field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
             if row.get(f"source_{field}") is not None
         }
+        raw_id = message["source"].get("record")
+        if isinstance(raw_id, str) and ":" in raw_id:
+            raw_table = raw_id.split(":", 1)[0]
+            if raw_table in MESSAGE_TABLES and raw_table != NORMALIZED_MESSAGE_TABLE:
+                raw_key = base64.urlsafe_b64encode(raw_id.encode()).decode().rstrip("=")
+                message["source"]["raw_href"] = f"/v1/sms/tables/{raw_table}/raw-records/{raw_key}"
+                href = _raw_source_href(raw_table, raw_key, message["source"])
+                if href:
+                    message["source"]["href"] = href
         items.append(message)
     return items
 
@@ -1200,6 +1265,41 @@ def register_sms_routes(app: FastAPI) -> None:
         if not page["items"] or page["items"][0]["id"] != record:
             raise HTTPException(404, "Message not found")
         return page["items"][0]
+
+    @app.get("/v1/sms/tables/{table}/raw-records/{record_key}", tags=["sms"], summary="Open one exact original raw message record")
+    async def raw_message_record(table: str, record_key: str) -> dict:
+        if _message_table(table) or len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
+            raise HTTPException(404, "Original raw message not found")
+        try:
+            record = base64.urlsafe_b64decode(record_key + "=" * (-len(record_key) % 4)).decode()
+        except ValueError:
+            raise HTTPException(404, "Original raw message not found") from None
+        if not record.startswith(f"{table}:"):
+            raise HTTPException(404, "Original raw message not found")
+        rows, = await _message_sql(
+            f"SELECT * FROM {table} WHERE id = type::record({json.dumps(record, ensure_ascii=False)});"
+        )
+        if len(rows) != 1 or rows[0].get("id") != record:
+            raise HTTPException(404, "Original raw message not found")
+        return rows[0]
+
+    @app.get("/v1/sms/tables/{table}/raw-records/{record_key}/original", tags=["sms"], summary="Open the version-pinned original Cell file")
+    async def raw_message_original(table: str, record_key: str, location: str, version: str):
+        raw = await raw_message_record(table, record_key)
+        record = raw["id"]
+        rows, = await _message_sql(
+            "SELECT source_b2_address ?? type::record('run', run).source_b2_address AS location, "
+            "source_b2_version_id ?? type::record('run', run).source_b2_version_id AS version, "
+            "type::record('run', run).cell_id AS cell_id "
+            f"FROM {table} WHERE id = type::record({json.dumps(record, ensure_ascii=False)});"
+        )
+        if len(rows) != 1 or (rows[0].get("location"), rows[0].get("version")) != (location, version) or not rows[0].get("cell_id"):
+            raise HTTPException(409, "Original source reference changed or is incomplete")
+        move, member = await run_in_threadpool(
+            _resolve_cell_original, _placement_service(app).workspace, rows[0]["cell_id"], location, version
+        )
+        from server.studio.vault_delivery import member_redirect
+        return await member_redirect(move, member["operation"])
 
     @app.get("/v1/sms/tables/{table}/attachments/{record_key}/{part_index}", tags=["sms"],
              summary="Open a stored attachment from one message")
