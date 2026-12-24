@@ -1,4 +1,5 @@
 """One bounded invocation boundary for the existing private Chat History binary."""
+
 from __future__ import annotations
 
 import asyncio
@@ -13,11 +14,13 @@ _agent_slots = asyncio.Semaphore(2)
 
 async def call_chat_history(op: str, pin: dict, **fields) -> Any:
     data = json.dumps({"op": op, "pin": pin, **fields}, ensure_ascii=False).encode()
-    async with (_agent_slots if op == "ask" else _read_slots):
+    async with _agent_slots if op == "ask" else _read_slots:
         try:
             process = await asyncio.create_subprocess_exec(
-                "/usr/local/bin/chat-history", stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+                "/usr/local/bin/chat-history",
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
             )
         except OSError:
             raise HTTPException(503, "The Chats retrieval runtime is unavailable") from None
