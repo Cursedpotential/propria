@@ -66,3 +66,34 @@ func newQueryCharge() (string, error) {
 	}
 	return "query_" + hex.EncodeToString(b[:]), nil
 }
+
+// A retry is an explicit human recovery of one otherwise unresolved reservation.
+// The original remains fully held; this separately reserved, deterministic ID
+// can never be retried a second time, even if the provider result is lost.
+func validRetryCharge(charge string) bool {
+	if len(charge) != 64 {
+		return false
+	}
+	decoded, err := hex.DecodeString(charge)
+	return err == nil && hex.EncodeToString(decoded) == charge
+}
+func (s *Store) reserveMessageRetryTokens(ctx context.Context, original string, upper int) (string, error) {
+	if !validRetryCharge(original) || upper <= 0 || upper > messageBudgetCap {
+		return "", errors.New("invalid manual embedding retry charge")
+	}
+	charge := "retry_" + original
+	sql := `BEGIN TRANSACTION;
+        LET $budget = SELECT * FROM ONLY type::record($budget_id);
+        LET $old = SELECT * FROM ONLY type::record($original_id);
+        IF $budget=NONE OR $budget.embedding_space!=$space OR $budget.limit>8000000 OR $budget.used+$budget.reserved+$upper>$budget.limit { THROW 'message free-token budget unavailable'; };
+        IF $old=NONE OR $old.state!='reserved' OR $old.upper!=$upper OR $old.used!=0 OR $old.budget_ref!=type::record($budget_id) OR $budget.reserved<$upper { THROW 'original uncertain charge is not current'; };
+        IF (SELECT VALUE id FROM ONLY type::record($charge_id)) != NONE { THROW 'message embedding retry charge already exists'; };
+        UPDATE type::record($budget_id) SET reserved += $upper;
+        CREATE type::record($charge_id) SET budget_ref=type::record($budget_id), upper=$upper, used=0, state='reserved', created_at=time::now();
+        COMMIT TRANSACTION;`
+	err := s.messageBudgetTransaction(ctx, sql, map[string]any{"budget_id": messageBudgetID, "space": s.embeddings.settings.Space, "original_id": "message_embedding_charge:" + original, "charge_id": "message_embedding_charge:" + charge, "upper": upper})
+	if err != nil {
+		return "", err
+	}
+	return charge, nil
+}

@@ -82,3 +82,31 @@ func TestBoundedCurrentSourceExcerpt(t *testing.T) {
 		t.Fatal("invalid source span accepted")
 	}
 }
+
+func TestManualRetryRequiresExplicitExactPage(t *testing.T) {
+	base := MessageIndexRequest{Thread: "thread:a", PartitionStart: "2026-12-01T00:00:00Z", BeforeDate: "2026-12-02T00:00:00Z", LimitPages: 1, MaxTokens: 100}
+	base.RetryReservedCharge = strings.Repeat("a", 64)
+	if err := base.validate(); err != nil {
+		t.Fatal(err)
+	}
+	malformed := base
+	malformed.RetryReservedCharge = "retry_" + base.RetryReservedCharge
+	if malformed.validate() == nil {
+		t.Fatal("derived retry ID accepted as original")
+	}
+	plan := base
+	plan.PlanOnly = true
+	if plan.validate() == nil {
+		t.Fatal("retry allowed in planner")
+	}
+	finalize := base
+	finalize.Finalize = true
+	if finalize.validate() == nil {
+		t.Fatal("retry allowed during finalization")
+	}
+	multi := base
+	multi.LimitPages = 2
+	if multi.validate() == nil {
+		t.Fatal("multi-page retry allowed")
+	}
+}

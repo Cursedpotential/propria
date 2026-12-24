@@ -271,6 +271,58 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 			t.Fatalf("native fixture %s %v %+v", table, err, receipt)
 		}
 	}
+	// Explicit recovery of one uncertain original reservation keeps that hold
+	// and gives the exact still-missing batch a single distinct retry identity.
+	query("CREATE sms_raw:retry SET source_b2_version_id='retry-v1'; CREATE message:retry SET thread=thread:retry, raw=sms_raw:retry,date=d'2026-12-01T00:00:00Z',direction='received',body='Fictional retry message';")
+	retryReq := MessageIndexRequest{Thread: "thread:retry", PartitionStart: "2026-12-01T00:00:00Z", BeforeDate: "2026-12-02T00:00:00Z", LimitPages: 1, MaxTokens: 1000}
+	rp, rr, err := store.readMessagePage(ctx, retryReq)
+	if err != nil || len(rp) != 1 {
+		t.Fatalf("retry fixture dry plan: %v", err)
+	}
+	rkey := messageDigest([]any{retryReq.SourceTable, retryReq.Thread, retryReq.PartitionStart, retryReq.recipe(), store.embeddings.settings.Space, store.embeddings.settings.Dimensions, rp[0].Text, rp[0].Pieces})
+	original := messageDigest([]string{rkey})
+	if err = store.reserveMessageTokens(ctx, original, rr.PlannedTokenUpper); err != nil {
+		t.Fatal(err)
+	}
+	beforeCalls := passageCalls.Load()
+	if _, err = store.indexMessagePage(ctx, retryReq); err == nil || passageCalls.Load() != beforeCalls {
+		t.Fatal("default uncertain charge must fail closed")
+	}
+	retryReq.RetryReservedCharge = strings.Repeat("a", 64)
+	if _, err = store.indexMessagePage(ctx, retryReq); err == nil || passageCalls.Load() != beforeCalls {
+		t.Fatal("mismatched manual charge accepted")
+	}
+	retryReq.RetryReservedCharge = original
+	recovered, err := store.indexMessagePage(ctx, retryReq)
+	if err != nil || recovered.Created != 1 || recovered.ActualTokens != 8 || recovered.ModelRequests != 1 || passageCalls.Load() != beforeCalls+1 {
+		t.Fatalf("exact manual recovery failed: %+v %v", recovered, err)
+	}
+	if _, err = store.indexMessagePage(ctx, retryReq); err == nil || passageCalls.Load() != beforeCalls+1 {
+		t.Fatal("manual recovery was not one-shot")
+	}
+	holds, err := surrealdb.Query[[]struct {
+		State string `cbor:"state"`
+		Upper int    `cbor:"upper"`
+		Used  int    `cbor:"used"`
+	}](ctx, db, "SELECT state,upper,used FROM array::map($ids,|$i| type::record($i))", map[string]any{"ids": []string{"message_embedding_charge:" + original, "message_embedding_charge:retry_" + original}})
+	if err != nil || holds == nil || len(*holds) != 1 || len((*holds)[0].Result) != 2 {
+		t.Fatal("cannot read retry ledger")
+	}
+	old, newCount := 0, 0
+	for _, x := range (*holds)[0].Result {
+		if x.State == "reserved" && x.Upper == rr.PlannedTokenUpper && x.Used == 0 {
+			old++
+		}
+		if x.State == "settled" && x.Upper == rr.PlannedTokenUpper && x.Used == 8 {
+			newCount++
+		}
+	}
+	if old != 1 || newCount != 1 {
+		t.Fatal("original hold changed or retry not settled")
+	}
+	if err = store.finalizeMessagePartition(ctx, retryReq); err != nil {
+		t.Fatal(err)
+	}
 	// A run cannot reset allowance or replay an uncertain request.
 	query("UPDATE message_embedding_budget:human SET limit=used+reserved+100;")
 	type raceResult struct {

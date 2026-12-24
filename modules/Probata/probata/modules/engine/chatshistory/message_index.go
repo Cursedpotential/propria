@@ -33,16 +33,17 @@ const (
 // An explicit thread is required. Continue the same thread by exact timestamp
 // and record ID, not an offset that moves when earlier records are inserted.
 type MessageIndexRequest struct {
-	SourceTable    string `json:"source_table,omitempty"`
-	PartitionStart string `json:"partition_start,omitempty"`
-	Finalize       bool   `json:"finalize,omitempty"`
-	Thread         string `json:"thread"`
-	AfterID        string `json:"after_id,omitempty"`
-	AfterDate      string `json:"after_date,omitempty"`
-	BeforeDate     string `json:"before_date"`
-	LimitPages     int    `json:"limit_pages"`
-	PlanOnly       bool   `json:"plan_only,omitempty"`
-	MaxTokens      int    `json:"max_tokens,omitempty"`
+	SourceTable         string `json:"source_table,omitempty"`
+	PartitionStart      string `json:"partition_start,omitempty"`
+	Finalize            bool   `json:"finalize,omitempty"`
+	Thread              string `json:"thread"`
+	AfterID             string `json:"after_id,omitempty"`
+	AfterDate           string `json:"after_date,omitempty"`
+	BeforeDate          string `json:"before_date"`
+	LimitPages          int    `json:"limit_pages"`
+	PlanOnly            bool   `json:"plan_only,omitempty"`
+	MaxTokens           int    `json:"max_tokens,omitempty"`
+	RetryReservedCharge string `json:"retry_reserved_charge,omitempty"`
 }
 
 type MessageIndexReceipt struct {
@@ -172,6 +173,11 @@ func messagePassages(rows []messageRow) ([]messagePassage, MessageIndexReceipt) 
 func tokenUpper(text string) int { return len(text) + 32 }
 
 func (r MessageIndexRequest) validate() error {
+	if r.RetryReservedCharge != "" {
+		if r.PlanOnly || r.Finalize || r.LimitPages != 1 || !validRetryCharge(r.RetryReservedCharge) {
+			return errors.New("manual reserved-charge retry requires one exact indexing page")
+		}
+	}
 	if !r.PlanOnly && !r.Finalize && r.MaxTokens < 1 {
 		return errors.New("explicit free-token budget required for indexing")
 	}
@@ -203,6 +209,9 @@ func (r MessageIndexRequest) validate() error {
 }
 
 func MessageIndexWorkflow(ctx workflow.Context, request MessageIndexRequest) (MessageIndexReceipt, error) {
+	if request.RetryReservedCharge != "" {
+		return MessageIndexReceipt{}, errors.New("reserved-charge recovery is operator CLI only")
+	}
 	if err := request.validate(); err != nil {
 		return MessageIndexReceipt{}, err
 	}
@@ -258,6 +267,9 @@ func MessageIndexWorkflow(ctx workflow.Context, request MessageIndexRequest) (Me
 }
 
 func MessageIndexActivity(ctx context.Context, request MessageIndexRequest) (MessageIndexReceipt, error) {
+	if request.RetryReservedCharge != "" && activity.IsActivity(ctx) {
+		return MessageIndexReceipt{}, errors.New("reserved-charge recovery is operator CLI only")
+	}
 	if err := request.validate(); err != nil {
 		return MessageIndexReceipt{}, err
 	}
@@ -378,6 +390,9 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 		required += tokenUpper(p.Text)
 		pending = append(pending, pendingPassage{p, key, rid})
 	}
+	if req.RetryReservedCharge != "" && (receipt.Existing != 0 || len(pending) == 0 || len(pending) > messageBatchSize) {
+		return receipt, errors.New("manual retry requires exactly one still-missing original batch")
+	}
 	if required > req.MaxTokens {
 		return receipt, errors.New("message page exceeds explicit free-token budget; run read-only plan or increase verified budget")
 	}
@@ -395,7 +410,15 @@ func (s *Store) indexMessagePage(ctx context.Context, req MessageIndexRequest) (
 			activity.RecordHeartbeat(ctx, receipt.Created, receipt.Existing)
 		}
 		charge := messageDigest(batchKeys)
-		if err := s.reserveMessageTokens(ctx, charge, batchBound); err != nil {
+		if req.RetryReservedCharge != "" {
+			if charge != req.RetryReservedCharge {
+				return receipt, errors.New("manual retry original charge hash does not match current source page")
+			}
+			charge, err = s.reserveMessageRetryTokens(ctx, charge, batchBound)
+			if err != nil {
+				return receipt, err
+			}
+		} else if err := s.reserveMessageTokens(ctx, charge, batchBound); err != nil {
 			return receipt, err
 		}
 		vectors, used, err := s.embeddings.embedBatchWithUsage(ctx, "passage", inputs)
