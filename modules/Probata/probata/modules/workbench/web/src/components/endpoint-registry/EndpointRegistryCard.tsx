@@ -36,7 +36,14 @@ const CATEGORIES = [
 
 type Category = (typeof CATEGORIES)[number];
 
-// Static endpoint registry - in production this would come from an API
+// External URLs resolve from env (anti-hardcoding rule) — no fixed targets in code
+const MCP_GATEWAY_URL = import.meta.env.VITE_MCP_GATEWAY_URL ?? "";
+const LOGTO_URL = import.meta.env.VITE_LOGTO_URL ?? "";
+const COOLIFY_URL = import.meta.env.VITE_COOLIFY_URL ?? "";
+const FILESTASH_URL = import.meta.env.VITE_FILESTASH_URL ?? "";
+const TAILSCALE_DOMAIN = import.meta.env.VITE_TAILSCALE_DOMAIN ?? "";
+
+// Static endpoint registry — external URLs come from env above; internal paths are relative
 const ENDPOINTS: Endpoint[] = [
   // User Surface
   {
@@ -142,7 +149,7 @@ const ENDPOINTS: Endpoint[] = [
   // Backend Connections
   {
     name: "ContextForge MCP Gateway",
-    url: "https://mcp.mitechconsult.com",
+    url: MCP_GATEWAY_URL,
     category: "Backend Connections",
     subcategory: "MCP Gateway",
     description: "Primary MCP gateway with virtual servers",
@@ -153,7 +160,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "ContextForge Admin API",
-    url: "https://mcp.mitechconsult.com/admin",
+    url: `${MCP_GATEWAY_URL}/admin`,
     category: "Backend Connections",
     subcategory: "Admin",
     description: "ContextForge admin interface",
@@ -164,7 +171,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "ContextForge MCP SSE",
-    url: "https://mcp.mitechconsult.com/sse",
+    url: `${MCP_GATEWAY_URL}/sse`,
     category: "Backend Connections",
     subcategory: "MCP",
     description: "Server-sent events for MCP",
@@ -174,7 +181,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "ContextForge Virtual Servers",
-    url: "https://mcp.mitechconsult.com/<vserver>/mcp",
+    url: `${MCP_GATEWAY_URL}/<vserver>/mcp`,
     category: "Backend Connections",
     subcategory: "Virtual MCP",
     description: "Per-virtual-server MCP endpoints",
@@ -184,7 +191,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Logto Auth",
-    url: "https://login.mitechconsult.com/oidc",
+    url: `${LOGTO_URL}/oidc`,
     category: "Backend Connections",
     subcategory: "Auth",
     description: "OIDC identity provider",
@@ -195,7 +202,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Coolify Dashboard",
-    url: "https://coolify.mitechconsult.com",
+    url: COOLIFY_URL,
     category: "Backend Connections",
     subcategory: "Infra",
     description: "Coolify deployment dashboard",
@@ -206,7 +213,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Filestash",
-    url: "https://filestash.mitechconsult.com",
+    url: FILESTASH_URL,
     category: "Backend Connections",
     subcategory: "Storage",
     description: "File storage and sharing",
@@ -1302,7 +1309,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Kasm",
-    url: "kasm.tilapia-skilift.ts.net",
+    url: `kasm.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Remote",
     description: "Kasm remote desktop",
@@ -1313,7 +1320,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Temporal",
-    url: "temporal.tilapia-skilift.ts.net",
+    url: `temporal.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Workflow",
     description: "Temporal workflow",
@@ -1324,7 +1331,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Metabase",
-    url: "metabase.tilapia-skilift.ts.net",
+    url: `metabase.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "BI",
     description: "Metabase analytics",
@@ -1335,7 +1342,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "LibreChat",
-    url: "librechat.tilapia-skilift.ts.net",
+    url: `librechat.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Chat",
     description: "LibreChat instance",
@@ -1357,7 +1364,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Opencode",
-    url: "opencode.tilapia-skilift.ts.net",
+    url: `opencode.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Dev",
     description: "Opencode instance",
@@ -1390,7 +1397,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "LibreChat (OVH Files)",
-    url: "librechat.tilapia-skilift.ts.net",
+    url: `librechat.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Chat",
     description: "LibreChat on OVH Files",
@@ -1401,7 +1408,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Metabase (OVH Files)",
-    url: "metabase.tilapia-skilift.ts.net",
+    url: `metabase.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "BI",
     description: "Metabase on OVH Files",
@@ -1456,7 +1463,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Kasm (OVH Files)",
-    url: "kasm.tilapia-skilift.ts.net",
+    url: `kasm.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Remote",
     description: "Kasm on OVH Files",
@@ -1467,7 +1474,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "LibreChat (OVH Files)",
-    url: "librechat.tilapia-skilift.ts.net",
+    url: `librechat.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Chat",
     description: "LibreChat on OVH Files",
@@ -1478,7 +1485,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Metabase (OVH Files)",
-    url: "metabase.tilapia-skilift.ts.net",
+    url: `metabase.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "BI",
     description: "Metabase on OVH Files",
@@ -1489,7 +1496,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Opencode (OVH Files)",
-    url: "opencode.tilapia-skilift.ts.net",
+    url: `opencode.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Dev",
     description: "Opencode on OVH Files",
@@ -1500,7 +1507,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "PGAdmin",
-    url: "pgadmin.tilapia-skilift.ts.net",
+    url: `pgadmin.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "DB",
     description: "PGAdmin",
@@ -1511,7 +1518,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Platform API",
-    url: "platform-api.tilapia-skilift.ts.net",
+    url: `platform-api.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "API",
     description: "Platform API tailnet",
@@ -1522,7 +1529,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Progress",
-    url: "progress.tilapia-skilift.ts.net",
+    url: `progress.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Monitoring",
     description: "Progress board",
@@ -1533,7 +1540,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Temporal",
-    url: "temporal.tilapia-skilift.ts.net",
+    url: `temporal.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Workflow",
     description: "Temporal workflow",
@@ -1544,7 +1551,7 @@ const ENDPOINTS: Endpoint[] = [
   },
   {
     name: "Workbench",
-    url: "workbench.tilapia-skilift.ts.net",
+    url: `workbench.${TAILSCALE_DOMAIN}`,
     category: "Tailscale",
     subcategory: "Workbench",
     description: "Workbench tailnet",

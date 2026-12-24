@@ -10,8 +10,9 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="${SCRIPT_DIR}/docker-compose.yml"
-ZONE_FILE="${SCRIPT_DIR}/int.mitechconsult.com.zone"
-ACME_ZONE_FILE="${SCRIPT_DIR}/zones/_acme-challenge.int.mitechconsult.com.db"
+INT_DOMAIN="${INT_DOMAIN:-}"
+ZONE_FILE="${SCRIPT_DIR}/${INT_DOMAIN}.zone"
+ACME_ZONE_FILE="${SCRIPT_DIR}/zones/_acme-challenge.${INT_DOMAIN}.db"
 CERTS_DIR="${SCRIPT_DIR}/certs"
 ENV_FILE="${SCRIPT_DIR}/.env"
 
@@ -87,11 +88,11 @@ stage_import() {
   log "Stage: import — migrating CoreDNS zone data to Technitium"
 
   # Parse the CoreDNS zone file and create Technitium zones via API
-  # Zone 1: int.mitechconsult.com (internal)
-  log "Creating zone: int.mitechconsult.com"
+  # Zone 1: ${INT_DOMAIN} (internal)
+  log "Creating zone: ${INT_DOMAIN}"
   tech_api "POST" "zones" "$(cat <<'JSON'
 {
-  "name": "int.mitechconsult.com",
+  "name": "${INT_DOMAIN}",
   "type": "Master",
   "ttl": 60,
   "networks": [],
@@ -100,11 +101,11 @@ stage_import() {
 JSON
 )"
 
-  # Zone 2: _acme-challenge.int.mitechconsult.com (ACME DNS-01)
-  log "Creating zone: _acme-challenge.int.mitechconsult.com"
+  # Zone 2: _acme-challenge.${INT_DOMAIN} (ACME DNS-01)
+  log "Creating zone: _acme-challenge.${INT_DOMAIN}"
   tech_api "POST" "zones" "$(cat <<'JSON'
 {
-  "name": "_acme-challenge.int.mitechconsult.com",
+  "name": "_acme-challenge.${INT_DOMAIN}",
   "type": "Master",
   "ttl": 60,
   "networks": [],
@@ -113,8 +114,8 @@ JSON
 JSON
 )"
 
-  # Parse and import records from int.mitechconsult.com.zone
-  log "Importing records from int.mitechconsult.com.zone"
+  # Parse and import records from ${INT_DOMAIN}.zone
+  log "Importing records from ${INT_DOMAIN}.zone"
   while IFS= read -r line; do
     # Skip comments, SOA, NS records (handled by zone creation), empty lines
     [[ "${line}" =~ ^\; ]] && continue
@@ -143,7 +144,7 @@ JSON
       rdata="${rdata%.}"
 
       log "  Adding record: ${name} ${rtype} ${rdata}"
-      tech_api "POST" "zones/int.mitechconsult.com/records" "$(cat <<JSON
+      tech_api "POST" "zones/${INT_DOMAIN}/records" "$(cat <<JSON
 {
   "type": "${rtype}",
   "name": "${name}",
@@ -177,7 +178,7 @@ JSON
         fi
 
         log "  Adding ACME record: ${name} TXT ${rdata}"
-        tech_api "POST" "zones/_acme-challenge.int.mitechconsult.com/records" "$(cat <<JSON
+        tech_api "POST" "zones/_acme-challenge.${INT_DOMAIN}/records" "$(cat <<JSON
 {
   "type": "TXT",
   "name": "${name}",
@@ -214,7 +215,7 @@ stage_verify() {
   local all_pass=true
 
   # Test internal zone
-  for record in "logto.int.mitechconsult.com" "coolify.int.mitechconsult.com" "workbench.int.mitechconsult.com" "contextforge.int.mitechconsult.com" "temporal.int.mitechconsult.com"; do
+  for record in "logto.${INT_DOMAIN}" "coolify.${INT_DOMAIN}" "workbench.${INT_DOMAIN}" "contextforge.${INT_DOMAIN}" "temporal.${INT_DOMAIN}"; do
     local core_result tech_result
     core_result=$(dig @${core_dns} -p ${CORE_DNS_PORT} "${record}" CNAME +short 2>/dev/null || echo "FAIL")
     tech_result=$(dig @${tech_dns} -p ${TECH_DNS_PORT} "${record}" CNAME +short 2>/dev/null || echo "FAIL")
@@ -229,8 +230,8 @@ stage_verify() {
 
   # Test ACME zone
   local core_acme tech_acme
-  core_acme=$(dig @${core_dns} -p ${CORE_DNS_PORT} "_acme-challenge.int.mitechconsult.com" NS +short 2>/dev/null || echo "FAIL")
-  tech_acme=$(dig @${tech_dns} -p ${TECH_DNS_PORT} "_acme-challenge.int.mitechconsult.com" NS +short 2>/dev/null || echo "FAIL")
+  core_acme=$(dig @${core_dns} -p ${CORE_DNS_PORT} "_acme-challenge.${INT_DOMAIN}" NS +short 2>/dev/null || echo "FAIL")
+  tech_acme=$(dig @${tech_dns} -p ${TECH_DNS_PORT} "_acme-challenge.${INT_DOMAIN}" NS +short 2>/dev/null || echo "FAIL")
 
   if [[ "${core_acme}" == "${tech_acme}" ]]; then
     log "  PASS: ACME zone NS records match"
@@ -310,7 +311,7 @@ COMPOSE
 
   # 4. Verify production ports
   log "Verifying Technitium on production ports..."
-  for record in "logto.int.mitechconsult.com" "workbench.int.mitechconsult.com"; do
+  for record in "logto.${INT_DOMAIN}" "workbench.${INT_DOMAIN}"; do
     local result
     result=$(dig @127.0.0.1 -p 53 "${record}" CNAME +short 2>/dev/null || echo "FAIL")
     if [[ "${result}" != "FAIL" ]]; then
@@ -345,7 +346,7 @@ services:
       - NET_BIND_SERVICE
     volumes:
       - ./Corefile:/Corefile
-      - ./int.mitechconsult.com.zone:/int.mitechconsult.com.zone
+      - ./${INT_DOMAIN}.zone:/${INT_DOMAIN}.zone
       - ./zones:/zones
       - ./certs:/certs:ro
     ports:

@@ -40,7 +40,13 @@ const CATEGORIES = [
 
 type Category = (typeof CATEGORIES)[number];
 
-// Static endpoint registry - in production this would come from an API
+// Backend Connection URLs resolve from env (anti-hardcoding rule) — no fixed targets in code
+const MCP_GATEWAY_URL = import.meta.env.VITE_MCP_GATEWAY_URL ?? "";
+const LOGTO_URL = import.meta.env.VITE_LOGTO_URL ?? "";
+const COOLIFY_URL = import.meta.env.VITE_COOLIFY_URL ?? "";
+const FILESTASH_URL = import.meta.env.VITE_FILESTASH_URL ?? "";
+
+// Static endpoint registry — external URLs come from env above; internal paths are relative
 const ENDPOINTS: Endpoint[] = [
   // Workbench Front-End (Desktop)
   { name: "Workbench Home (Legacy)", url: "/", category: "Workbench Front-End (Desktop)", subcategory: "Legacy", description: "Legacy root redirect", status: "healthy", internal: true },
@@ -90,13 +96,13 @@ const ENDPOINTS: Endpoint[] = [
   { name: "Mobile Endpoints", url: "/m/endpoints", category: "Workbench Front-End (Mobile)", subcategory: "Endpoints", description: "Mobile endpoint registry", status: "healthy", internal: true },
 
   // Backend Connections
-  { name: "ContextForge MCP Gateway", url: "https://mcp.mitechconsult.com", category: "Backend Connections", subcategory: "MCP Gateway", description: "Primary MCP gateway with virtual servers", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto + Bearer" },
-  { name: "ContextForge Admin API", url: "https://mcp.mitechconsult.com/admin", category: "Backend Connections", subcategory: "Admin", description: "ContextForge admin interface", status: "healthy", internal: false, protocol: "HTTPS", auth: "Basic + Logto" },
-  { name: "ContextForge MCP SSE", url: "https://mcp.mitechconsult.com/sse", category: "Backend Connections", subcategory: "MCP", description: "Server-sent events for MCP", status: "healthy", internal: false, protocol: "SSE" },
-  { name: "ContextForge Virtual Servers", url: "https://mcp.mitechconsult.com/<vserver>/mcp", category: "Backend Connections", subcategory: "Virtual MCP", description: "Per-virtual-server MCP endpoints", status: "healthy", internal: false, protocol: "HTTPS" },
-  { name: "Logto Auth", url: "https://login.mitechconsult.com/oidc", category: "Backend Connections", subcategory: "Auth", description: "OIDC identity provider", status: "healthy", internal: false, protocol: "HTTPS", auth: "OIDC" },
-  { name: "Coolify Dashboard", url: "https://coolify.mitechconsult.com", category: "Backend Connections", subcategory: "Infra", description: "Coolify deployment dashboard", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto" },
-  { name: "Filestash", url: "https://filestash.mitechconsult.com", category: "Backend Connections", subcategory: "Storage", description: "File storage and sharing", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto" },
+  { name: "ContextForge MCP Gateway", url: MCP_GATEWAY_URL, category: "Backend Connections", subcategory: "MCP Gateway", description: "Primary MCP gateway with virtual servers", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto + Bearer" },
+  { name: "ContextForge Admin API", url: `${MCP_GATEWAY_URL}/admin`, category: "Backend Connections", subcategory: "Admin", description: "ContextForge admin interface", status: "healthy", internal: false, protocol: "HTTPS", auth: "Basic + Logto" },
+  { name: "ContextForge MCP SSE", url: `${MCP_GATEWAY_URL}/sse`, category: "Backend Connections", subcategory: "MCP", description: "Server-sent events for MCP", status: "healthy", internal: false, protocol: "SSE" },
+  { name: "ContextForge Virtual Servers", url: `${MCP_GATEWAY_URL}/<vserver>/mcp`, category: "Backend Connections", subcategory: "Virtual MCP", description: "Per-virtual-server MCP endpoints", status: "healthy", internal: false, protocol: "HTTPS" },
+  { name: "Logto Auth", url: `${LOGTO_URL}/oidc`, category: "Backend Connections", subcategory: "Auth", description: "OIDC identity provider", status: "healthy", internal: false, protocol: "HTTPS", auth: "OIDC" },
+  { name: "Coolify Dashboard", url: COOLIFY_URL, category: "Backend Connections", subcategory: "Infra", description: "Coolify deployment dashboard", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto" },
+  { name: "Filestash", url: FILESTASH_URL, category: "Backend Connections", subcategory: "Storage", description: "File storage and sharing", status: "healthy", internal: false, protocol: "HTTPS", auth: "Logto" },
   { name: "Workbench API", url: "/api", category: "Backend Connections", subcategory: "API", description: "Platform Workbench REST API", status: "healthy", internal: true, protocol: "HTTPS", auth: "Bearer" },
   { name: "SMS API", url: "/api/sms", category: "Backend Connections", subcategory: "API", description: "SMS processing endpoints", status: "healthy", internal: true, protocol: "HTTPS", auth: "Bearer" },
   { name: "Analysis API", url: "/api/analysis", category: "Backend Connections", subcategory: "API", description: "Analysis graph endpoints", status: "healthy", internal: true, protocol: "HTTPS", auth: "Bearer" },

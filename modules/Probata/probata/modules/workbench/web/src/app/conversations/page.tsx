@@ -103,15 +103,6 @@ const COLUMNS = [
   }),
 ];
 
-function togglePrint(messageId: string) {
-  printSelectionStore.setState((prev) => {
-    const next = new Set(prev);
-    if (next.has(messageId)) next.delete(messageId);
-    else next.add(messageId);
-    return next;
-  });
-}
-
 // ── SOURCE PICKER ──────────────────────────────────────────────────────────
 const SOURCE_COLUMNS: ImportedColumn<ImportedSource>[] = [
   { id: "file", title: "File", width: 220, grow: 1, phone: true, text: (s) => s.file_name },
