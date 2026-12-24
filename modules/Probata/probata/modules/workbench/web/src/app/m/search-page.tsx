@@ -12,8 +12,12 @@ export default function MobileSearchPage() {
     const href = `/m/search${next.size ? `?${next}` : ""}`;
     void (replace ? navigate.replace(href) : navigate.push(href));
   };
-  return <>
-    <PageBar title="Search" />
-    <div className="p-3"><SearchContent params={params} go={go} embedded /></div>
-  </>;
+  return (
+    <>
+      <PageBar title="Search" />
+      <div className="p-3">
+        <SearchContent params={params} go={go} embedded />
+      </div>
+    </>
+  );
 }

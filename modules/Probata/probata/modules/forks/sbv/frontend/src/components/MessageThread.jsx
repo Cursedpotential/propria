@@ -10,6 +10,7 @@ import AnalysisCopy from './AnalysisCopy'
 import { intakePins } from '../intake'
 
 import { API_BASE } from '../apiBase'
+import { recordBelongsToTable, selectedMessageExport, selectedMessagePrintPath } from '../utils/selectedMessageExport'
 
 const easternTime = new Intl.DateTimeFormat('en-US', {
   timeZone: 'America/New_York', year: 'numeric', month: 'short', day: 'numeric',
@@ -135,38 +136,38 @@ function NormalizedAnnotation({ message }) {
 
 const LOAD_SIZES = [75, 150, 250]
 
-function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal, tableSelector }) {
-  const [printSelection, setPrintSelection] = useState(new Set());
-  const [exportBusy, setExportBusy] = useState(false);
+function MessageThread({ conversation, startDate, endDate, messageLimit, matterId, conversationKeyRule, messagesUrl, timelineUrl, timelineTotal, tableSelector, messageTableId }) {
+  const [printSelection, setPrintSelection] = useState(new Set())
+  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState('')
 
   const handlePrintSelected = async () => {
-    if (printSelection.size === 0) return;
-    setExportBusy(true);
-    try {
-      const selectedMessages = [];
-      for (const item of items) {
-        const message = item.type === 'message' && item.message ? item.message : (item.type === 'call' ? item.call : item);
-        if (!message) continue;
-        if (message.id && printSelection.has(String(message.id))) {
-          selectedMessages.push(message);
-        }
-      }
-      const table = "sms_raw";
-      const ids = selectedMessages.map(m => String(m.id));
-      const res = await fetch(`${API_BASE}/v1/sms/exports`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ table, ids, title: "Selected messages", notes: "" }),
-      });
-      if (!res.ok) throw new Error("Export failed");
-      const data = await res.json();
-      window.open(`/workspace/sms/print/${data.export_id}`, "_blank");
-    } catch (error) {
-      console.error("Print export failed:", error);
-    } finally {
-      setExportBusy(false);
+    if (!messageTableId || !printSelection.size || exportBusy) return
+    setExportError('')
+    const popup = window.open('', '_blank')
+    if (!popup) {
+      setExportError('Allow popups to open the selected-message print preview.')
+      return
     }
-  };
+    popup.opener = null
+    setExportBusy(true)
+    try {
+      const res = await fetch('/v1/sms/exports', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(selectedMessageExport(messageTableId, printSelection)),
+      })
+      if (!res.ok) throw new Error('Could not create a selected-message export.')
+      const data = await res.json()
+      popup.location.replace(selectedMessagePrintPath(data.export_id))
+    } catch (error) {
+      popup.close()
+      setExportError(error instanceof Error ? error.message : 'Selected-message export failed.')
+    } finally {
+      setExportBusy(false)
+    }
+  }
   const messageEndpoint = messagesUrl || (API_BASE + '/messages')
   const [readError, setReadError] = useState('')
   const { resolvedTheme } = useTheme()
@@ -876,7 +877,13 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               </svg>
               <span className="d-none d-md-inline">Export PDF</span>
             </button>}
-            {printSelection.size > 0 && <button
+          </div>}
+        </div>
+      </div>
+
+      {messageTableId && (printSelection.size > 0 || exportError) && (
+        <div className="d-flex align-items-center gap-2 px-2 py-1">
+            {messageTableId && printSelection.size > 0 && <button
               onClick={handlePrintSelected}
               disabled={exportBusy}
               className="btn btn-sm btn-success d-flex align-items-center gap-1"
@@ -885,11 +892,12 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               <svg style={{width: '1rem', height: '1rem'}} fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
               </svg>
-              <span className="d-none d-md-inline">Print {printSelection.size}</span>
+              <span>Print {printSelection.size}</span>
             </button>}
-          </div>}
+          {printSelection.size > 0 && <button type="button" className="btn btn-sm btn-outline-secondary" onClick={() => setPrintSelection(new Set())}>Clear selection</button>}
+          {exportError && <span role="alert" className="small text-danger">{exportError}</span>}
         </div>
-      </div>
+      )}
 
       {/* Content */}
       <div ref={scrollContainerRef} onScroll={pagedReader ? loadMore : undefined} className={pagedReader ? "sbv-table-content flex-fill overflow-auto" : "flex-fill overflow-auto p-2 p-md-4 bg-body-secondary"} aria-busy={pagedReader ? loading : undefined}>
@@ -1002,24 +1010,26 @@ function MessageThread({ conversation, startDate, endDate, messageLimit, matterI
               const isMessenger = conversationKeyRule === 'messenger-adopted-thread-v1'
               const showSenderLabel = timelineUrl ? Boolean(message.sender) : isMessenger || (isGroupConversation && !isSent)
 
-              const isSelected = printSelection.has(String(message.id));
+              const selectable = recordBelongsToTable(message.id, messageTableId)
+              const isSelected = selectable && printSelection.has(message.id)
 
               return (
                 <div
                   key={message.id}
                   className={`d-flex align-items-start ${isSent ? 'justify-content-end' : 'justify-content-start'}`}
                 >
-                  <input
+                  {selectable && <input
                     type="checkbox"
-                    className="btn-check position-absolute start-0 mt-2 ms-1"
+                    aria-label="Select message for printing"
+                    className="form-check-input flex-shrink-0 m-2"
                     checked={isSelected}
                     onChange={() => setPrintSelection(prev => {
                       const next = new Set(prev);
-                      if (next.has(String(message.id))) next.delete(String(message.id));
-                      else next.add(String(message.id));
+                      if (next.has(message.id)) next.delete(message.id);
+                      else next.add(message.id);
                       return next;
                     })}
-                  />
+                  />}
                   <div className={pagedReader ? "sbv-table-message" : undefined}
                     style={message.media_type?.startsWith('audio/') ? { width: '90%' } : { maxWidth: timelineUrl ? '90%' : '70%' }}>
                     {/* Sender label for received messages in group conversations */}

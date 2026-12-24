@@ -116,7 +116,7 @@ export default function PlatformMessages() {
       {tablesError && <p role="alert">Couldn’t refresh the table list.</p>}
       {!table && selector}
       {timeline && <section aria-label="Normalized message timeline" className="platform-messages__reader platform-messages__timeline">
-        <MessageThread key={table.id} timelineTotal={table.total} tableSelector={selector}
+        <MessageThread key={table.id} messageTableId={table.id} timelineTotal={table.total} tableSelector={selector}
           timelineUrl={tablesUrl + '/' + encodeURIComponent(table.id) + '/window'} />
       </section>}
       {table?.kind === 'raw' && <TableMessages key={table.id} table={table} selector={selector} />}
@@ -252,7 +252,7 @@ function TableMessages({ table, selector }) {
         <button ref={backButton} type="button" className="btn btn-outline-secondary btn-sm platform-messages__back"
           onClick={() => setShowThread(false)}>Back to conversations</button>
         <MessageThread key={conversation ? `${conversation.type}:${conversation.address}` : undefined} conversation={conversation}
-          messagesUrl={endpoint + '/messages'} />
+          messageTableId={table.id} messagesUrl={endpoint + '/messages'} />
       </section>
     </>
   )
