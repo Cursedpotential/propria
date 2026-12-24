@@ -12,7 +12,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/textnow_raw.surql"
-hash = "a4ab02a79c58f7fcf39a3e261841275561474db1c9cc6803c8989eefef8b2d88"
+hash = "9fd13832e40c542fed860d04241b8385b9de2dce3a520075108552cbb1a3f970"
 
 [[steps]]
 id = "build_google_voice_raw_fulltext"
@@ -21,7 +21,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/google_voice_raw.surql"
-hash = "27d9e07d84bc78357f90159fa8ae716e2c0162b90b3f878637423897524f14cb"
+hash = "03ed11dafde63d0e8a3896562dfd2849fb903efaea9499e77055aaf249faed39"
 
 [[steps]]
 id = "build_katrina_sms_raw_fulltext"
@@ -30,7 +30,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/katrina_sms_raw.surql"
-hash = "77e72f172e191bc203e5df891f6cb177b01930011fd0c1765281b64db700bc68"
+hash = "9e822f05b5d3fc94e9abb05ae65079c1de6f1151e536a42364ed1a871d3ad7bd"
 
 [[steps]]
 id = "build_sms_raw_fulltext"
@@ -39,7 +39,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/sms_raw.surql"
-hash = "726b0dc534f19d730d4559304379760bbe144aa77eef5077e97c6d2f2b517351"
+hash = "e657cca8ba004a3d57cba4702b580a553bc0477e1614bbd1d6095f5a97af9ae9"
 
 [[steps]]
 id = "build_imessage_raw_fulltext"
@@ -48,7 +48,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/imessage_raw.surql"
-hash = "91c6c529d7a5666870ffc403c808a3153c5f8d480b9c81f5d5e3f5667fa37b70"
+hash = "010150cab6de7577ee36bbc50621a5ec6a7e2aeabe3bc6428f7d6a6d88c1e4e3"
 
 [[steps]]
 id = "build_facebook_raw_fulltext"
@@ -57,7 +57,7 @@ kind = "apply_files"
 
 [[steps.files]]
 path = "schema/tables/facebook_raw.surql"
-hash = "506abaa2cf607753f38068b899a84c443ff8ef5959390c2d644eba2e3793ad79"
+hash = "a5b4ea4f803746ed44ea6082b843f469ac4b50753b5937faa9c2c3d4cbfda4fd"
 
 [[steps]]
 id = "rollback_expand_schema"

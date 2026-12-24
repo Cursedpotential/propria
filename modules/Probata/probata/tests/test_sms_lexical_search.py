@@ -75,7 +75,11 @@ def test_real_401_index_build_and_mms_explain():
     for step in manifest["steps"]:
         if step["phase"] == "start":
             for entry in step["files"]:
-                setup.append((frozen / entry["path"]).read_text())
+                # SurrealKit sends a whole frozen file as a query request.
+                # The CLI submits one input line per request: preserve all
+                # top-level statements in the same request for this proof.
+                lines = (frozen / entry["path"]).read_text().splitlines()
+                setup.append(" ".join(line for line in lines if not line.lstrip().startswith("--")))
     predicate = sms_routes._message_filters("sms_raw", None, None, "blue fox")[0]
     score = sms_routes._lexical_score("sms_raw", "blue fox", "bm25")
     fallback = sms_routes._message_filters("sms_raw", None, None, "blue fox", indexed=False)[0]
