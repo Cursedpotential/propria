@@ -168,10 +168,6 @@ def create_app() -> FastAPI:
     register_legal_records_routes(app)
     app.include_router(raw_preview_callbacks)
 
-    sbv_static = Path(__file__).resolve().parents[2] / "sbv-static"
-    if sbv_static.is_dir():
-        app.mount("/sbv", WorkbenchStaticFiles(directory=sbv_static, html=True), name="sbv")
-
     app.state.run_list_reader = list_runs
     app.state.run_detail_reader = get_run
     app.state.run_report_reader = read_run_report
