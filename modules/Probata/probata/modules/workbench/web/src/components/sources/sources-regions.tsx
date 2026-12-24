@@ -318,6 +318,7 @@ function FolderFiles({
                   <td>
                     <div className="src-file-name">
                       {(root.id.startsWith("filestash:") || root.can_adopt !== false) && (
+                      <>
                       {root.can_adopt !== false && (
                         <input
                           type="checkbox"
@@ -331,6 +332,8 @@ function FolderFiles({
                       <button type="button" className="studio-link" title={entry.name} onClick={() => onOpen(entry)}>
                         {entry.name}
                       </button>
+                      </>
+                      )}
                     </div>
                   </td>
                   <td>{entry.size === null ? "—" : formatSize(entry.size)}</td>

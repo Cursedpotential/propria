@@ -223,18 +223,6 @@ const ENDPOINTS: Endpoint[] = [
   { name: "Hetzner ARM Public", url: "5.222.78.62", category: "Internal", subcategory: "Public IP", description: "Hetzner ARM public IP (shared)", status: "healthy", internal: false, ip: "5.222.78.62" },
 ];
 
-const CATEGORIES = [
-  "Workbench Front-End (Desktop)",
-  "Workbench Front-End (Mobile)",
-  "Backend Connections",
-  "Pipes",
-  "Database Connections",
-  "Ports",
-  "Direct URLs",
-  "Tailscale",
-  "Internal",
-] as const;
-
 type Category = (typeof CATEGORIES)[number];
 
 const STATUS_ICONS = {
@@ -328,7 +316,7 @@ function EndpointRow({ endpoint }: { endpoint: Endpoint }) {
         </div>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2 text-sm">
-        <span className="font-mono text-gray-600 break-all max-w-[200px]">{endpoint.url}</div>
+        <span className="font-mono text-gray-600 break-all max-w-[200px]">{endpoint.url}</span>
         <div className="flex flex-wrap gap-1">
           <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded">{endpoint.category}</span>
           {endpoint.protocol && <span className="px-2 py-0.5 text-xs bg-gray-100 text-gray-700 rounded">{endpoint.protocol}</span>}

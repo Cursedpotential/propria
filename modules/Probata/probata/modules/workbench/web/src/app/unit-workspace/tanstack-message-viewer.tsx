@@ -28,10 +28,10 @@ import {
   useReactTable,
 } from "@tanstack/react-table";
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { createStore, useStore } from "@tanstack/store";
+import { createStore } from "@tanstack/store";
 import { useForm } from "@tanstack/react-form";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
 
 import { Checkbox } from "@/components/ui/checkbox";
 import { MessageBubbleContent } from "@/components/sbv/message-bubble";
@@ -323,7 +323,10 @@ export function TanStackMessageViewer({ selection }: TanStackMessageViewerProps)
   const selectedIds = form.getFieldValue("selectedIds");
 
   // Sync TanStack React Form state with TanStack Store (shared across rows)
-  const storeSelected = useStore(printSelectionStore);
+  const storeSelected = useSyncExternalStore(
+    printSelectionStore.subscribe,
+    () => printSelectionStore.getState()
+  );
   useMemo(() => {
     const sortedStore = [...storeSelected].sort();
     const sortedForm = [...selectedIds].sort();
