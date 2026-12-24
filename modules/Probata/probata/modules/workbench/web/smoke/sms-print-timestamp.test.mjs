@@ -1,0 +1,92 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import ts from "typescript";
+
+const source = await readFile(new URL("../src/app/sms/print-presentation.ts", import.meta.url), "utf8");
+const js = ts.transpileModule(source, {
+  compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
+}).outputText;
+const {
+  printTimestamp,
+  evidencePrint,
+  printContactName,
+  printPhoneNumbers,
+  printAttachmentLabel,
+  printParticipants,
+  printDateSpan,
+} = await import("data:text/javascript;base64," + Buffer.from(js).toString("base64"));
+
+test("prints the three-character Eastern weekday, date, and time", () => {
+  assert.equal(printTimestamp("2025-08-26T13:27:00Z"), "Tue 8/26/2025 9:27 AM");
+  assert.equal(printTimestamp("2026-01-01T04:30:07Z"), "Wed 12/31/2025 11:30 PM");
+  assert.equal(printTimestamp("2026-01-15T14:00:00Z"), "Thu 1/15/2026 9:00 AM");
+});
+test("missing and unparseable timestamps are not fabricated", () => {
+  assert.equal(printTimestamp(undefined), "Unknown date");
+  assert.equal(printTimestamp("unavailable"), "unavailable");
+});
+test("print keeps snapshot order and exact datetime value", async () => {
+  const page = await readFile(new URL("../src/app/sms/print-page.tsx", import.meta.url), "utf8");
+  assert.match(page, /data\.items\.map/);
+  assert.match(page, /<time dateTime=\{message\.date\}>\s*\{printTimestamp\(message\.date\)\}\s*<\/time>/);
+});
+
+test("standard print retains human contact and real phone without internal record IDs", () => {
+  const uuid = "116b3dc1-eda3-4d0d-a8ab-f361845df8c1";
+  const message = {
+    contact_name: "person:" + uuid,
+    sender: "A Real Person",
+    sender_number: "+1 555 010 1234",
+    counterpart: uuid,
+    addresses: [
+      { name: "person:" + uuid, normalized_value: "+1 555 010 1234" },
+      "message:abc",
+      "0123456789abcdef0123456789abcdef",
+    ],
+  };
+  assert.equal(printContactName(message), "A Real Person");
+  assert.equal(printPhoneNumbers(message), "+1 555 010 1234");
+  assert.equal(printContactName({ sender: uuid }), "Unknown contact");
+  assert.equal(printAttachmentLabel("image/jpeg", "0123456789abcdef0123456789abcdef.jpg"), "Image attachment");
+  assert.equal(printAttachmentLabel("audio/mpeg", "voice memo.mp3"), "Audio attachment: voice memo.mp3");
+});
+test("only explicitly flagged evidence preview renders source lineage", async () => {
+  assert.equal(evidencePrint(undefined), false);
+  assert.equal(evidencePrint("false"), false);
+  assert.equal(evidencePrint("true"), true);
+  assert.equal(evidencePrint(true), true);
+  const page = await readFile(new URL("../src/app/sms/print-page.tsx", import.meta.url), "utf8");
+  assert.match(page, /\{evidence\s*&&\s*\(?\s*<div className="text-xs break-all">\s*\{message\.id\}/);
+  assert.match(page, /part\.mime\?\.startsWith\("image\/"\)/);
+});
+
+test("From/To use actual participants and device line only in the correct direction", () => {
+  const out = printParticipants({
+    direction: "sent",
+    sender: "Matt",
+    device_line: "+1 555 010 1234",
+    counterpart: "+1 555 010 2222",
+    addresses: [{ name: "Katrina", normalized_value: "+1 555 010 2222" }],
+  });
+  assert.deepEqual(out, { direction: "sent", from: "Matt, +1 555 010 1234", to: "Katrina, +1 555 010 2222" });
+  const incoming = printParticipants({
+    direction: "received",
+    sender_name: "Katrina",
+    sender_number: "+1 555 010 2222",
+    device_line: "+1 555 010 1234",
+  });
+  assert.deepEqual(incoming, { direction: "received", from: "Katrina, +1 555 010 2222", to: "+1 555 010 1234" });
+  assert.deepEqual(printParticipants({ sender: "person:gone" }), {
+    direction: "unknown",
+    from: "Unknown sender",
+    to: "Unknown recipient",
+  });
+});
+test("print header uses actual min/max Eastern day, not creation timestamp", () => {
+  assert.equal(
+    printDateSpan([{ date: "2025-08-27T14:00:00Z" }, { date: "2025-08-26T13:27:00Z" }]),
+    "Tue 8/26/2025 - Wed 8/27/2025"
+  );
+  assert.equal(printDateSpan([]), "Dates unavailable");
+});
