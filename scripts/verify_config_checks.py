@@ -29,6 +29,9 @@ def main():
     if ("AS sbvbuild" not in dockerfile or "workspace-tokens.css" not in dockerfile
             or "COPY --from=sbvbuild" not in dockerfile or 'app.mount("/sbv"' not in api):
         raise SystemExit("Required native SBV build, theme and static reader must remain available")
+    runtime_ignore = probata / "deploy/linode/platform-api.linode.Dockerfile.dockerignore"
+    if "!modules/Probata/probata/deploy/service-port-registry.json" not in runtime_ignore.read_text(encoding="utf-8").splitlines():
+        raise SystemExit("Linode runtime context must include the centralized service registry")
     web = probata / "modules/workbench/web/src"
     if (web / "lib/surrealdb-client.ts").exists() or "surrealdb-client" in (
         web / "app/unit-workspace/tanstack-message-viewer.tsx"
