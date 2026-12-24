@@ -689,6 +689,11 @@
       "description": "Mistral API key (validated)"
     },
     {
+      "name": "MONGODB_VOYAGE_API_KEY",
+      "scope": "project",
+      "description": "MongoDB Atlas Voyage AI Model API key; separate from the direct Voyage AI key. Stored in Coolify; no active route."
+    },
+    {
       "name": "NVIDIA_API_KEY",
       "scope": "project",
       "description": "NVIDIA API key (build.nvidia.com) for every NVIDIA caller; value only in Coolify"
