@@ -50,6 +50,18 @@ export function selectedGroups(selected: Selection) {
   }
   return [...groups].map(([table, ids]) => ({ table, ids }));
 }
+// IDs remain part of row identity and source provenance, never an on-screen contact label.
+export function contactLabel(...candidates: (string | null | undefined)[]): string {
+  return (
+    candidates.find((value) => typeof value === "string" && value.trim() && !isInternalIdentifier(value))?.trim() || ""
+  );
+}
+function isInternalIdentifier(value: string) {
+  return (
+    /^(?:person|identifier|thread|message):/i.test(value.trim()) ||
+    /^(?:urn:uuid:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())
+  );
+}
 export function contactNumbers(row: Message): string {
   // A canonical graph reference is not the source's phone number/handle.
   const sourceValues = [
@@ -60,11 +72,35 @@ export function contactNumbers(row: Message): string {
   return [
     ...new Set(
       sourceValues.filter(
-        (value): value is string =>
-          typeof value === "string" && !!value && !/^(person|identifier|thread|message):/.test(value)
+        (value): value is string => typeof value === "string" && !!value && !isInternalIdentifier(value)
       )
     ),
   ].join(", ");
+}
+export function messageContactLabel(row: Message): string {
+  return (
+    contactLabel(
+      row.annotation?.display_name,
+      row.annotation?.contact_name,
+      row.contact_name,
+      row.sender,
+      contactNumbers(row)
+    ) || "Unknown contact"
+  );
+}
+export function messageDirection(direction?: string | null): "incoming" | "outgoing" | "unknown" {
+  switch (direction?.toLowerCase()) {
+    case "received":
+    case "incoming":
+    case "in":
+      return "incoming";
+    case "sent":
+    case "outgoing":
+    case "out":
+      return "outgoing";
+    default:
+      return "unknown";
+  }
 }
 export function easternDateBoundary(day: string, exclusiveEnd = false): string | undefined {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Number.isFinite(Date.parse(day + "T00:00:00Z"))) return;
@@ -73,4 +109,54 @@ export function easternDateBoundary(day: string, exclusiveEnd = false): string |
 export function pageOffset(page: number, total: number | undefined, size = WINDOW_SIZE) {
   const maxPage = total === undefined ? Number.MAX_SAFE_INTEGER : Math.max(0, Math.ceil(total / size) - 1);
   return Math.min(Math.max(0, Math.trunc(page)), maxPage) * size;
+}
+
+/** Only the visible and immediately adjacent bounded windows stay active. */
+export function windowOffsets(start: number, end: number, total: number, size = WINDOW_SIZE): number[] {
+  if (total <= 0) return [];
+  const first = Math.floor(Math.min(total - 1, Math.max(0, start)) / size) * size;
+  const last = Math.floor(Math.min(total - 1, Math.max(start, end, 0)) / size) * size;
+  const offsets: number[] = [];
+  for (let offset = Math.max(0, first - size); offset <= Math.min(total - 1, last + size); offset += size)
+    offsets.push(offset);
+  return offsets;
+}
+
+/** Convert an entered Eastern calendar date/time to its UTC query boundary. */
+export function easternDateTime(day: string, clock: string): string | undefined {
+  if (!easternDateBoundary(day) || !/^\d{2}:\d{2}$/.test(clock)) return;
+  const nominal = Date.parse(`${day}T${clock}:00Z`);
+  if (!Number.isFinite(nominal)) return;
+  const format = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" });
+  let instant = nominal + 5 * 3600_000;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const label = format.formatToParts(instant).find((part) => part.type === "timeZoneName")?.value;
+    const hours = Number(label?.replace("GMT", ""));
+    if (!Number.isFinite(hours)) return;
+    instant = nominal - hours * 3600_000;
+  }
+  return new Date(instant).toISOString();
+}
+
+/** Retain server response ordinal, independent of reactive collection iteration order. */
+export function indexMessageWindows(windows: readonly { offset: number; items: readonly Message[] | undefined }[]) {
+  const positions = new Map<string, number>();
+  const rows: Message[] = [];
+  for (const { offset, items } of windows) {
+    items?.forEach((row, index) => {
+      if (!positions.has(row.id)) {
+        positions.set(row.id, offset + index);
+        rows.push(row);
+      }
+    });
+  }
+  return { rows, positions };
+}
+export function reindexRows<T>(rows: readonly T[], positions: ReadonlyMap<string, number>, key: (row: T) => string) {
+  const result = new Map<number, T>();
+  for (const row of rows) {
+    const index = positions.get(key(row));
+    if (index !== undefined) result.set(index, row);
+  }
+  return result;
 }

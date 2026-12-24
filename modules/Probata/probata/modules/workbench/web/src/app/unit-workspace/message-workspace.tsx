@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useCallback,
   useMemo,
   useRef,
   useState,
@@ -8,7 +9,7 @@ import {
   type PointerEvent,
   type ReactNode,
 } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   createColumnHelper,
   flexRender,
@@ -27,14 +28,21 @@ import { createCollection, localOnlyCollectionOptions } from "@tanstack/db";
 import { useLiveQuery } from "@tanstack/react-db";
 import { useForm } from "@tanstack/react-form";
 import { Checkbox } from "@/components/ui/checkbox";
+import { MessageBubbleContent } from "@/components/sbv/message-bubble";
 import { useAppNavigate, useBrowserSearchParams } from "@/lib/router-compat";
 import { messageWorkspaceData } from "@/lib/message-workspace-data";
 import {
   EMPTY_FILTER,
   WINDOW_SIZE,
+  contactLabel,
   contactNumbers,
+  messageContactLabel,
+  messageDirection,
   easternDateBoundary,
-  pageOffset,
+  easternDateTime,
+  windowOffsets,
+  indexMessageWindows,
+  reindexRows,
   rowKey,
   selectRows,
   selectedGroups,
@@ -74,6 +82,7 @@ type Preferences = {
   sizing: ColumnSizingState;
   pinning: ColumnPinningState;
   compact: boolean;
+  mode: "simplified" | "detailed";
 };
 const DEFAULT_PREFS: Preferences = {
   order: DEFAULT_ORDER,
@@ -81,6 +90,7 @@ const DEFAULT_PREFS: Preferences = {
   sizing: {},
   pinning: { left: ["select"] },
   compact: false,
+  mode: "simplified",
 };
 function readPrefs(): Preferences {
   try {
@@ -90,6 +100,7 @@ function readPrefs(): Preferences {
     return {
       ...DEFAULT_PREFS,
       ...value,
+      visibility: { ...DEFAULT_VISIBILITY, ...value.visibility },
       pinning: { ...value.pinning, left: ["select", ...(value.pinning?.left ?? []).filter((id) => id !== "select")] },
     };
   } catch {
@@ -101,7 +112,9 @@ function ctl(props: React.ButtonHTMLAttributes<HTMLButtonElement>) {
 }
 const Control = ctl;
 const helper = createColumnHelper<Message>();
-const scrollPositions = new Map<string, number>();
+const scrollAnchors = new Map<string, number>();
+const virtualIndexKey = (index: number) => index;
+const bubbleEstimate = () => 110;
 function shortDate(date?: string | null) {
   if (!date) return "Timestamp unavailable";
   const value = new Date(date);
@@ -127,7 +140,7 @@ function SourceLinks({ row, raw = true, file = true }: { row: Message; raw?: boo
       {raw &&
         (row.source?.raw_href ? (
           <a className="mw-truncate underline" href={row.source.raw_href} target="_blank" rel="noreferrer">
-            Raw record Â· {row.source.record || row.id}
+            Raw record | {row.source.record || row.id}
           </a>
         ) : (
           <span className="mw-truncate">Raw link unavailable</span>
@@ -144,7 +157,7 @@ function SourceLinks({ row, raw = true, file = true }: { row: Message; raw?: boo
   );
 }
 function MediaPreview({ part }: { part: Attachment }) {
-  if (!part.href || !part.streamable) return <p>{part.original_name || part.media_id} Â· unavailable</p>;
+  if (!part.href || !part.streamable) return <p>{part.original_name || part.media_id} | unavailable</p>;
   return (
     <div className="grid gap-1">
       {part.mime.startsWith("image/") && (
@@ -159,8 +172,24 @@ function MediaPreview({ part }: { part: Attachment }) {
   );
 }
 
-function FilterToolbar({ initial, onApply }: { initial: Filter; onApply: (value: Filter) => void }) {
+function FilterToolbar({
+  initial,
+  onApply,
+  detailed,
+  showPlatform,
+  jump,
+  jumping,
+}: {
+  initial: Filter;
+  onApply: (value: Filter) => void;
+  detailed: boolean;
+  showPlatform: boolean;
+  jump: (day: string, time: string) => void;
+  jumping: boolean;
+}) {
   const form = useForm({ defaultValues: initial, onSubmit: ({ value }) => onApply(value) });
+  const [jumpDay, setJumpDay] = useState("");
+  const [jumpTime, setJumpTime] = useState("00:00");
   return (
     <form
       className="mw-bar mw-filters"
@@ -202,74 +231,106 @@ function FilterToolbar({ initial, onApply }: { initial: Filter; onApply: (value:
           />
         )}
       </form.Field>
-      <form.Field name="contact">
-        {(field) => (
-          <input
-            aria-label="Contact filter"
-            placeholder="Contact"
-            className="mw-control mw-wide"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      <form.Field name="platform">
-        {(field) => (
-          <input
-            aria-label="Platform filter"
-            placeholder="Platform"
-            className="mw-control mw-wide"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      <form.Field name="device">
-        {(field) => (
-          <input
-            aria-label="Device filter"
-            placeholder="Device"
-            className="mw-control mw-wide"
-            value={field.state.value}
-            onChange={(event) => field.handleChange(event.target.value)}
-          />
-        )}
-      </form.Field>
-      <details className="mw-pop">
-        <summary className="mw-control">Advanced filters</summary>
-        <div className="mw-pop-panel">
-          <form.Field name="mode">
+      {detailed && (
+        <>
+          <form.Field name="contact">
             {(field) => (
-              <label>
-                Search mode{" "}
-                <select
-                  value={field.state.value}
-                  onChange={(event) => field.handleChange(event.target.value === "fuzzy" ? "fuzzy" : "standard")}
-                  className="mw-control"
-                >
-                  <option value="standard">Standard</option>
-                  <option value="fuzzy">Fuzzy</option>
-                </select>
-              </label>
+              <input
+                aria-label="Contact filter"
+                placeholder="Contact"
+                className="mw-control mw-wide"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
             )}
           </form.Field>
-          <form.Field name="direction">
-            {(field) => (
-              <label>
-                Direction{" "}
-                <select
-                  className="mw-control"
+          {showPlatform && (
+            <form.Field name="platform">
+              {(field) => (
+                <input
+                  aria-label="Platform filter"
+                  placeholder="Platform"
+                  className="mw-control mw-wide"
                   value={field.state.value}
                   onChange={(event) => field.handleChange(event.target.value)}
-                >
-                  <option value="">All</option>
-                  <option value="received">Incoming</option>
-                  <option value="sent">Outgoing</option>
-                </select>
-              </label>
+                />
+              )}
+            </form.Field>
+          )}
+          <form.Field name="device">
+            {(field) => (
+              <input
+                aria-label="Device filter"
+                placeholder="Device"
+                className="mw-control mw-wide"
+                value={field.state.value}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
             )}
           </form.Field>
-          <p>Filters apply to the entire selected source. Dates are Eastern calendar days.</p>
+          <details className="mw-pop">
+            <summary className="mw-control">Advanced filters</summary>
+            <div className="mw-pop-panel">
+              <form.Field name="mode">
+                {(field) => (
+                  <label>
+                    Search mode{" "}
+                    <select
+                      value={field.state.value}
+                      onChange={(event) => field.handleChange(event.target.value === "fuzzy" ? "fuzzy" : "standard")}
+                      className="mw-control"
+                    >
+                      <option value="standard">Standard</option>
+                      <option value="fuzzy">Fuzzy</option>
+                    </select>
+                  </label>
+                )}
+              </form.Field>
+              <form.Field name="direction">
+                {(field) => (
+                  <label>
+                    Direction{" "}
+                    <select
+                      className="mw-control"
+                      value={field.state.value}
+                      onChange={(event) => field.handleChange(event.target.value)}
+                    >
+                      <option value="">All</option>
+                      <option value="received">Incoming</option>
+                      <option value="sent">Outgoing</option>
+                    </select>
+                  </label>
+                )}
+              </form.Field>
+              <p>Filters apply to the entire selected source. Dates are Eastern calendar days.</p>
+            </div>
+          </details>
+        </>
+      )}
+      <details className="mw-pop">
+        <summary className="mw-control">Jump to date/time</summary>
+        <div className="mw-pop-panel">
+          <label>
+            Eastern date{" "}
+            <input
+              type="date"
+              value={jumpDay}
+              onChange={(event) => setJumpDay(event.target.value)}
+              className="mw-control"
+            />
+          </label>
+          <label>
+            Eastern time{" "}
+            <input
+              type="time"
+              value={jumpTime}
+              onChange={(event) => setJumpTime(event.target.value)}
+              className="mw-control"
+            />
+          </label>
+          <Control disabled={!jumpDay || jumping} onClick={() => jump(jumpDay, jumpTime)}>
+            {jumping ? "Finding..." : "Jump"}
+          </Control>
         </div>
       </details>
       <Control type="submit">Apply</Control>
@@ -282,31 +343,6 @@ function FilterToolbar({ initial, onApply }: { initial: Filter; onApply: (value:
         Reset
       </Control>
     </form>
-  );
-}
-function SourceTabs({
-  tables,
-  current,
-  choose,
-}: {
-  tables: MessageTable[];
-  current?: string;
-  choose: (id: string) => void;
-}) {
-  return (
-    <nav className="mw-bar mw-tabs" aria-label="Message sources">
-      {tables.map((table) => (
-        <button
-          className="mw-tab"
-          type="button"
-          key={table.id}
-          aria-pressed={table.id === current}
-          onClick={() => choose(table.id)}
-        >
-          {table.label} <span className="mw-subtitle">{table.total.toLocaleString()}</span>
-        </button>
-      ))}
-    </nav>
   );
 }
 function ResizeHandle({ resize, bottom = false }: { resize: (delta: number) => void; bottom?: boolean }) {
@@ -359,8 +395,18 @@ function MessageGrid({
   inspect,
   scope,
   busy,
+  total,
+  positions,
+  onRangeChange,
+  jumpIndex,
+  onJumpHandled,
 }: {
   rows: Message[];
+  jumpIndex: number | null;
+  onJumpHandled: () => void;
+  total: number;
+  positions: ReadonlyMap<string, number>;
+  onRangeChange: (start: number, end: number) => void;
   tableId: string;
   selected: Selection;
   prefs: Preferences;
@@ -445,7 +491,7 @@ function MessageGrid({
           <button type="button" className="mw-truncate text-left underline" onClick={() => inspect(row.original)}>
             {row.original.attachments?.length
               ? row.original.attachments.map((part) => part.original_name || part.mime).join(", ")
-              : "â€”"}
+              : "-"}
           </button>
         ),
       }),
@@ -516,17 +562,42 @@ function MessageGrid({
       setPrefs((old) => ({ ...old, sizing: typeof update === "function" ? update(old.sizing) : update })),
   });
   const ordered = table.getRowModel().rows;
+  // Non-date sorts preserve their former loaded-window semantics. Date order
+  // always comes from the server, so sparse absolute indices remain stable.
+  const sortedByIndex = new Map<number, (typeof ordered)[number]>();
+  const localSort = sorting.some((item) => item.id !== "date");
+  if (localSort) {
+    const grouped = new Map<number, typeof ordered>();
+    for (const row of ordered) {
+      const index = positions.get(row.original.id);
+      if (index === undefined) continue;
+      const start = Math.floor(index / WINDOW_SIZE) * WINDOW_SIZE;
+      const group = grouped.get(start) ?? [];
+      group.push(row);
+      grouped.set(start, group);
+    }
+    for (const [start, group] of grouped) group.forEach((row, index) => sortedByIndex.set(start + index, row));
+  } else {
+    for (const [index, row] of reindexRows(ordered, positions, (row) => row.original.id)) sortedByIndex.set(index, row);
+  }
   const scroll = useRef<HTMLDivElement>(null);
   const virtual = useVirtualizer({
-    count: ordered.length,
+    count: total,
     getScrollElement: () => scroll.current,
     estimateSize: () => (prefs.compact ? 28 : 39),
     overscan: 9,
-    getItemKey: (index) => ordered[index].id,
+    getItemKey: virtualIndexKey,
+    initialOffset: () => (scrollAnchors.get(scope) ?? 0) * (prefs.compact ? 28 : 39),
+    onChange: (instance) => {
+      if (instance.range) onRangeChange(instance.range.startIndex, instance.range.endIndex);
+    },
   });
   useEffect(() => {
-    if (scroll.current) scroll.current.scrollTop = scrollPositions.get(scope) ?? 0;
-  }, [scope]);
+    if (jumpIndex !== null && total > 0) {
+      virtual.scrollToIndex(jumpIndex, { align: "start" });
+      onJumpHandled();
+    }
+  }, [jumpIndex, total, virtual, onJumpHandled]);
   const sizes = (column: ReturnType<typeof table.getAllLeafColumns>[number]): CSSProperties => ({
     width: column.getSize(),
     minWidth: column.getSize(),
@@ -541,15 +612,7 @@ function MessageGrid({
     });
   }
   return (
-    <div
-      className="mw-scroller"
-      ref={scroll}
-      onScroll={() => {
-        if (scroll.current) scrollPositions.set(scope, scroll.current.scrollTop);
-      }}
-      aria-label="Virtualized message grid"
-      aria-busy={busy}
-    >
+    <div className="mw-scroller" ref={scroll} aria-label="Virtualized message grid" aria-busy={busy}>
       <div className={`mw-grid ${prefs.compact ? "mw-compact" : ""}`} style={{ width: table.getTotalSize() }}>
         <div className="mw-header" role="row">
           {[
@@ -569,7 +632,7 @@ function MessageGrid({
             >
               {header.id === "select" ? (
                 <Checkbox
-                  aria-label="Select all visible page rows"
+                  aria-label="Select all loaded rows"
                   checked={rows.length > 0 && rows.every((row) => selected.has(rowKey(tableId, row.id)))}
                   onCheckedChange={(value) =>
                     selectionStore.setState((old) =>
@@ -589,7 +652,7 @@ function MessageGrid({
                     header.column.getCanSort()
                       ? header.id === "date"
                         ? "Sort source by date"
-                        : "Sort loaded page"
+                        : "Sort loaded windows"
                       : undefined
                   }
                   disabled={!header.column.getCanSort()}
@@ -597,9 +660,9 @@ function MessageGrid({
                 >
                   {flexRender(header.column.columnDef.header, header.getContext())}
                   {header.column.getIsSorted() === "asc"
-                    ? " â†‘"
+                    ? " ASC"
                     : header.column.getIsSorted() === "desc"
-                      ? " â†“"
+                      ? " DESC"
                       : ""}
                 </button>
               )}
@@ -615,16 +678,28 @@ function MessageGrid({
         </div>
         <div role="rowgroup" style={{ height: virtual.getTotalSize(), position: "relative" }}>
           {virtual.getVirtualItems().map((item) => {
-            const row = ordered[item.index];
-            if (!row) return null;
+            const row = sortedByIndex.get(item.index);
+            if (!row)
+              return (
+                <div
+                  key={item.index}
+                  data-index={item.index}
+                  className="mw-row mw-placeholder"
+                  style={{ minHeight: prefs.compact ? 28 : 39, transform: `translateY(${item.start}px)` }}
+                >
+                  Loading message...
+                </div>
+              );
             return (
               <div
-                key={row.id}
+                key={item.index}
                 data-index={item.index}
                 ref={virtual.measureElement}
                 role="row"
                 aria-selected={selected.has(row.id)}
                 className="mw-row"
+                data-direction={messageDirection(row.original.direction)}
+                data-stripe={item.index % 2 ? "odd" : "even"}
                 style={{ minHeight: prefs.compact ? 28 : 39, transform: `translateY(${item.start}px)` }}
                 onDoubleClick={() => inspect(row.original)}
                 onContextMenu={(event) => {
@@ -638,6 +713,7 @@ function MessageGrid({
                       role="cell"
                       key={cell.id}
                       className={`mw-cell ${cell.column.getIsPinned() === "left" ? "mw-pinned" : ""}`}
+                      data-column={cell.column.id}
                       style={sizes(cell.column)}
                       onClick={cell.column.id === "body" ? () => inspect(row.original) : undefined}
                     >
@@ -668,10 +744,12 @@ type AnnotationValues = {
 function AnnotationEditor({
   message,
   initial,
+  contactName,
   onSaved,
 }: {
   message: Message;
   initial: AnnotationValues;
+  contactName?: string | null;
   onSaved: () => void;
 }) {
   const [error, setError] = useState("");
@@ -736,11 +814,11 @@ function AnnotationEditor({
               >
                 <option value="">No association override</option>
                 {field.state.value && !contacts.data?.items.some((item) => item.id === field.state.value) && (
-                  <option value={field.state.value}>{field.state.value}</option>
+                  <option value={field.state.value}>{contactLabel(contactName) || "Current associated contact"}</option>
                 )}
                 {contacts.data?.items.map((item) => (
                   <option key={item.id} value={item.id}>
-                    {item.name || item.canonical_name || item.id}
+                    {contactLabel(item.name, item.canonical_name) || "Unnamed contact"}
                   </option>
                 ))}
               </select>
@@ -813,7 +891,7 @@ function AnnotationEditor({
       <form.Subscribe selector={(state) => state.isSubmitting}>
         {(submitting) => (
           <Control type="submit" disabled={submitting}>
-            {submitting ? "Savingâ€¦" : "Save annotation"}
+            {submitting ? "Saving..." : "Save annotation"}
           </Control>
         )}
       </form.Subscribe>
@@ -852,19 +930,13 @@ function Inspector({
       </div>
       <div className="mw-panel-content">
         <div>
-          <strong>
-            {message.annotation?.display_name ||
-              message.annotation?.contact_name ||
-              message.contact_name ||
-              message.sender ||
-              "Unknown"}
-          </strong>
+          <strong>{messageContactLabel(message)}</strong>
           <p>{contactNumbers(message)}</p>
           <p>
-            {message.date || "Timestamp unavailable"} Â· {message.direction || "Direction unknown"}
+            {message.date || "Timestamp unavailable"} | {message.direction || "Direction unknown"}
           </p>
           <p>
-            {message.platform || "Platform unknown"} Â· {message.device_name || message.device_line || "Device unknown"}
+            {message.platform || "Platform unknown"} | {message.device_name || message.device_line || "Device unknown"}
           </p>
         </div>
         <p className="whitespace-pre-wrap break-words">{message.body}</p>
@@ -878,11 +950,11 @@ function Inspector({
           <p className="break-all">Record: {message.source?.record || message.id}</p>
           <p className="break-all">Location: {message.source?.location || "Unavailable"}</p>
           <p>
-            Version: {message.source?.version || "Unavailable"} Â· Member: {message.source?.member || "Unavailable"} Â·
+            Version: {message.source?.version || "Unavailable"} | Member: {message.source?.member || "Unavailable"} |
             Position: {message.source?.position ?? "Unavailable"}
           </p>
         </div>
-        {query.isPending && <p>Reading annotationâ€¦</p>}
+        {query.isPending && <p>Reading annotation...</p>}
         {query.isError && (
           <p role="alert">
             {query.error.message} <Control onClick={() => void query.refetch()}>Retry</Control>
@@ -892,6 +964,7 @@ function Inspector({
           <AnnotationEditor
             key={`${message.id}:${query.data.revision}`}
             message={message}
+            contactName={query.data.contact_name}
             initial={{
               revision: query.data.revision,
               important: query.data.important ?? false,
@@ -914,51 +987,89 @@ function Inspector({
   );
 }
 function NavigationPanel({
+  tables,
+  current,
+  chooseTable,
   items,
   selected,
   choose,
   close,
+  loading,
 }: {
+  tables: MessageTable[];
+  current?: MessageTable;
+  chooseTable: (id: string) => void;
   items: Conversation[];
   selected: string;
   choose: (address: string) => void;
   close: () => void;
+  loading: boolean;
 }) {
   const [search, setSearch] = useState("");
   const filtered = items.filter(
-    (item) => !search || `${item.contact_name || ""} ${item.address}`.toLowerCase().includes(search.toLowerCase())
+    (item) => !search || contactLabel(item.contact_name, item.address).toLowerCase().includes(search.toLowerCase())
   );
   return (
     <>
       <div className="mw-panel-head">
-        <strong>Conversations</strong>
+        <strong>Message sources</strong>
         <Control onClick={close}>Hide</Control>
       </div>
       <div className="mw-panel-content">
-        <input
-          aria-label="Find conversation"
-          placeholder="Find conversation"
-          value={search}
-          onChange={(event) => setSearch(event.target.value)}
-          className="mw-control"
-        />
-        <div className="mw-nav-list">
-          <button type="button" aria-pressed={!selected} onClick={() => choose("")}>
-            All conversations
-          </button>
-          {filtered.map((item) => (
-            <button
-              type="button"
-              key={item.address}
-              aria-pressed={selected === item.address}
-              onClick={() => choose(item.address)}
-              title={item.address}
-            >
-              {item.contact_name || item.address} <small>({item.message_count})</small>
-            </button>
-          ))}
-        </div>
-        {!filtered.length && <p>No conversations found.</p>}
+        <label>
+          Source table
+          <select
+            aria-label="Source table"
+            className="mw-control"
+            value={current?.id || ""}
+            onChange={(event) => {
+              setSearch("");
+              chooseTable(event.target.value);
+            }}
+          >
+            {!current && <option value="">Select source table</option>}
+            {tables.map((table) => (
+              <option key={table.id} value={table.id}>
+                {table.label} ({table.total.toLocaleString()})
+              </option>
+            ))}
+          </select>
+        </label>
+        {current?.kind === "normalized" && <p className="mw-subtitle">Unified message timeline</p>}
+        {current?.kind === "raw" && (
+          <>
+            <strong>Conversations</strong>
+            <input
+              aria-label="Find conversation"
+              placeholder="Find conversation"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="mw-control"
+            />
+            <div className="mw-nav-list">
+              <button type="button" aria-pressed={!selected} onClick={() => choose("")}>
+                All conversations
+              </button>
+              {filtered.map((item, index) => (
+                <button
+                  type="button"
+                  key={item.address}
+                  aria-pressed={selected === item.address}
+                  onClick={() => choose(item.address)}
+                  title={contactLabel(item.contact_name, item.address) || "Unnamed conversation"}
+                >
+                  {contactLabel(item.contact_name, item.address) || `Unnamed conversation ${index + 1}`}{" "}
+                  <small>({item.message_count})</small>
+                </button>
+              ))}
+            </div>
+            {loading ? (
+              <p role="status">Reading conversations...</p>
+            ) : (
+              !filtered.length && <p>No conversations found.</p>
+            )}
+          </>
+        )}
       </div>
     </>
   );
@@ -971,12 +1082,14 @@ type ImportReceipt = {
   failure?: string;
   task?: { format?: string };
 };
-function ImportReceipts() {
+function ImportReceipts({ onComplete }: { onComplete: () => void }) {
   const [items, setItems] = useState<ImportReceipt[]>([]);
   const [state, setState] = useState("Connecting");
   useEffect(() => {
     let socket: WebSocket | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let initialized = false;
+    const completed = new Set<string>();
     const connect = () => {
       if (document.hidden || socket) return;
       const url = new URL("/v1/activity/messages/live", window.location.href);
@@ -986,7 +1099,12 @@ function ImportReceipts() {
         try {
           const data = JSON.parse(event.data);
           if (Array.isArray(data.items)) {
-            setItems(data.items);
+            const receipts = data.items as ImportReceipt[];
+            const finished = receipts.filter((item) => item.status === "completed");
+            if (initialized && finished.some((item) => !completed.has(item.run_id))) onComplete();
+            finished.forEach((item) => completed.add(item.run_id));
+            initialized = true;
+            setItems(receipts);
             setState("Live");
           }
         } catch {
@@ -1017,13 +1135,13 @@ function ImportReceipts() {
       disconnect();
       document.removeEventListener("visibilitychange", visibility);
     };
-  }, []);
+  }, [onComplete]);
   const running = items.filter((item) => item.status === "running").length;
   const failed = items.filter((item) => !["running", "completed"].includes(item.status)).length;
   return (
     <details className="mw-pop">
       <summary className="mw-control">
-        Imports Â· {state === "Live" ? (running ? `${running} running` : items[0]?.status || "Idle") : state}
+        Imports | {state === "Live" ? (running ? `${running} running` : items[0]?.status || "Idle") : state}
       </summary>
       <div className="mw-pop-panel">
         {failed > 0 && <strong>{failed} failed</strong>}
@@ -1033,7 +1151,7 @@ function ImportReceipts() {
             <p>
               {item.status}{" "}
               {item.result?.native
-                ? `Â· ${item.result.native.added} RAW Â· ${item.result.native.already_present} duplicates Â· ${item.result.native.normalized} normalized`
+                ? `| ${item.result.native.added} RAW | ${item.result.native.already_present} duplicates | ${item.result.native.normalized} normalized`
                 : item.failure || item.pending_activities?.[0]?.activity_type || ""}
             </p>
           </div>
@@ -1044,35 +1162,158 @@ function ImportReceipts() {
   );
 }
 
+// The established SBV conversation bubble is the presentation; the workspace
+// owns the same selection, bounded query page, and variable-height virtual rows.
+function SimplifiedMessageList({
+  rows,
+  tableId,
+  selected,
+  inspect,
+  scope,
+  busy,
+  total,
+  positions,
+  onRangeChange,
+  jumpIndex,
+  onJumpHandled,
+}: Pick<
+  React.ComponentProps<typeof MessageGrid>,
+  | "rows"
+  | "tableId"
+  | "selected"
+  | "inspect"
+  | "scope"
+  | "busy"
+  | "total"
+  | "positions"
+  | "onRangeChange"
+  | "jumpIndex"
+  | "onJumpHandled"
+>) {
+  const scroll = useRef<HTMLDivElement>(null);
+  const rowsByIndex = reindexRows(rows, positions, (row) => row.id);
+  const virtual = useVirtualizer({
+    count: total,
+    getScrollElement: () => scroll.current,
+    estimateSize: bubbleEstimate,
+    overscan: 7,
+    getItemKey: virtualIndexKey,
+    initialOffset: () => (scrollAnchors.get(scope) ?? 0) * 110,
+    onChange: (instance) => {
+      if (instance.range) onRangeChange(instance.range.startIndex, instance.range.endIndex);
+    },
+  });
+  useEffect(() => {
+    if (jumpIndex !== null && total > 0) {
+      virtual.scrollToIndex(jumpIndex, { align: "start" });
+      onJumpHandled();
+    }
+  }, [jumpIndex, total, virtual, onJumpHandled]);
+  return (
+    <div className="mw-scroller mw-bubble-scroller" ref={scroll} aria-label="Conversation messages" aria-busy={busy}>
+      <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
+        {virtual.getVirtualItems().map((item) => {
+          const row = rowsByIndex.get(item.index);
+          if (!row)
+            return (
+              <article
+                key={item.index}
+                className="mw-bubble-row mw-placeholder"
+                style={{ minHeight: 110, transform: `translateY(${item.start}px)` }}
+              >
+                Loading message...
+              </article>
+            );
+          const identity = rowKey(tableId, row.id);
+          const direction = messageDirection(row.direction);
+          return (
+            <article
+              key={item.index}
+              data-index={item.index}
+              ref={virtual.measureElement}
+              className="mw-bubble-row"
+              style={{ transform: `translateY(${item.start}px)` }}
+              onDoubleClick={() => inspect(row)}
+              onContextMenu={(event) => {
+                event.preventDefault();
+                inspect(row);
+              }}
+            >
+              <MessageBubbleContent
+                direction={direction === "outgoing" ? "out" : direction === "incoming" ? "in" : "unknown"}
+                body={row.body ?? null}
+                senderLabel={messageContactLabel(row)}
+                highlighted={selected.has(identity)}
+                messageId={row.id}
+                wide={row.attachments?.some((part) => part.mime.startsWith("audio/"))}
+                footer={
+                  <div className="mw-bubble-footer">
+                    <time dateTime={row.date ?? undefined}>
+                      {shortDate(row.date)} {shortTime(row.date)}
+                    </time>
+                    <label className="mw-controls">
+                      <Checkbox
+                        aria-label={`Select message ${row.id}`}
+                        checked={selected.has(identity)}
+                        onCheckedChange={(checked) =>
+                          selectionStore.setState((old) => selectRows(old, tableId, [row.id], checked === true))
+                        }
+                      />
+                      Select
+                    </label>
+                    <button type="button" className="underline" onClick={() => inspect(row)}>
+                      Details
+                    </button>
+                  </div>
+                }
+              >
+                {row.attachments?.map((part) => (
+                  <MediaPreview key={part.media_id} part={part} />
+                ))}
+              </MessageBubbleContent>
+            </article>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
 // One reactive in-memory collection for the bounded current query window.
 // Query remains the sole network cache; DB indexes drive the rendered table.
 function ReactiveGrid({ rows, ...props }: React.ComponentProps<typeof MessageGrid>) {
   const [collection] = useState(() =>
     createCollection(localOnlyCollectionOptions<Message, string>({ getKey: (row) => row.id, initialData: rows }))
   );
+  const previousRows = useRef(new Map(rows.map((row) => [row.id, row])));
   useEffect(() => {
     const next = new Set(rows.map((row) => row.id));
     const remove = [...collection.state.keys()].filter((id) => !next.has(id));
     if (remove.length) collection.delete(remove);
     for (const row of rows) {
       if (collection.has(row.id)) {
-        collection.update(row.id, (draft) => {
-          Object.assign(draft, row);
-        });
+        if (previousRows.current.get(row.id) !== row)
+          collection.update(row.id, (draft) => {
+            Object.assign(draft, row);
+          });
       } else collection.insert(row);
     }
+    previousRows.current = new Map(rows.map((row) => [row.id, row]));
   }, [collection, rows]);
   const { data } = useLiveQuery((query) => query.from({ message: collection }));
-  return <MessageGrid {...props} rows={data ?? rows} />;
+  return props.prefs.mode === "simplified" ? (
+    <SimplifiedMessageList {...props} rows={data ?? rows} />
+  ) : (
+    <MessageGrid {...props} rows={data ?? rows} />
+  );
 }
-const EMPTY_ROWS: Message[] = [];
 export function MessageWorkspace() {
   const queryClient = useQueryClient();
   const params = useBrowserSearchParams();
   const navigate = useAppNavigate();
   const [prefs, setPrefs] = useState(readPrefs);
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [leftOpen, setLeftOpen] = useState(false);
+  const [leftOpen, setLeftOpen] = useState(true);
   const [leftWidth, setLeftWidth] = useState(215);
   const [rightWidth, setRightWidth] = useState(310);
   const [inspectorHeight, setInspectorHeight] = useState(220);
@@ -1093,13 +1334,14 @@ export function MessageWorkspace() {
   const selected = useSyncExternalStore(subscribe, selectionStore.get);
   const requestedTable = params.get("mw_table") || "";
   const requestedThread = params.get("mw_thread") || "";
-  const pageSize = [75, 150, 200, 250].includes(Number(params.get("mw_size")))
-    ? Number(params.get("mw_size"))
-    : WINDOW_SIZE;
-  const requestedPage = Math.min(
-    Math.floor(Number.MAX_SAFE_INTEGER / pageSize),
-    Math.max(0, Number.parseInt(params.get("mw_page") || "0", 10) || 0)
-  );
+  const jumpAbort = useRef<AbortController | null>(null);
+  const [jumpIndex, setJumpIndex] = useState<number | null>(null);
+  const [jumping, setJumping] = useState(false);
+  const [jumpNotice, setJumpNotice] = useState("");
+  function onJumpHandled() {
+    setJumpIndex(null);
+  }
+  const [visible, setVisible] = useState<{ scope: string; start: number; end: number } | null>(null);
   const filter: Filter = {
     ...EMPTY_FILTER,
     q: params.get("mw_q") || "",
@@ -1124,48 +1366,161 @@ export function MessageWorkspace() {
     queryKey: ["message-workspace-tables"],
     queryFn: ({ signal }) => messageWorkspaceData.listTables(signal),
     retry: false,
+    staleTime: 120_000,
+    gcTime: 600_000,
+    refetchOnWindowFocus: false,
   });
   const choices = tables.data?.items ?? [];
   const current =
     choices.find((item) => item.id === requestedTable) ??
     (!requestedTable ? (choices.find((item) => item.kind === "normalized") ?? choices[0]) : undefined);
+  const isRaw = current?.kind === "raw";
+  const effectivePlatform = current?.kind === "normalized" ? filter.platform : "";
+  const threadScope = isRaw ? requestedThread : "";
   const conversations = useQuery({
     queryKey: ["message-workspace-conversations", current?.id],
     queryFn: ({ signal }) => messageWorkspaceData.listConversations(current!.id, signal),
-    enabled: !!current,
+    enabled: isRaw,
     retry: false,
+    staleTime: 120_000,
+    gcTime: 600_000,
+    refetchOnWindowFocus: false,
   });
   const threads = conversations.data?.items ?? [];
-  const offset = pageOffset(requestedPage, undefined, pageSize);
-  const serverSort = sorting.find((value) => value.id === "date")?.desc === false ? "asc" : "desc";
-  const scope = JSON.stringify([current?.id, requestedThread, filterKey, offset, pageSize, serverSort]);
-  const page = useQuery({
-    queryKey: ["message-workspace-page", scope],
-    queryFn: ({ signal }) =>
-      messageWorkspaceData.readWindow(
-        {
-          table: current!.id,
-          address: requestedThread || undefined,
-          q: filter.q,
-          from: easternDateBoundary(filter.from),
-          to: easternDateBoundary(filter.to, true),
-          mode: filter.mode,
-          contact: filter.contact,
-          platform: filter.platform,
-          device: filter.device,
-          direction: filter.direction,
-          sort: serverSort,
-          offset,
-          limit: pageSize,
-        },
-        signal
-      ),
-    enabled: !!current,
-    retry: false,
+  const serverSort: "asc" | "desc" = sorting.find((value) => value.id === "date")?.desc === false ? "asc" : "desc";
+  const scope = JSON.stringify([current?.id, threadScope, filterKey, serverSort]);
+  useEffect(
+    () => () => {
+      jumpAbort.current?.abort();
+    },
+    [scope]
+  );
+  function onRangeChange(start: number, end: number) {
+    scrollAnchors.set(scope, start);
+    setVisible((previous) =>
+      previous?.scope === scope && previous.start === start && previous.end === end ? previous : { scope, start, end }
+    );
+  }
+  const anchor = scrollAnchors.get(scope) ?? 0;
+  const range = visible?.scope === scope ? visible : { start: anchor, end: anchor + 20 };
+  function windowQuery(offset: number) {
+    return {
+      queryKey: ["message-workspace-page", scope, offset],
+      queryFn: ({ signal }: { signal: AbortSignal }) =>
+        messageWorkspaceData.readWindow(
+          {
+            table: current!.id,
+            address: threadScope || undefined,
+            q: filter.q,
+            from: easternDateBoundary(filter.from),
+            to: easternDateBoundary(filter.to, true),
+            mode: filter.mode,
+            contact: filter.contact,
+            platform: effectivePlatform,
+            device: filter.device,
+            direction: filter.direction,
+            sort: serverSort,
+            offset,
+            limit: WINDOW_SIZE,
+          },
+          signal
+        ),
+      enabled: !!current,
+      retry: false as const,
+      staleTime: 120_000,
+      gcTime: 600_000,
+      refetchOnWindowFocus: false,
+    };
+  }
+  const first = useQuery(windowQuery(0));
+  const total = first.data?.total ?? first.data?.items.length ?? 0;
+  const startBlock = Math.floor(range.start / WINDOW_SIZE) * WINDOW_SIZE;
+  const endBlock = Math.floor(range.end / WINDOW_SIZE) * WINDOW_SIZE;
+  const offsets = useMemo(() => windowOffsets(startBlock, endBlock, total), [startBlock, endBlock, total]);
+  const otherOffsets = useMemo(() => offsets.filter((offset) => offset !== 0), [offsets]);
+  useEffect(() => {
+    // Retain recent inactive windows for quick returns, but cap retained records.
+    const inactive = queryClient.getQueryCache().findAll({ queryKey: ["message-workspace-page"], type: "inactive" });
+    inactive
+      .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+      .slice(24)
+      .forEach((query) => queryClient.removeQueries({ queryKey: query.queryKey, exact: true, type: "inactive" }));
+  }, [queryClient, scope, startBlock, endBlock]);
+  const windows = useQueries({
+    queries: otherOffsets.map(windowQuery),
+    combine: (results) => ({
+      data: results.map((result) => result.data),
+      isFetching: results.some((result) => result.isFetching),
+      error: results.find((result) => result.isError)?.error,
+    }),
   });
-  const sourceRows = page.data?.items ?? EMPTY_ROWS;
-  const rows = sourceRows;
-  const total = page.data?.total;
+  const sparse = useMemo(
+    () =>
+      indexMessageWindows(
+        offsets.map((offset) => ({
+          offset,
+          items: offset === 0 ? first.data?.items : windows.data[otherOffsets.indexOf(offset)]?.items,
+        }))
+      ),
+    [offsets, otherOffsets, first.data, windows.data]
+  );
+  const rows = sparse.rows;
+  const page = {
+    isFetching: first.isFetching || windows.isFetching,
+    isLoading: first.isLoading,
+    isError: first.isError || !!windows.error,
+    error: first.error || windows.error,
+    refetch: () => queryClient.invalidateQueries({ queryKey: ["message-workspace-page", scope] }),
+  };
+  async function jumpToDate(day: string, time: string) {
+    const date = easternDateTime(day, time || "00:00");
+    if (!date || !current || !total) {
+      setJumpNotice("No matching messages to jump to.");
+      return;
+    }
+    jumpAbort.current?.abort();
+    const controller = new AbortController();
+    jumpAbort.current = controller;
+    setJumping(true);
+    setJumpNotice("");
+    try {
+      const from = easternDateBoundary(filter.from);
+      const to = easternDateBoundary(filter.to, true);
+      const before = from !== undefined && date < from;
+      const after = to !== undefined && date >= to;
+      let target: number;
+      if (before || after) {
+        target = serverSort === "asc" ? (before ? 0 : total - 1) : before ? total - 1 : 0;
+        setJumpNotice("Requested date is outside the active date range; jumped to its nearest end.");
+      } else {
+        const count = await messageWorkspaceData.readWindow(
+          {
+            table: current.id,
+            address: threadScope || undefined,
+            q: filter.q,
+            mode: filter.mode,
+            contact: filter.contact,
+            platform: effectivePlatform,
+            device: filter.device,
+            direction: filter.direction,
+            from: serverSort === "asc" ? from : new Date(Date.parse(date) + 1).toISOString(),
+            to: serverSort === "asc" ? date : to,
+            sort: serverSort,
+            offset: 0,
+            limit: 1,
+          },
+          controller.signal
+        );
+        if (count.total === undefined) throw new Error("Source did not return a date count.");
+        target = Math.min(total - 1, count.total);
+      }
+      if (!controller.signal.aborted) setJumpIndex(target);
+    } catch (error) {
+      if (!controller.signal.aborted) setJumpNotice(error instanceof Error ? error.message : String(error));
+    } finally {
+      if (jumpAbort.current === controller) setJumping(false);
+    }
+  }
   const exportForm = useForm({ defaultValues: { title: "Selected messages", notes: "" }, onSubmit: () => undefined });
   useEffect(() => {
     try {
@@ -1173,10 +1528,19 @@ export function MessageWorkspace() {
     } catch {}
   }, [prefs]);
   function chooseTable(id: string) {
+    setJumpIndex(null);
+    setJumpNotice("");
     setInspector(null);
-    setParams({ mw_table: id, mw_thread: "", mw_page: "0" });
+    setParams({
+      mw_table: id,
+      mw_thread: "",
+      mw_page: "0",
+      ...(choices.find((table) => table.id === id)?.kind === "raw" ? { mw_platform: "" } : {}),
+    });
   }
   function chooseThread(id: string) {
+    setJumpIndex(null);
+    setJumpNotice("");
     setInspector(null);
     setParams({ mw_thread: id, mw_page: "0" });
   }
@@ -1192,9 +1556,6 @@ export function MessageWorkspace() {
       mw_direction: value.direction,
       mw_page: "0",
     });
-  }
-  function goto(pageNumber: number) {
-    setParams({ mw_page: String(pageOffset(pageNumber, total, pageSize) / pageSize) });
   }
   async function exportSelection(kind: "print" | "sqlite" | "html" | "csv" | "json" | "evidence") {
     const groups = selectedGroups(selectionStore.state);
@@ -1237,12 +1598,17 @@ export function MessageWorkspace() {
       setExportError(error instanceof Error ? error.message : String(error));
     }
   }
-  function inspect(row: Message) {
-    setInspector({ ...row, table: current?.id });
-  }
-  function refresh() {
+  const inspect = useCallback(
+    (row: Message) => {
+      setInspector({ ...row, table: current?.id });
+    },
+    [current?.id]
+  );
+  const refresh = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: ["message-workspace-page"] });
-  }
+    void queryClient.invalidateQueries({ queryKey: ["message-workspace-tables"] });
+    void queryClient.invalidateQueries({ queryKey: ["message-workspace-conversations"] });
+  }, [queryClient]);
   const inspectorBody = inspector ? (
     <Inspector
       key={inspector.id}
@@ -1259,77 +1625,136 @@ export function MessageWorkspace() {
         <div className="mw-controls">
           <strong>Messages</strong>
           <span className="mw-subtitle">
-            {current?.total.toLocaleString() ?? "â€”"} records Â· {current?.label ?? "Select source"}
+            {current?.total.toLocaleString() ?? "-"} records | {current?.label ?? "Select source"}
           </span>
         </div>
         <div className="mw-controls">
-          <details className="mw-pop">
-            <summary className="mw-control">Columns</summary>
-            <div className="mw-pop-panel">
-              {DEFAULT_ORDER.filter((id) => id !== "select").map((id) => (
-                <div key={id} className="flex items-center gap-2">
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={prefs.visibility[id] !== false}
-                      onChange={(event) =>
-                        setPrefs((old) => ({ ...old, visibility: { ...old.visibility, [id]: event.target.checked } }))
-                      }
-                    />{" "}
-                    {id}
-                  </label>
-                  <Control
-                    onClick={() =>
-                      setPrefs((old) => ({
-                        ...old,
-                        pinning: {
-                          left: old.pinning.left?.includes(id)
-                            ? old.pinning.left.filter((key) => key !== id)
-                            : [...(old.pinning.left ?? ["select"]), id],
-                        },
-                      }))
-                    }
-                  >
-                    {prefs.pinning.left?.includes(id) ? "Unpin" : "Pin"}
+          <div className="mw-controls" role="group" aria-label="Message view">
+            <Control
+              aria-pressed={prefs.mode === "simplified"}
+              onClick={() => setPrefs((old) => ({ ...old, mode: "simplified" }))}
+            >
+              Simplified
+            </Control>
+            <Control
+              aria-pressed={prefs.mode === "detailed"}
+              onClick={() => setPrefs((old) => ({ ...old, mode: "detailed" }))}
+            >
+              Detailed
+            </Control>
+          </div>
+          {prefs.mode === "detailed" && (
+            <>
+              <details className="mw-pop">
+                <summary className="mw-control">Columns</summary>
+                <div className="mw-pop-panel">
+                  {DEFAULT_ORDER.filter((id) => id !== "select").map((id) => (
+                    <div key={id} className="flex items-center gap-2">
+                      <label>
+                        <input
+                          type="checkbox"
+                          checked={prefs.visibility[id] !== false}
+                          onChange={(event) =>
+                            setPrefs((old) => ({
+                              ...old,
+                              visibility: { ...old.visibility, [id]: event.target.checked },
+                            }))
+                          }
+                        />{" "}
+                        {id}
+                      </label>
+                      <Control
+                        onClick={() =>
+                          setPrefs((old) => ({
+                            ...old,
+                            pinning: {
+                              left: old.pinning.left?.includes(id)
+                                ? old.pinning.left.filter((key) => key !== id)
+                                : [...(old.pinning.left ?? ["select"]), id],
+                            },
+                          }))
+                        }
+                      >
+                        {prefs.pinning.left?.includes(id) ? "Unpin" : "Pin"}
+                      </Control>
+                    </div>
+                  ))}
+                  <Control onClick={() => setPrefs((old) => ({ ...DEFAULT_PREFS, mode: old.mode }))}>
+                    Reset columns
                   </Control>
                 </div>
-              ))}
-              <Control onClick={() => setPrefs(DEFAULT_PREFS)}>Reset columns</Control>
-            </div>
-          </details>
-          <details className="mw-pop">
-            <summary className="mw-control">View</summary>
-            <div className="mw-pop-panel">
-              <Control onClick={() => setPrefs((old) => ({ ...old, compact: !old.compact }))}>
-                {prefs.compact ? "Show 39px rows" : "Single-line 28px"}
-              </Control>
-              <Control onClick={() => setLeftOpen(!leftOpen)}>{leftOpen ? "Collapse" : "Expand"} navigation</Control>
-              <Control onClick={() => setDock(dock === "right" ? "bottom" : "right")}>
-                Dock inspector {dock === "right" ? "bottom" : "right"}
-              </Control>
-            </div>
-          </details>
-          <details className="mw-pop">
-            <summary className="mw-control">More</summary>
-            <div className="mw-pop-panel">
-              <Control onClick={refresh}>Refresh messages</Control>
-              <Control onClick={() => setParams({ mw_legacy: "1" })}>Open previous table viewer</Control>
-              <a className="underline" href="/sbv/" target="_blank" rel="noreferrer">
-                Open native SBV compatibility viewer
-              </a>
-              <p>
-                Date sorting applies to the source; other sorts apply to the loaded page. Drag headers to reorder; drag
-                dividers to resize.
-              </p>
-            </div>
-          </details>
-          <ImportReceipts />
+              </details>
+              <details className="mw-pop">
+                <summary className="mw-control">View</summary>
+                <div className="mw-pop-panel">
+                  <Control onClick={() => setPrefs((old) => ({ ...old, compact: !old.compact }))}>
+                    {prefs.compact ? "Show 39px rows" : "Single-line 28px"}
+                  </Control>
+                  <Control onClick={() => setLeftOpen(!leftOpen)}>
+                    {leftOpen ? "Collapse" : "Expand"} navigation
+                  </Control>
+                  <Control onClick={() => setDock(dock === "right" ? "bottom" : "right")}>
+                    Dock inspector {dock === "right" ? "bottom" : "right"}
+                  </Control>
+                </div>
+              </details>
+              <details className="mw-pop">
+                <summary className="mw-control">More</summary>
+                <div className="mw-pop-panel">
+                  <Control onClick={refresh}>Refresh messages</Control>
+                  <Control onClick={() => setParams({ mw_legacy: "1" })}>Open previous table viewer</Control>
+                  <a className="underline" href="/sbv/" target="_blank" rel="noreferrer">
+                    Open native SBV compatibility viewer
+                  </a>
+                  <p>
+                    Date sorting applies to the source; other sorts apply within each loaded window. Drag headers to
+                    reorder; drag dividers to resize.
+                  </p>
+                </div>
+              </details>
+            </>
+          )}
+          <div hidden={prefs.mode === "simplified"}>
+            <ImportReceipts onComplete={refresh} />
+          </div>
         </div>
       </header>
-      <SourceTabs tables={choices} current={current?.id} choose={chooseTable} />
-      <FilterToolbar key={filterKey} initial={filter} onApply={applyFilter} />
+      <FilterToolbar
+        key={filterKey}
+        initial={filter}
+        onApply={applyFilter}
+        detailed={prefs.mode === "detailed"}
+        showPlatform={current?.kind === "normalized"}
+        jump={(day, time) => void jumpToDate(day, time)}
+        jumping={jumping}
+      />
+      {jumpNotice && (
+        <div role="status" className="mw-status">
+          {jumpNotice}
+          <Control onClick={() => setJumpNotice("")}>Dismiss</Control>
+        </div>
+      )}
       <div className="mw-bar mw-selection" aria-label="Selection toolbar">
         <span>{selected.size} selected</span>
+        {prefs.mode === "simplified" && (
+          <Control
+            disabled={!rows.length}
+            onClick={() =>
+              selectionStore.setState((old) =>
+                selectRows(
+                  old,
+                  current?.id || "",
+                  rows.map((row) => row.id),
+                  !rows.every((row) => old.has(rowKey(current?.id || "", row.id)))
+                )
+              )
+            }
+          >
+            {rows.length > 0 && rows.every((row) => selected.has(rowKey(current?.id || "", row.id)))
+              ? "Deselect loaded"
+              : "Select loaded"}
+          </Control>
+        )}
         <Control disabled={!selected.size} onClick={() => selectionStore.setState(() => new Map())}>
           Clear
         </Control>
@@ -1376,7 +1801,7 @@ export function MessageWorkspace() {
         <Control disabled={!selected.size || exportBusy} onClick={() => void exportSelection("evidence")}>
           Evidence package
         </Control>
-        {!leftOpen && <Control onClick={() => setLeftOpen(true)}>Conversations</Control>}
+        {!leftOpen && <Control onClick={() => setLeftOpen(true)}>Message sources</Control>}
       </div>
       {exportError && (
         <div role="alert" className="mw-status">
@@ -1395,7 +1820,7 @@ export function MessageWorkspace() {
                 {receipt.duplicates_removed
                   ? ` (${receipt.duplicates_removed} duplicate source representations removed)`
                   : ""}{" "}
-                · {receipt.kind}
+                | {receipt.kind}
               </span>
               <a className="underline" href={receipt.downloadUrl} download>
                 Download again
@@ -1413,8 +1838,12 @@ export function MessageWorkspace() {
           <>
             <aside className="mw-panel" style={{ width: leftWidth }}>
               <NavigationPanel
+                tables={choices}
+                current={current}
+                chooseTable={chooseTable}
                 items={threads}
-                selected={requestedThread}
+                selected={threadScope}
+                loading={conversations.isLoading}
                 choose={chooseThread}
                 close={() => setLeftOpen(false)}
               />
@@ -1435,17 +1864,18 @@ export function MessageWorkspace() {
           )}
           {page.isError && (
             <div role="alert" className="mw-status">
-              {page.error.message} <Control onClick={() => void page.refetch()}>Retry</Control>
+              {page.error?.message || "Could not load message window"}{" "}
+              <Control onClick={() => void page.refetch()}>Retry</Control>
             </div>
           )}
           {tables.isLoading || page.isLoading ? (
             <div role="status" className="mw-status">
-              Reading messagesâ€¦
+              Reading messages...
             </div>
           ) : !current ? (
             <div className="mw-status">Source unavailable or not selected.</div>
-          ) : !rows.length && !page.isError ? (
-            <div className="mw-status">No matching messages in this page.</div>
+          ) : total === 0 && !page.isError ? (
+            <div className="mw-status">No matching messages.</div>
           ) : null}
           <ReactiveGrid
             key={scope}
@@ -1455,13 +1885,15 @@ export function MessageWorkspace() {
             prefs={prefs}
             setPrefs={setPrefs}
             sorting={sorting}
-            setSorting={(value) => {
-              setSorting(value);
-              setParams({ mw_page: "0" });
-            }}
+            setSorting={setSorting}
             inspect={inspect}
             scope={scope}
             busy={page.isFetching}
+            total={total}
+            positions={sparse.positions}
+            onRangeChange={onRangeChange}
+            jumpIndex={jumpIndex}
+            onJumpHandled={onJumpHandled}
           />
           {inspectorBody && dock === "bottom" && (
             <>
@@ -1485,47 +1917,12 @@ export function MessageWorkspace() {
         )}
       </div>
       <footer className="mw-bar mw-footer">
-        <div className="mw-controls">
-          <Control disabled={requestedPage === 0 || page.isFetching} onClick={() => goto(0)}>
-            First
-          </Control>
-          <Control disabled={requestedPage === 0 || page.isFetching} onClick={() => goto(requestedPage - 1)}>
-            Previous
-          </Control>
-          <span>
-            {sourceRows.length ? offset + 1 : 0}â€“{offset + sourceRows.length}
-            {total !== undefined ? ` of ${total.toLocaleString()}` : ""}
-          </span>
-          <Control
-            disabled={page.data?.next_offset === null || page.data?.next_offset === undefined || page.isFetching}
-            onClick={() => goto(requestedPage + 1)}
-          >
-            Next
-          </Control>
-          <Control
-            disabled={total === undefined || offset + sourceRows.length >= total || page.isFetching}
-            onClick={() => goto(Math.ceil((total ?? 0) / pageSize) - 1)}
-          >
-            Last
-          </Control>
-        </div>
-        <label>
-          Rows{" "}
-          <select
-            className="mw-control"
-            aria-label="Messages per page"
-            value={pageSize}
-            onChange={(event) => setParams({ mw_size: event.target.value, mw_page: "0" })}
-          >
-            {[75, 150, 200, 250].map((size) => (
-              <option key={size} value={size}>
-                {size}
-              </option>
-            ))}
-          </select>
-        </label>
         <span>
-          {rows.length} shown Â· {selected.size} selected Â· non-date sorts apply to current page
+          {total ? Math.min(range.start + 1, total) : 0}-{Math.min(range.end + 1, total)} of {total.toLocaleString()}
+        </span>
+        <span>
+          {rows.length} loaded | {selected.size} selected
+          {prefs.mode === "detailed" ? " | non-date sorts within loaded windows" : ""}
         </span>
       </footer>
     </section>
