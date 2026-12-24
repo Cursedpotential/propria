@@ -2,6 +2,7 @@
 !modules/Probata/probata/requirements.txt
 !modules/Probata/probata/deploy/linode/activity-budget.json
 !modules/Probata/probata/registry/formats.yaml
+!modules/Probata/probata/registry/embedding.yaml
 !modules/Probata/probata/modules/engine/**
 !modules/Probata/probata/server/**
 !modules/Consignatio/ContainerStudio/src/propria_containerkit/**
