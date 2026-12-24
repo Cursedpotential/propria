@@ -67,7 +67,8 @@ RAW_MESSAGE_COLUMNS = (
     "(parts ?? []).map(|$part| {seq: $part.seq, ct: $part.ct, text: $part.text, path: $part.path, "
     "cl: $part.cl, name: $part.name, fn: $part.fn}) AS parts, "
     "type::record('run', run).cell_id AS cell_id, type::record('run', run).package_dir AS package_dir, "
-    "contact_name, source_position, type::record('run', run).source_file_name AS source_name, "
+    "contact_name, sender_name, sender_number, platform, device_name, device_line, direction, source_position, "
+    "type::record('run', run).source_file_name AS source_name, "
     "type::record('run', run).source_b2_address AS source_location, "
     "type::record('run', run).source_b2_version_id AS source_version"
 )
@@ -99,6 +100,7 @@ NORMALIZED_TIMELINE_COLUMNS = (
 )
 EXPORT_MESSAGE_COLUMNS = (
     "id, date, date_local, date_sort, body, type, element, thread_key AS address, "
+    "sender, sender_name, sender_number, contact_name, direction, platform, device_name, device_line, "
     + NATIVE_ATTACHMENT_COLUMNS
 )
 RUN_ID = re.compile(r"^run_[0-9a-f]{12}$")
@@ -432,11 +434,16 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
                 else _message_time(row.get("date_sort", row.get("date")), milliseconds=True))
         mms = row.get("element") == "mms"
         box = row.get("msg_box" if mms else "type")
-        direction = "received" if box == "1" else "sent" if box in ("2", "3", "4", "5", "6") else None
+        native_direction = row.get("direction")
+        direction = {"inbound": "received", "outbound": "sent", "received": "received", "sent": "sent"}.get(native_direction)
+        if direction is None:
+            direction = "received" if box == "1" else "sent" if box in ("2", "3", "4", "5", "6") else None
         addresses = address.split(",")
         if direction == "received":
             sender = next((item.get("address") for item in row.get("addrs") or [] if item.get("type") == "137"), None)
-            sender = sender or row.get("address")
+            sender = sender or row.get("sender_number") or row.get("address")
+        elif not sender:
+            sender = row.get("sender_number") or row.get("sender_name")
         if mms and not body:
             text_parts = [part["text"] for part in parts
                           if str(part.get("ct") or "").strip().lower().startswith("text/plain")
@@ -447,7 +454,10 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
         "addresses": addresses, "attachments": attachments,
     }
     if not normalized:
-        message["contact_name"] = row.get("contact_name")
+        message["contact_name"] = row.get("contact_name") or row.get("sender_name")
+        for field in ("sender_number", "platform", "device_name", "device_line"):
+            if row.get(field) is not None:
+                message[field] = row[field]
         message["source"] = {
             "record": record, "raw_href": f"/v1/sms/tables/{table}/raw-records/{key}",
             **{field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position")

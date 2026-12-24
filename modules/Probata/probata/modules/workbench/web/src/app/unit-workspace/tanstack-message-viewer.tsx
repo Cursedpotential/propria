@@ -11,7 +11,7 @@ import { createSmsExport } from "@/lib/platform-workbench-api";
 
 type MessageTable = { id: string; label: string; kind: string; total: number };
 type Attachment = { media_id: string; mime: string; original_name: string; href?: string; streamable: boolean };
-type Message = { id: string; date?: string; body?: string; sender?: string; direction?: string; counterpart?: string; addresses?: (string | { name?: string; normalized_value?: string })[]; contact_name?: string; platform?: string; device_name?: string; device_line?: string; attachments?: Attachment[]; source?: { record?: string; name?: string; location?: string; version?: string; member?: string; position?: number; href?: string; raw_href?: string } };
+type Message = { id: string; date?: string; body?: string; sender?: string; sender_number?: string; direction?: string; counterpart?: string; addresses?: (string | { name?: string; normalized_value?: string })[]; contact_name?: string; platform?: string; device_name?: string; device_line?: string; attachments?: Attachment[]; source?: { record?: string; name?: string; location?: string; version?: string; member?: string; position?: number; href?: string; raw_href?: string } };
 type TablePage = { items: Message[]; next_offset?: number | null; total?: number };
 type Conversation = { address: string; contact_name?: string; message_count: number };
 const PAGE_SIZE = 75;
@@ -95,7 +95,7 @@ export function TanStackMessageViewer({ selection: _selection }: { selection?: C
   const columns = useMemo(() => [
     helper.display({ id: "select", header: () => "Select", cell: ({ row }) => <Checkbox aria-label={`Select message ${row.original.id}`} checked={selected.has(row.original.id)} onCheckedChange={checked => mark(sourceTable!.id, [row.original.id], checked === true)} /> }),
     helper.accessor("date", { header: "Date / time", cell: ({ getValue }) => { const value = getValue(); return value ? new Date(value).toLocaleString() : "Unknown"; } }),
-    helper.display({ id: "contact", header: "Contact / phone", cell: ({ row }) => <><div>{row.original.contact_name || row.original.sender || thread?.contact_name || "Unknown"}</div><span className="text-pw-text-muted">{[row.original.counterpart, ...names(row.original)].filter(Boolean).join(", ")}</span></> }),
+    helper.display({ id: "contact", header: "Contact / phone", cell: ({ row }) => <><div>{row.original.contact_name || thread?.contact_name || row.original.sender || "Unknown"}</div><span className="text-pw-text-muted">{[...new Set([row.original.sender_number, row.original.counterpart, ...names(row.original)].filter(Boolean))].join(", ")}</span></> }),
     helper.accessor("direction", { header: "Direction", cell: ({ getValue }) => getValue() || "Unknown" }),
     helper.accessor("body", { header: "Message", cell: ({ getValue }) => <span className="whitespace-pre-wrap break-words">{getValue() || ""}</span> }),
     helper.display({ id: "media", header: "Attachments", cell: ({ row }) => <div className="flex flex-col gap-1">{row.original.attachments?.map(part => <Media key={part.media_id} part={part} />)}</div> }),

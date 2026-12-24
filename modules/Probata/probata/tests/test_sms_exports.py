@@ -86,3 +86,25 @@ def test_original_reference_only_matches_verified_cell_member(monkeypatch):
     with pytest.raises(HTTPException) as error:
         _resolve_cell_original(None, "fixture-cell", "gdrive:fixture-bucket/source.xml", "prior-version")
     assert error.value.status_code == 409
+
+
+
+def test_native_raw_fields_are_returned_without_inventing_missing_metadata():
+    from server.api.sms_routes import _message_item
+
+    native = _message_item("imessage_raw", "+15555550100", {
+        "id": "imessage_raw:fixture", "body": "fixture",
+        "direction": "inbound", "sender_name": "Fixture Contact", "sender_number": "+15555550100",
+        "platform": "imessage", "device_name": "Fixture Device", "date_sort": 1767225600000,
+        "source_location": "gdrive:fixture/source.zip", "source_version": "fixture-version",
+    }, normalized=False)["message"]
+    assert native["direction"] == "received"
+    assert native["sender_number"] == "+15555550100"
+    assert native["contact_name"] == "Fixture Contact"
+    assert native["platform"] == "imessage" and native["device_name"] == "Fixture Device"
+    assert "fixture-version" in native["source"]["href"]
+    raw = _message_item("sms_raw", "+15555550101", {
+        "id": "sms_raw:fixture", "type": "2", "body": "fixture"
+    }, normalized=False)["message"]
+    assert raw["direction"] == "sent"
+    assert "platform" not in raw and "device_name" not in raw and "href" not in raw["source"]
