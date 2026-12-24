@@ -49,7 +49,7 @@ jobs:
       - name: Run the suite
         env:
           # Import the source browser with an isolated, credential-free test root.
-          PROPRIA_PRIMARY_STORAGE_SCHEME: fixture
+          PROPRIA_PRIMARY_STORAGE_SCHEME: gdrive
           PROPRIA_PRIMARY_STORAGE_BUCKET: workbench
           SOURCE_ROOTS_JSON: '[{"id":"test","label":"Test","url":"fixture://workbench/"}]'
           PYTHONPATH: ${{ github.workspace }}/modules/Probata/probata:${{ github.workspace }}/modules/Consignatio/ContainerStudio/src:${{ github.workspace }}/modules/Consignatio/Intake/backend/src
