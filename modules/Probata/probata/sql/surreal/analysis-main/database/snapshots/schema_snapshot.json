@@ -262,6 +262,10 @@
       "hash": "16bb5f93fbbe3dd3d8c7d090a8ced0fd886cc9eb762d7361042b082fa8a55d98"
     },
     {
+      "path": "schema/tables/facebook_raw.surql",
+      "hash": "9f8629fa09a314437fd618269d6603a6005b923b40ebf10ebe7b7222e821155b"
+    },
+    {
       "path": "schema/tables/file.surql",
       "hash": "0df94d547e1d619a4d8731399dfbbc6123dfb0b4b6db8730b41133736e30c277"
     },
@@ -271,7 +275,7 @@
     },
     {
       "path": "schema/tables/google_voice_raw.surql",
-      "hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+      "hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
     },
     {
       "path": "schema/tables/holder_of.surql",
@@ -287,7 +291,7 @@
     },
     {
       "path": "schema/tables/imessage_raw.surql",
-      "hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+      "hash": "4577ca62a8fbb11af6605f979717162940c1f0dfdd416c5db511a3144134c346"
     },
     {
       "path": "schema/tables/interest.surql",
@@ -331,7 +335,7 @@
     },
     {
       "path": "schema/tables/katrina_sms_raw.surql",
-      "hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+      "hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
     },
     {
       "path": "schema/tables/knowledge_snapshot.surql",
@@ -463,7 +467,7 @@
     },
     {
       "path": "schema/tables/sms_raw.surql",
-      "hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+      "hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
     },
     {
       "path": "schema/tables/sms_thread_decision.surql",
@@ -496,6 +500,10 @@
     {
       "path": "schema/tables/task.surql",
       "hash": "81be017f0b3434c58de4cf4979ef27a6b181ea01be89041ed3b23d9f4c903187"
+    },
+    {
+      "path": "schema/tables/textnow_raw.surql",
+      "hash": "5f45712b6e08ddea364814268d237b033086068a3f4084121a3ef36e3686a2da"
     },
     {
       "path": "schema/tables/theory.surql",

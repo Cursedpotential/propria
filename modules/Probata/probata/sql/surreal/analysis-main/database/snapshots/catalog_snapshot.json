@@ -28523,6 +28523,14 @@
     },
     {
       "kind": "index",
+      "scope": "facebook_raw",
+      "name": "facebook_raw_body_fts",
+      "source_path": "schema/tables/facebook_raw.surql",
+      "statement_hash": "47a592c3ec3f058b39cd8ca3732599bcbfd6a81240f16be838750b41a952181f",
+      "file_hash": "9f8629fa09a314437fd618269d6603a6005b923b40ebf10ebe7b7222e821155b"
+    },
+    {
+      "kind": "index",
       "scope": "file",
       "name": "child_unique",
       "source_path": "schema/tables/file.surql",
@@ -28556,10 +28564,18 @@
     {
       "kind": "index",
       "scope": "google_voice_raw",
+      "name": "google_voice_raw_body_fts",
+      "source_path": "schema/tables/google_voice_raw.surql",
+      "statement_hash": "d0f0c0ab31a2425a16613d5b5b698ae0bd3e2c85040c1183de842afe48500702",
+      "file_hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
+    },
+    {
+      "kind": "index",
+      "scope": "google_voice_raw",
       "name": "google_voice_raw_runs",
       "source_path": "schema/tables/google_voice_raw.surql",
       "statement_hash": "5c567e0196387d26628d1708a3fee37ce556c6432495fcadea9b67a2804bc644",
-      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+      "file_hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
     },
     {
       "kind": "index",
@@ -28567,7 +28583,7 @@
       "name": "google_voice_raw_thread",
       "source_path": "schema/tables/google_voice_raw.surql",
       "statement_hash": "d9a0300fbcd9086438b785ae6743fc7acf42ef57da9de0e04e65008d235f1092",
-      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+      "file_hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
     },
     {
       "kind": "index",
@@ -28612,10 +28628,18 @@
     {
       "kind": "index",
       "scope": "imessage_raw",
+      "name": "imessage_raw_body_fts",
+      "source_path": "schema/tables/imessage_raw.surql",
+      "statement_hash": "d5c7a183265143ee927c68fdf4b6796abe727d6918648a729880190fe8b1e5bd",
+      "file_hash": "4577ca62a8fbb11af6605f979717162940c1f0dfdd416c5db511a3144134c346"
+    },
+    {
+      "kind": "index",
+      "scope": "imessage_raw",
       "name": "imessage_raw_runs",
       "source_path": "schema/tables/imessage_raw.surql",
       "statement_hash": "fe878403a0cf35d2b924ff93ef5724c303dbfe619d0fdfae904400dd4abcbc13",
-      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+      "file_hash": "4577ca62a8fbb11af6605f979717162940c1f0dfdd416c5db511a3144134c346"
     },
     {
       "kind": "index",
@@ -28623,7 +28647,7 @@
       "name": "imessage_raw_thread",
       "source_path": "schema/tables/imessage_raw.surql",
       "statement_hash": "ca209ae5daad1d93daea38f8a26fdc4d40f47355b63c3120320ddf81306941bb",
-      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+      "file_hash": "4577ca62a8fbb11af6605f979717162940c1f0dfdd416c5db511a3144134c346"
     },
     {
       "kind": "index",
@@ -28836,10 +28860,26 @@
     {
       "kind": "index",
       "scope": "katrina_sms_raw",
+      "name": "katrina_sms_raw_body_fts",
+      "source_path": "schema/tables/katrina_sms_raw.surql",
+      "statement_hash": "b21c75ee80d730316515d2031e3456b18c5050464634c2f31a5f45b1f2fde9bc",
+      "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_sms_raw",
+      "name": "katrina_sms_raw_parts_fts",
+      "source_path": "schema/tables/katrina_sms_raw.surql",
+      "statement_hash": "61b1f2a9c2306b1e2bd78cb149ce2404dad66ce86bf49ed10e810815ccbd98cc",
+      "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
+    },
+    {
+      "kind": "index",
+      "scope": "katrina_sms_raw",
       "name": "katrina_sms_raw_runs",
       "source_path": "schema/tables/katrina_sms_raw.surql",
       "statement_hash": "bebd61baea076e09fc15e46e5ab411f4795213c403a1d65fded20869bb0a89ae",
-      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+      "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
     },
     {
       "kind": "index",
@@ -28847,7 +28887,7 @@
       "name": "katrina_sms_raw_thread",
       "source_path": "schema/tables/katrina_sms_raw.surql",
       "statement_hash": "eb1be8f15dbe661140a70e28a712205c9b9dfa8244e1621676dafe16b4d05c20",
-      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+      "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
     },
     {
       "kind": "index",
@@ -29252,10 +29292,26 @@
     {
       "kind": "index",
       "scope": "sms_raw",
+      "name": "sms_raw_body_fts",
+      "source_path": "schema/tables/sms_raw.surql",
+      "statement_hash": "834999c757c87f3de1deb565adc35f68f7e8cae07b60ed863bc958e0b9b1dfd6",
+      "file_hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
+    },
+    {
+      "kind": "index",
+      "scope": "sms_raw",
+      "name": "sms_raw_parts_fts",
+      "source_path": "schema/tables/sms_raw.surql",
+      "statement_hash": "396050860b2431b7f13fabbceae62fcbf3707863d10d3b6e0dae2737d1ed10fe",
+      "file_hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
+    },
+    {
+      "kind": "index",
+      "scope": "sms_raw",
       "name": "sms_raw_runs",
       "source_path": "schema/tables/sms_raw.surql",
       "statement_hash": "8bb1cc5f62a8515f49dcc6793f39376d727f006d1fb39b786e6255559b6c5f93",
-      "file_hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+      "file_hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
     },
     {
       "kind": "index",
@@ -29263,7 +29319,7 @@
       "name": "sms_raw_thread",
       "source_path": "schema/tables/sms_raw.surql",
       "statement_hash": "45dc7d86791d971216400ef6aa945a4b65032d6df654fb539a8a2402f7518e52",
-      "file_hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+      "file_hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
     },
     {
       "kind": "index",
@@ -29360,6 +29416,14 @@
       "source_path": "schema/tables/task.surql",
       "statement_hash": "f04c14aa7a5571244a209c5394aeb21ebbcaa59a9daf085935aeac245764a367",
       "file_hash": "81be017f0b3434c58de4cf4979ef27a6b181ea01be89041ed3b23d9f4c903187"
+    },
+    {
+      "kind": "index",
+      "scope": "textnow_raw",
+      "name": "textnow_raw_body_fts",
+      "source_path": "schema/tables/textnow_raw.surql",
+      "statement_hash": "8e209245058b416e3339378404ed0bbc68d3a466256972bd88b875317e1829bd",
+      "file_hash": "5f45712b6e08ddea364814268d237b033086068a3f4084121a3ef36e3686a2da"
     },
     {
       "kind": "index",
@@ -29951,7 +30015,7 @@
       "name": "google_voice_raw",
       "source_path": "schema/tables/google_voice_raw.surql",
       "statement_hash": "2d9e5a3e1cf8a8c73bd91cfe15086f9b20b22de2e2b1ddff1b5e20cb078c0f37",
-      "file_hash": "fd567b2d198db1038e1f5ab6eb37fdaa64358c16efe902bc1325823625db7250"
+      "file_hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
     },
     {
       "kind": "table",
@@ -29983,7 +30047,7 @@
       "name": "imessage_raw",
       "source_path": "schema/tables/imessage_raw.surql",
       "statement_hash": "ea250a194cc76dedd0ce0df9e819d1b2bc840f8e80ff24a0aac758b7f5a3dc95",
-      "file_hash": "719f2d596ffc656edba807d3e2eb09fdd59097dc087ebb583a201e0b839e270c"
+      "file_hash": "4577ca62a8fbb11af6605f979717162940c1f0dfdd416c5db511a3144134c346"
     },
     {
       "kind": "table",
@@ -30071,7 +30135,7 @@
       "name": "katrina_sms_raw",
       "source_path": "schema/tables/katrina_sms_raw.surql",
       "statement_hash": "2271be95037ea2ce5eb0891acf2fa468daa807b1b990d60fc17c132deba93f6c",
-      "file_hash": "bb5f4d9eefccc7e07f0d04aba7d908240d865db92cca7db760d3ac1b3b7c0cf5"
+      "file_hash": "c32389aa2d0b91968cecb2f5541dbfe4f4d1c4db3ecb7cb0e58eb107e26a115d"
     },
     {
       "kind": "table",
@@ -30335,7 +30399,7 @@
       "name": "sms_raw",
       "source_path": "schema/tables/sms_raw.surql",
       "statement_hash": "91e9b8c99b8fb727edc4666efd50e308ac3177d6b0a1ff3ed025bbd0355c0096",
-      "file_hash": "3656c2ccc246c6bbc4b9a34b72071b81b0708f0cdb52f0a53d030ae42f5cf6eb"
+      "file_hash": "0a76932b40b5b96d23d68907085a8710f594be4002b2a346b68b8592178690f8"
     },
     {
       "kind": "table",

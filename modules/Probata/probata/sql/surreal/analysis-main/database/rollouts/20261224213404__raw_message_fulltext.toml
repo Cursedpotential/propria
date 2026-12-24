@@ -1,0 +1,105 @@
+id = "20261224213404__raw_message_fulltext"
+name = "raw_message_fulltext"
+source_schema_hash = "cf9fdd3c7be6c8766c7cf0b85579c251dc24ef6b939da9e3c067118e577e8886"
+target_schema_hash = "e147205edf752bd48eb60d8e3ffae582d70da51c4fa72144eb85ddb7afd0767c"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "build_textnow_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/textnow_raw.surql"
+hash = "a4ab02a79c58f7fcf39a3e261841275561474db1c9cc6803c8989eefef8b2d88"
+
+[[steps]]
+id = "build_google_voice_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/google_voice_raw.surql"
+hash = "27d9e07d84bc78357f90159fa8ae716e2c0162b90b3f878637423897524f14cb"
+
+[[steps]]
+id = "build_katrina_sms_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/katrina_sms_raw.surql"
+hash = "77e72f172e191bc203e5df891f6cb177b01930011fd0c1765281b64db700bc68"
+
+[[steps]]
+id = "build_sms_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/sms_raw.surql"
+hash = "726b0dc534f19d730d4559304379760bbe144aa77eef5077e97c6d2f2b517351"
+
+[[steps]]
+id = "build_imessage_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/imessage_raw.surql"
+hash = "91c6c529d7a5666870ffc403c808a3153c5f8d480b9c81f5d5e3f5667fa37b70"
+
+[[steps]]
+id = "build_facebook_raw_fulltext"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/facebook_raw.surql"
+hash = "506abaa2cf607753f38068b899a84c443ff8ef5959390c2d644eba2e3793ad79"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "index"
+scope = "facebook_raw"
+name = "facebook_raw_body_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "google_voice_raw"
+name = "google_voice_raw_body_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "imessage_raw"
+name = "imessage_raw_body_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_sms_raw"
+name = "katrina_sms_raw_body_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "katrina_sms_raw"
+name = "katrina_sms_raw_parts_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "sms_raw"
+name = "sms_raw_body_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "sms_raw"
+name = "sms_raw_parts_fts"
+
+[[steps.entities]]
+kind = "index"
+scope = "textnow_raw"
+name = "textnow_raw_body_fts"

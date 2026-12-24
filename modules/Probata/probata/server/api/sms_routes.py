@@ -570,6 +570,8 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
         "id": record, "date": date, "body": body, "direction": direction, "sender": sender,
         "addresses": addresses, "attachments": attachments,
     }
+    if isinstance(row.get("lexical_score"), (int, float)):
+        message["lexical_score"] = row["lexical_score"]
     if not normalized:
         message["contact_name"] = row.get("contact_name") or row.get("sender_name")
         if table in RAW_TABLES and isinstance(row.get("address"), str):
@@ -605,10 +607,62 @@ def _timeline_continuation(cursor: str) -> str:
     )
 
 
-SearchMode = Literal["standard", "fuzzy"]
+SearchMode = Literal["standard", "literal", "fuzzy"]
+
+_PLAIN_MMS_TEXT = (
+    "array::join(parts[WHERE type::is_string(text) AND text != '' AND "
+    "string::lowercase(text) != 'null' AND "
+    "string::starts_with(string::lowercase(ct ?? ''), 'text/plain')].text ?? [], ' ')"
+)
 
 
-def _message_filters(table: str, start: datetime | None, end: datetime | None, q: str, mode: SearchMode = "standard") -> list[str]:
+def _plain_mms_match(word: str) -> str:
+    return f"search::analyze('case_text', {_PLAIN_MMS_TEXT}) CONTAINSALL search::analyze('case_text', {word})"
+
+
+async def _search_backend(table: str, q: str, mode: SearchMode) -> str | None:
+    if not q.strip():
+        return None
+    if mode != "standard":
+        return mode
+    if table == NORMALIZED_MESSAGE_TABLE:
+        return "bm25"
+    # CONCURRENTLY adds the definition before its build is ready. Do not
+    # switch to MATCHES until the actual configured database confirms readiness.
+    names = [f"{table}_body_fts"]
+    if table in RAW_TABLES:
+        names.append(f"{table}_parts_fts")
+    info, = await _sql(f"INFO FOR TABLE {table};")
+    if not set(names).issubset(info.get("indexes", {})):
+        return "literal_fallback"
+    states = await _sql(*(f"INFO FOR INDEX {name} ON {table};" for name in names))
+    if not all(state.get("building", {}).get("status") == "ready" for state in states):
+        return "literal_fallback"
+    return "bm25"
+
+
+def _lexical_score(table: str, q: str, backend: str | None) -> str | None:
+    if backend != "bm25":
+        return None
+    if table in RAW_TABLES:
+        word = json.dumps(q.strip(), ensure_ascii=False)
+        # The index also contains metadata parts. They cannot contribute to
+        # the score unless the visible plain-text parts match the analyzed terms.
+        return (f"math::max([search::score(1), IF {_plain_mms_match(word)} "
+                "{ search::score(2) } ELSE { 0 }])")
+    return "search::score(1)"
+
+
+def _search_order(sort: str, date: str, score: str | None) -> str:
+    if sort == "relevance":
+        if score is None:
+            raise HTTPException(422, "Relevance sorting requires an indexed standard text search.")
+        return f"lexical_score DESC, {date}, id"
+    return _workspace_sort(sort, date)
+
+
+def _message_filters(table: str, start: datetime | None, end: datetime | None, q: str,
+                     mode: SearchMode = "standard", *, indexed: bool = True) -> list[str]:
     if any(t is not None and t.utcoffset() is None for t in (start, end)) or (start and end and start >= end):
         raise HTTPException(422, "Use increasing dates with time zones.")
     filters = []
@@ -622,16 +676,20 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
             filters.append(f"{field} {op} {int(bound.timestamp() * 1000)}")
     if q.strip():
         word = json.dumps(q.strip(), ensure_ascii=False)
+        text = f"string::concat(body ?? '', ' ', {_PLAIN_MMS_TEXT})" if table in RAW_TABLES else "body ?? ''"
         if mode == "fuzzy":
             # Compare with a self-match to avoid scattered letters in long messages.
             filters.append(
-                f"string::similarity::fuzzy(string::lowercase(body ?? ''), string::lowercase({word})) >= "
+                f"string::similarity::fuzzy(string::lowercase({text}), string::lowercase({word})) >= "
                 f"0.8 * string::similarity::fuzzy(string::lowercase({word}), string::lowercase({word}))"
             )
-        elif table == NORMALIZED_MESSAGE_TABLE:
-            filters.append(f"body @1@ {word}")
+        elif mode == "standard" and indexed:
+            predicate = f"body @1@ {word}"
+            if table in RAW_TABLES:
+                predicate = f"({predicate} OR (parts.text @2@ {word} AND {_plain_mms_match(word)}))"
+            filters.append(predicate)
         else:
-            filters.append(f"string::contains(string::lowercase(body ?? ''), string::lowercase({word}))")
+            filters.append(f"string::contains(string::lowercase({text}), string::lowercase({word}))")
     return filters
 
 
@@ -838,8 +896,9 @@ RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::
     return _timeline_items(rows)
 
 
-async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None, sort: str = "asc") -> dict[str, Any]:
-    order = _workspace_sort(sort, "date")
+async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None,
+                            sort: str = "asc", score: str | None = None) -> dict[str, Any]:
+    order = _search_order(sort, "date", score)
     selection = _timeline_continuation(cursor) if cursor else ""
     # Sort the small record projection before resolving its linked source and device fields.
     if filters:
@@ -849,12 +908,18 @@ async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str
     # record IDs. Filtered/cursor views retain the existing indexed SQL
     # predicates; both paths use the official JavaScript SDK connection.
     sdk_window = None
-    if not selection:
+    if sort == "relevance":
+        # The score is meaningful only in the query whose MATCHES predicate
+        # produced it. Keep that projection and a stable date/id tie-break.
+        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS}, {score} AS lexical_score "
+                      f"FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0};"]
+    elif not selection:
         sdk_window = {"offset": offset or 0, "limit": limit + 1, "descending": sort in ("desc", "date_desc")}
         source = "$sdk_window_ids"
+        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
     else:
         source = f"(SELECT id, date FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id"
-    statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
+        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
     if numbered:
         statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
     rows, *counts = await _message_sql(*statements, window=sdk_window)
@@ -1579,14 +1644,19 @@ def register_sms_routes(app: FastAPI) -> None:
     ) -> dict:
         normalized = _message_table(table)
         key = json.dumps(address, ensure_ascii=False)
-        filters = [*_message_filters(table, start, end, q, mode), *_workspace_filters(table, contact, platform, device, direction)]
+        backend = await _search_backend(table, q, mode)
+        score = _lexical_score(table, q, backend)
+        search = {"search_backend": backend} if backend else {}
+        filters = [*_message_filters(table, start, end, q, mode, indexed=backend == "bm25"), *_workspace_filters(table, contact, platform, device, direction)]
         if normalized:
             if not address.startswith("thread:"):
                 raise HTTPException(404, "Conversation not found")
-            page = await _message_timeline(None, limit, filters=[f"thread = type::record({key})", *filters], offset=offset, sort=sort)
-            return {"total": page["total"], "items": [{"type": "message", "message": item} for item in page["items"]]}
+            page = await _message_timeline(None, limit, filters=[f"thread = type::record({key})", *filters], offset=offset, sort=sort, score=score)
+            return {"total": page["total"], "items": [{"type": "message", "message": item} for item in page["items"]], **search}
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
-        order = _workspace_sort(sort, "date_sort")
+        order = _search_order(sort, "date_sort", score)
+        if sort == "relevance":
+            columns += f", {score} AS lexical_score"
         equivalent = await _raw_thread_keys(table, address)
         thread_predicate = (f"thread_key = {json.dumps(equivalent[0], ensure_ascii=False)}" if len(equivalent) == 1
                             else f"thread_key IN {json.dumps(equivalent, ensure_ascii=False)}")
@@ -1598,7 +1668,7 @@ def register_sms_routes(app: FastAPI) -> None:
         items = [_message_item(table, equivalent[0], row, normalized=False) for row in rows]
         await _attach_caller_alias_names(table, [item["message"] for item in items])
         await _attach_message_notes([item["message"] for item in items])
-        return {"total": count[0] if count else 0, "items": items}
+        return {"total": count[0] if count else 0, "items": items, **search}
 
     @app.get("/v1/sms/tables/{table}/window", tags=["sms"], summary="Read saved messages in a time window")
     async def message_table_window(
@@ -1610,18 +1680,24 @@ def register_sms_routes(app: FastAPI) -> None:
     ) -> dict:
         """Read a bounded page of a table. Unfiltered/raw numbered pages are supported."""
         normalized = _message_table(table)
-        filters = [*_message_filters(table, start, end, q, mode), *_workspace_filters(table, contact, platform, device, direction)]
+        backend = await _search_backend(table, q, mode)
+        score = _lexical_score(table, q, backend)
+        search = {"search_backend": backend} if backend else {}
+        filters = [*_message_filters(table, start, end, q, mode, indexed=backend == "bm25"), *_workspace_filters(table, contact, platform, device, direction)]
         if cursor and (filters or offset is not None or not normalized or sort not in ("asc", "date", "date_asc")):
             raise HTTPException(422, "Use a cursor only for the unfiltered ascending timeline.")
         if normalized:
-            return await _message_timeline(cursor, limit, filters=filters, offset=offset if sort not in ("desc", "date_desc") else offset or 0, sort=sort)
+            page = await _message_timeline(cursor, limit, filters=filters, offset=offset if sort not in ("desc", "date_desc") else offset or 0, sort=sort, score=score)
+            return page | search
         if offset is None and (start is None or end is None):
             raise HTTPException(422, "Use both time bounds for a RAW window or explicitly request a numbered page.")
         numbered = offset is not None
         offset = offset or 0
         predicate = "WHERE " + " AND ".join(filters) if filters else ""
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
-        columns, order = f"{columns}, thread_key AS window_thread", _workspace_sort(sort, "date_sort")
+        columns, order = f"{columns}, thread_key AS window_thread", _search_order(sort, "date_sort", score)
+        if sort == "relevance":
+            columns += f", {score} AS lexical_score"
         statements = [f"SELECT {columns} FROM {table} {predicate} ORDER BY {order} LIMIT {limit + 1} START {offset};"]
         if numbered:
             statements.append(f"SELECT VALUE count() FROM {table} {predicate} GROUP ALL;")
@@ -1630,7 +1706,7 @@ def register_sms_routes(app: FastAPI) -> None:
         await _attach_caller_alias_names(table, items)
         await _attach_message_notes(items)
         return {"items": items, "next_offset": offset + limit if len(rows) > limit else None,
-                **({"total": counts[0][0] if counts[0] else 0} if numbered else {})}
+                **({"total": counts[0][0] if counts[0] else 0} if numbered else {}), **search}
 
     @app.get("/v1/sms/tables/message/records/{record_key}", tags=["sms"], summary="Read the exact normalized SMS record")
     async def message_table_record(record_key: str) -> dict:
