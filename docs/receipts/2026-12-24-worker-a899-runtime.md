@@ -1,0 +1,20 @@
+# Worker a899 runtime release receipt — 2026-12-24
+
+## Exact release
+
+- Compiler: designated `hetzner-x86`, `propria-compile`; exact source `a89953284e3f793384f2db6b31cb70eb8d18fd61` normal build succeeded without OOM.
+- Verified worker archive SHA-256 `5b963876392c5231ba7f5906b2400029c703bf11d30389ce4549bd90eb8e8cf9` (89,075,200 bytes); private direct Tailnet delivery and immutable compiled manifest `sha256:c0a8317d3d20b980251f80cb38935204ee69ab59f45f7db7a8d7c39d11c345b4` verified before cutover. All three RootFS diff IDs and revision label matched.
+- Production wrapper source `d51f4236376b8b3e06fbdc007ba767013d50f877`; compiler inputs and recipes byte-identical to a899. Production compiled image tag `propria-worker-compiled:a89953284e3f793384f2db6b31cb70eb8d18fd61`. Existing base and preview pins unchanged.
+- First deployment `yzpsgmxpdppl1pa0xxdsuqmr` at source 2d9e1c110 failed before runtime replacement: Dockerfile-specific context omitted the existing canonical `registry/embedding.yaml` demanded by COPY. Corrected both worker and API specific allowlists by one exact path each in d51f42363; no secrets, fallback endpoints, broad context or compiler changes.
+- Corrected Coolify worker deployment `mqvvnko4coghq0czmzath8uz`, existing app `jsup1hdwzsylhdipu9ikkhzu`, finished 2026-12-24T23:43:43Z. No other app deployed concurrently.
+
+## Actual runtime and workflow continuity
+
+- Runtime container `cd241451fa10`, image `sha256:1692fef325747256228c779f1f5e26d677339b4ce491c6fdb55c5fabaf601535`, running, no OOM. Actual image compiled-pin label equals a899.
+- Actual `/usr/local/bin/proffer-worker` SHA-256 `2154a499a22297bece7f351949332459ff6d65000e2bcafd37ea20577bdebf5c` equals separately read binary bytes from the verified compiled image (unstarted temporary readback container removed).
+- Runtime `/app/registry/embedding.yaml` SHA-256 `d37a62e97acad714efaf59d873394b9a0f0e72d5dca005b0c4fd2c63ecd1f37a` equals canonical Git blob bytes. Human-message profile Jina v5-text-small, 1024 dimensions, task parameter, retrieval.query/retrieval.passage. Existing AI-chat profile not switched.
+- All nine exact workflow/activity names for human message search, preview, indexing, accepted-run discovery and partition finalization present in actual deployed binary; exact source registration assembly and tests had passed. Startup reported all three workers; no fatal startup. This is not a live semantic-query or extraction acceptance claim.
+- Exact old 2ff and new a899 replay helpers (new binary SHA-256 `25df9b810f97f94975a00306bed0940f105a7aa7d559b2e4db5488e15568072a`, designated fresh memory gate 3040 MiB, OOMfalse) replayed all eleven actual running histories using their OriginalExecution workflow and run IDs, each version 11/11. Four PackageProcess, seven ContainerStudioProposal. Histories/payloads never moved from authorized Linode; only aggregate results reported.
+- Immediately before replacement: 11 histories, pending activities/tasks/children/Nexus 0. After replacement: all three existing queues each have one fresh current-container workflow poller and one fresh current-container activity poller, all six backlog=0; all 11 histories still running, pending activities/workflow tasks=0. Linode available memory 1325 MiB. Old cached poller entries may coexist briefly but new hostname matched independently.
+- Exact previous healthy worker image `sha256:69e43831fe794531e45056f9f04d9a1d76ec16eef19cf9fe4d0b70fb58e1a02d`, preserved private rollback `proffer-worker:rollback-2ff4065e1-before-a89953284`. No active workflow cancelled, no raw/graph content edited.
+- Jina detached backfill had self-stopped before requested PAUSE on an uncertain reservation; prior PID dead, checkpoint durable pages397/scope77, 7 queues intact, 852 reserved conservatively held, PAUSE remains. No charge cleared or automatically retried during worker cutover. Reconciliation and API/browser acceptance are separate. Katrina 20-row pilot retained; full historical backfill held until both services and memory stabilize.
