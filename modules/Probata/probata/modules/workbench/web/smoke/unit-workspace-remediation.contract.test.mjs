@@ -26,7 +26,7 @@ test("F3: open('viewer') and WorkspaceRail preserve source-pinned readers and ne
   assert.match(pageTsx, /const messageSourceLinked = Boolean\(\s*native\.kind !== "none" \|\|/);
   // Global message tables now open in-place, not via an external launcher.
   // An explicit source pin must still use the exact source-specific reader.
-  assert.match(pageTsx, /section\.id === "viewer" && !messageSourceLinked \? \(\s*<TanStackMessageViewer selection=\{null\}/);
+  assert.match(pageTsx, /section\.id === "viewer" && !messageSourceLinked \? \(\s*params\.get\("mw_legacy"\) === "1" \? \(\s*<TanStackMessageViewer selection=\{null\} \/>\s*\) : \(\s*<MessageWorkspace \/>/);
   assert.match(pageTsx, /if \(selection\) \{[\s\S]*?<ContextMessageReader\s+selection=\{selection\}/);
   assert.match(pageTsx, /section === "viewer" && raw\)[\s\S]*?<SourceMessagePreview selection=\{raw\}/);
   assert.match(pageTsx, /void navigate\.push\(workspaceHref\(params, section\)\)/);

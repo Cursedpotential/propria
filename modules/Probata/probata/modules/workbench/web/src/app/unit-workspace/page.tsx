@@ -17,6 +17,7 @@ import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { TanStackMessageViewer } from "./tanstack-message-viewer";
+import { MessageWorkspace } from "./message-workspace";
 import { ContextSourceMetadataCard, contextSourceTitle } from "@/components/context/context-source-metadata";
 import {
   contextOriginalUrl,
@@ -488,7 +489,11 @@ function WorkspaceSession({
                   </section>
                 </div>
               ) : section.id === "viewer" && !messageSourceLinked ? (
-                <TanStackMessageViewer selection={null} />
+                params.get("mw_legacy") === "1" ? (
+                  <TanStackMessageViewer selection={null} />
+                ) : (
+                  <MessageWorkspace />
+                )
               ) : section.id === "package" && native.kind === "none" ? (
                 <SourcesView active={expanded === "package"} />
               ) : (
