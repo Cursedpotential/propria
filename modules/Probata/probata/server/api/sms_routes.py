@@ -181,7 +181,92 @@ def _message_table(table: str) -> bool:
     return table == NORMALIZED_MESSAGE_TABLE
 
 
+def _nanp_e164(value: str) -> str | None:
+    if not re.fullmatch(r"[+0-9 ().-]+", value.strip()):
+        return None
+    digits = re.sub(r"[^0-9]", "", value)
+    if len(digits) == 11 and digits.startswith("1"):
+        digits = digits[1:]
+    return "+1" + digits if re.fullmatch(r"[2-9][0-9]{2}[2-9][0-9]{6}", digits) else None
+
+
+def _blocked_caller_target(value: Any) -> str | None:
+    """Only literal *67 plus a valid NANP destination is caller-ID suppression."""
+    if not isinstance(value, str) or not value.strip().startswith("*67"):
+        return None
+    return _nanp_e164(value.strip()[3:].strip())
+
+
+def _legacy_blocked_keys(canonical: str) -> set[str]:
+    number = canonical[2:]
+    return {"67" + number, "671" + number, "*67" + number, "*671" + number, "*67+" + canonical[1:]}
+
+
+async def _raw_caller_id_aliases(table: str, address: str | None = None) -> dict[str, str]:
+    """Join legacy key aliases only when original dial strings prove every row."""
+    if table not in RAW_TABLES:
+        return {}
+    params = {}
+    scope = ""
+    if address is not None:
+        canonical = _nanp_e164(address) or _blocked_caller_target(address)
+        if canonical is None and re.fullmatch(r"67[0-9]{10,11}", address):
+            canonical = _nanp_e164(address[2:])
+        if canonical is None:
+            return {}
+        scope = " AND thread_key IN $candidates"
+        params["candidates"] = sorted(_legacy_blocked_keys(canonical))
+    evidence, = await _sql(
+        f"SELECT thread_key, address, count() AS n FROM {table} WHERE thread_key != NONE "
+        f"AND string::starts_with(address ?? '', '*67'){scope} GROUP BY thread_key, address;",
+        **params,
+    )
+    proofs: dict[str, tuple[str, int]] = {}
+    conflicting = set()
+    for row in evidence:
+        key, target = row["thread_key"], _blocked_caller_target(row.get("address"))
+        if not target or key not in _legacy_blocked_keys(target):
+            conflicting.add(key)
+            continue
+        previous, count = proofs.get(key, (target, 0))
+        if previous != target:
+            conflicting.add(key)
+        proofs[key] = (target, count + row["n"])
+    candidates = sorted(set(proofs) - conflicting)
+    if not candidates:
+        return {}
+    totals, = await _sql(
+        f"SELECT thread_key, count() AS n FROM {table} WHERE thread_key IN $keys GROUP BY thread_key;",
+        keys=candidates,
+    )
+    return {row["thread_key"]: proofs[row["thread_key"]][0] for row in totals
+            if row["n"] == proofs[row["thread_key"]][1]}
+
+
+async def _raw_thread_keys(table: str, address: str, *, aliases: dict[str, str] | None = None) -> list[str]:
+    if aliases is None:
+        aliases = await _raw_caller_id_aliases(table, address)
+    canonical = aliases.get(address, address)
+    return [canonical, *sorted(key for key, target in aliases.items() if target == canonical and key != canonical)]
+
+
+def _collapse_raw_conversations(rows: list[dict], aliases: dict[str, str]) -> list[dict]:
+    grouped = {}
+    for row in rows:
+        address = row["address"]
+        key = aliases.get(address, address)
+        item = grouped.setdefault(key, {"address": key, "message_count": 0, "last_date": None, "aliases": []})
+        item["message_count"] += row["message_count"]
+        if row.get("last_date") is not None and (item["last_date"] is None or row["last_date"] > item["last_date"]):
+            item["last_date"] = row["last_date"]
+        if key != address:
+            item["aliases"].append(address)
+    return sorted(grouped.values(), key=lambda item: (-(item["last_date"] or 0), item["address"]))
+
+
 def _phone_registry_key(value: str) -> str:
+    if suppressed := _blocked_caller_target(value):
+        return suppressed[2:]
     if not re.fullmatch(r"[+0-9 ().-]+", value.strip()):
         return ""
     digits = re.sub(r"[^0-9]", "", value)
@@ -450,6 +535,8 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
         direction = {"inbound": "received", "outbound": "sent", "received": "received", "sent": "sent"}.get(native_direction)
         if direction is None:
             direction = "received" if box == "1" else "sent" if box in ("2", "3", "4", "5", "6") else None
+        if table in RAW_TABLES and (target := _blocked_caller_target(row.get("address"))) and address in _legacy_blocked_keys(target):
+            address = target
         addresses = address.split(",")
         if direction == "received":
             sender = next((item.get("address") for item in row.get("addrs") or [] if item.get("type") == "137"), None)
@@ -467,6 +554,8 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
     }
     if not normalized:
         message["contact_name"] = row.get("contact_name") or row.get("sender_name")
+        if table in RAW_TABLES and isinstance(row.get("address"), str):
+            message["original_address"] = row["address"]
         for field in ("sender_number", "platform", "device_name", "device_line"):
             if row.get(field) is not None:
                 message[field] = row[field]
@@ -576,8 +665,17 @@ async def _workspace_facets(table: str, dimension: str, q: str, limit: int, addr
     if address:
         if normalized and not address.startswith("thread:"):
             raise HTTPException(404, "Conversation not found")
-        scope.append("thread = type::record($facet_address)" if normalized else "thread_key = $facet_address")
-        variables["facet_address"] = address
+        if normalized:
+            scope.append("thread = type::record($facet_address)")
+            variables["facet_address"] = address
+        else:
+            keys = await _raw_thread_keys(table, address)
+            if len(keys) == 1:
+                scope.append("thread_key = $facet_address")
+                variables["facet_address"] = keys[0]
+            else:
+                scope.append("thread_key IN $facet_addresses")
+                variables["facet_addresses"] = keys
     if dimension == "direction":
         values = ("received", "sent")
         statements = []
@@ -1432,6 +1530,10 @@ def register_sms_routes(app: FastAPI) -> None:
                 f"SELECT thread_key AS address, count() AS message_count, math::max({date_field}) AS last_date FROM {table} "
                 "WHERE thread_key != NONE GROUP BY thread_key ORDER BY last_date DESC;"
             )
+            if table in RAW_TABLES:
+                aliases = await _raw_caller_id_aliases(table)
+                if aliases:
+                    rows = _collapse_raw_conversations(rows, aliases)
             raw_names = await _raw_conversation_names(table, [row["address"] for row in rows])
         items = []
         for row in rows:
@@ -1445,7 +1547,8 @@ def register_sms_routes(app: FastAPI) -> None:
                 contact = raw_names.get(address)
             items.append({"address": address, "type": "message", "contact_name": contact,
                           "message_count": row["message_count"],
-                          "last_date": _message_time(row.get("last_date"), milliseconds=not normalized)})
+                          "last_date": _message_time(row.get("last_date"), milliseconds=not normalized),
+                          **({"aliases": row["aliases"]} if row.get("aliases") else {})})
         return {"items": items}
 
     @app.get("/v1/sms/tables/{table}/messages", tags=["sms"], summary="Page of messages in one conversation")
@@ -1466,12 +1569,15 @@ def register_sms_routes(app: FastAPI) -> None:
             return {"total": page["total"], "items": [{"type": "message", "message": item} for item in page["items"]]}
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
         order = _workspace_sort(sort, "date_sort")
-        predicate = " AND ".join([f"thread_key = {key}", *filters])
+        equivalent = await _raw_thread_keys(table, address)
+        thread_predicate = (f"thread_key = {json.dumps(equivalent[0], ensure_ascii=False)}" if len(equivalent) == 1
+                            else f"thread_key IN {json.dumps(equivalent, ensure_ascii=False)}")
+        predicate = " AND ".join([thread_predicate, *filters])
         rows, count = await _message_sql(
             f"SELECT {columns} FROM {table} WHERE {predicate} ORDER BY {order} LIMIT {limit} START {offset};",
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
         )
-        items = [_message_item(table, address, row, normalized=False) for row in rows]
+        items = [_message_item(table, equivalent[0], row, normalized=False) for row in rows]
         await _attach_message_notes([item["message"] for item in items])
         return {"total": count[0] if count else 0, "items": items}
 

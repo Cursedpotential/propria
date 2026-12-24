@@ -56,6 +56,8 @@ from server.api.sms_routes import (
     _placement_service,
     _resolve_cell_original,
     _raw_conversation_names,
+    _raw_caller_id_aliases,
+    _raw_thread_keys,
     _timeline_items,
 )
 
@@ -164,13 +166,22 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
             raise HTTPException(404, "Message not found")
     elif all_thread_keys:
         all_items: list[dict[str, Any]] = []
+        aliases = await _raw_caller_id_aliases(body.table) if not normalized else {}
+        seen_threads = set()
         for thread_key in all_thread_keys:
+            canonical = aliases.get(thread_key, thread_key)
+            if canonical in seen_threads:
+                continue
+            seen_threads.add(canonical)
             if normalized:
                 if not thread_key.startswith("thread:"):
                     raise HTTPException(404, "Conversation not found")
                 predicate = " AND ".join([f"thread = type::record({json.dumps(thread_key, ensure_ascii=False)})", *filters])
             else:
-                predicate = " AND ".join([f"thread_key = {json.dumps(thread_key, ensure_ascii=False)}", *filters])
+                equivalents = await _raw_thread_keys(body.table, thread_key, aliases=aliases)
+                raw_predicate = (f"thread_key = {json.dumps(equivalents[0], ensure_ascii=False)}" if len(equivalents) == 1
+                                 else f"thread_key IN {json.dumps(equivalents, ensure_ascii=False)}")
+                predicate = " AND ".join([raw_predicate, *filters])
             if normalized:
                 rows, count = await _message_sql(
                     f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
