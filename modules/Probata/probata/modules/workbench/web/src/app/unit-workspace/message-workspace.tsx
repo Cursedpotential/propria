@@ -245,7 +245,7 @@ export function MessageWorkspace() {
   const [inspectorHeight,setInspectorHeight]=useState(220);
   const [dock,setDock]=useState<"right"|"bottom">("right");
   const [inspector,setInspector]=useState<Message|null>(null);
-  const [receipt,setReceipt]=useState<{export_id:string;message_count:number;kind:string}|null>(null);
+  const [receipts,setReceipts]=useState<{export_id:string;message_count:number;kind:string;downloadUrl:string;printUrl:string}[]>([]);
   const [exportError,setExportError]=useState("");
   const [exportBusy,setExportBusy]=useState(false);
   const selected=useSyncExternalStore(subscribe,selectionStore.get);
@@ -276,19 +276,20 @@ export function MessageWorkspace() {
   function chooseThread(id:string){setInspector(null);setParams({mw_thread:id,mw_page:"0"});}
   function applyFilter(value:Filter){setParams({mw_q:value.q.trim(),mw_from:value.from,mw_to:value.to,mw_mode:value.mode,mw_contact:value.contact,mw_platform:value.platform,mw_device:value.device,mw_direction:value.direction,mw_page:"0"});}
   function goto(pageNumber:number){setParams({mw_page:String(pageOffset(pageNumber,total,pageSize)/pageSize)});}
-  async function exportSelection(kind:"print"|"file"|"evidence") {
+  async function exportSelection(kind:"print"|"sqlite"|"html"|"csv"|"json"|"evidence") {
     const groups=selectedGroups(selectionStore.state);
     if(!groups.length)return;
     setExportBusy(true);setExportError("");
     const popup=kind==="print"?window.open("about:blank","_blank"):null;
     try {
       const result=await messageWorkspaceData.createExport(groups,{title:exportForm.getFieldValue("title"),notes:exportForm.getFieldValue("notes"),evidence:kind==="evidence"});
-      setReceipt({...result,kind});
+      const downloadUrl=kind==="print"||kind==="evidence"||kind==="sqlite"?result.downloadUrl:messageWorkspaceData.downloadUrl(result.export_id,kind);
+      setReceipts(previous=>[...previous,{...result,downloadUrl,kind}]);
       if(kind==="print"){if(popup)popup.location.assign(result.printUrl);else window.location.assign(result.printUrl);}
-      else window.location.assign(result.downloadUrl);
+      else { const link=document.createElement("a"); link.href=downloadUrl; link.download=""; link.click(); }
     }catch(error){popup?.close();setExportError(error instanceof Error?error.message:String(error));}finally{setExportBusy(false);}
   }
-  async function cleanExport(){if(!receipt)return;try{await messageWorkspaceData.cleanupExport(receipt.export_id);setReceipt(null);}catch(error){setExportError(error instanceof Error?error.message:String(error));}}
+  async function cleanExport(id:string){try{await messageWorkspaceData.cleanupExport(id);setReceipts(previous=>previous.filter(receipt=>receipt.export_id!==id));}catch(error){setExportError(error instanceof Error?error.message:String(error));}}
   function inspect(row:Message){setInspector({...row,table:current?.id});}
   function refresh(){void queryClient.invalidateQueries({queryKey:["message-workspace-page"]});}
   const inspectorBody=inspector?<Inspector key={inspector.id} message={inspector} close={()=>setInspector(null)} mode={dock} setMode={setDock} onSaved={refresh}/>:null;
@@ -303,9 +304,9 @@ export function MessageWorkspace() {
     </header>
     <SourceTabs tables={choices} current={current?.id} choose={chooseTable}/>
     <FilterToolbar key={filterKey} initial={filter} onApply={applyFilter}/>
-    <div className="mw-bar mw-selection" aria-label="Selection toolbar"><span>{selected.size} selected</span><Control disabled={!selected.size} onClick={()=>selectionStore.setState(()=>new Map())}>Clear</Control><details className="mw-pop"><summary className="mw-control">Export options</summary><div className="mw-pop-panel"><exportForm.Field name="title">{field=><label>Title<input className="mw-control" value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><exportForm.Field name="notes">{field=><label>Notes<textarea value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("file")}>Download SQLite file</Control></div></details><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("print")}>Print preview</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("evidence")}>Evidence package</Control>{raw&&!leftOpen&&<Control onClick={()=>setLeftOpen(true)}>Conversations</Control>}</div>
+    <div className="mw-bar mw-selection" aria-label="Selection toolbar"><span>{selected.size} selected</span><Control disabled={!selected.size} onClick={()=>selectionStore.setState(()=>new Map())}>Clear</Control><details className="mw-pop"><summary className="mw-control">Export options</summary><div className="mw-pop-panel"><exportForm.Field name="title">{field=><label>Title<input className="mw-control" value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><exportForm.Field name="notes">{field=><label>Notes<textarea value={field.state.value} onChange={event=>field.handleChange(event.target.value)}/></label>}</exportForm.Field><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("sqlite")}>Download SQLite file</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("html")}>Download HTML</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("csv")}>Download CSV</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("json")}>Download JSON</Control></div></details><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("print")}>Print / Save PDF</Control><Control disabled={!selected.size||exportBusy} onClick={()=>void exportSelection("evidence")}>Evidence package</Control>{raw&&!leftOpen&&<Control onClick={()=>setLeftOpen(true)}>Conversations</Control>}</div>
     {exportError&&<div role="alert" className="mw-status">{exportError}</div>}
-    {receipt&&<div role="status" className="mw-status mw-controls"><span>{receipt.message_count} selected records saved Â· {receipt.kind}</span><a className="underline" href={messageWorkspaceData.downloadUrl(receipt.export_id)}>Download again</a><Control onClick={()=>void cleanExport()}>Clean up temporary export</Control></div>}
+    {receipts.length>0&&<details className="mw-status"><summary>{receipts.length} temporary export{receipts.length===1?"":"s"}</summary>{receipts.map(receipt=><div key={receipt.export_id} role="status" className="mw-controls"><span>{receipt.message_count} selected records saved · {receipt.kind}</span><a className="underline" href={receipt.downloadUrl} download>Download again</a><a className="underline" href={receipt.printUrl} target="_blank" rel="noreferrer">Reopen print preview</a><Control onClick={()=>void cleanExport(receipt.export_id)}>Clean up temporary export</Control></div>)}</details>}
     <div className="mw-body">
       {raw&&leftOpen&&<><aside className="mw-panel" style={{width:leftWidth}}><NavigationPanel items={threads} selected={thread?.address||""} choose={chooseThread} close={()=>setLeftOpen(false)}/></aside><ResizeHandle resize={delta=>setLeftWidth(value=>Math.min(430,Math.max(140,value+delta)))}/></>}
       <div className="mw-main">
