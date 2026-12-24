@@ -484,8 +484,8 @@ function WorkspaceSession({
                     <div className="pw-chat-mount" ref={setExpandedChatHost} />
                   </section>
                 </div>
-              ) : section.id === "viewer" && selection ? (
-                <TanStackMessageViewer selection={selection} />
+              ) : section.id === "viewer" ? (
+                <TanStackMessageViewer selection={selection ?? null} />
               ) : section.id === "package" && native.kind === "none" ? (
                 <SourcesView active={expanded === "package"} />
               ) : (

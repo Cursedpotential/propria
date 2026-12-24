@@ -283,18 +283,18 @@ function togglePrint(messageId: string) {
 
 // ── Component ────────────────────────────────────────────────────────────────
 interface TanStackMessageViewerProps {
-  selection: ContextSelection;
+  selection?: ContextSelection | null;
 }
 
 export function TanStackMessageViewer({ selection }: TanStackMessageViewerProps) {
-  const generationId = selection.generation_id;
+  const generationId = selection?.generation_id ?? null;
 
   // ── TanStack Query: cursor-based pagination from SurrealDB ──
   const query = useInfiniteQuery({
     queryKey: ["surreal-messages", generationId],
     queryFn: ({ pageParam, signal }) => {
       const afterOrdinal = typeof pageParam === "number" ? pageParam : -1;
-      return listContextRecords(generationId, afterOrdinal, PAGE_SIZE);
+      return listContextRecords(generationId!, afterOrdinal, PAGE_SIZE);
     },
     initialPageParam: -1,
     getNextPageParam: (lastPage) => lastPage.next_after_ordinal ?? undefined,
@@ -312,6 +312,9 @@ export function TanStackMessageViewer({ selection }: TanStackMessageViewerProps)
 
   const totalCount = displayRows.length;
   const hasMore = query.hasNextPage ?? false;
+
+  // No source selected yet: query stays disabled, table renders empty shell
+  // with the Print check-mark column header. Rows appear once a source is picked.
 
   // ── TanStack React Form: print/annotation selection state ──
   const form = useForm({
