@@ -59,6 +59,7 @@ from server.api.sms_routes import (
     _raw_caller_id_aliases,
     _raw_thread_keys,
     _blocked_caller_target,
+    _attach_caller_alias_names,
     _timeline_items,
 )
 
@@ -207,6 +208,7 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
         items = all_items
     else:
         raise HTTPException(422, "Select messages or a conversation to export")
+    await _attach_caller_alias_names(body.table, items)
     marks = await _message_notes([item["id"] for item in items])
     for item in items:
         if item["id"] in marks:

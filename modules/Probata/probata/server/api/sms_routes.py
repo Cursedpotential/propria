@@ -319,9 +319,11 @@ def _group_conversation_names(
     return labels
 
 
-async def _contact_registry() -> dict[str, set[tuple[str, str]]]:
+async def _contact_registry(numbers: set[str] | None = None) -> dict[str, set[tuple[str, str]]]:
+    scope = " AND in.normalized_value IN $numbers" if numbers is not None else ""
     contacts, = await _sql(
-        "SELECT in.normalized_value AS phone, out AS person, out.name AS name FROM identifies WHERE in.kind = 'phone';"
+        "SELECT in.normalized_value AS phone, out AS person, out.name AS name FROM identifies WHERE in.kind = 'phone'" + scope + ";",
+        **({"numbers": sorted(numbers)} if numbers is not None else {}),
     )
     registry: dict[str, set[tuple[str, str]]] = defaultdict(set)
     for row in contacts:
@@ -330,6 +332,22 @@ async def _contact_registry() -> dict[str, set[tuple[str, str]]]:
         if phone and label:
             registry[phone].add((row["person"], label))
     return registry
+
+
+async def _attach_caller_alias_names(table: str, items: list[dict]) -> None:
+    """Resolve the exact dial-to-canonical identity without changing native labels."""
+    if table not in RAW_TABLES:
+        return
+    targets = [(item, target) for item in items
+               if (target := _blocked_caller_target(item.get("original_address"))) and target in (item.get("addresses") or [])]
+    if not targets:
+        return
+    registry = await _contact_registry({target for _, target in targets})
+    for item, target in targets:
+        matches = registry.get(target[2:], ())
+        if len(matches) == 1:
+            item["native_contact_name"] = item.get("contact_name")
+            item["contact_name"] = next(iter(matches))[1]
 
 
 async def _raw_conversation_names(table: str, addresses: list[str]) -> dict[str, str]:
@@ -1578,6 +1596,7 @@ def register_sms_routes(app: FastAPI) -> None:
             f"SELECT VALUE count() FROM {table} WHERE {predicate} GROUP ALL;",
         )
         items = [_message_item(table, equivalent[0], row, normalized=False) for row in rows]
+        await _attach_caller_alias_names(table, [item["message"] for item in items])
         await _attach_message_notes([item["message"] for item in items])
         return {"total": count[0] if count else 0, "items": items}
 
@@ -1608,6 +1627,7 @@ def register_sms_routes(app: FastAPI) -> None:
             statements.append(f"SELECT VALUE count() FROM {table} {predicate} GROUP ALL;")
         rows, *counts = await _message_sql(*statements)
         items = [_message_item(table, row.get("window_thread") or "", row, normalized=False)["message"] for row in rows[:limit]]
+        await _attach_caller_alias_names(table, items)
         await _attach_message_notes(items)
         return {"items": items, "next_offset": offset + limit if len(rows) > limit else None,
                 **({"total": counts[0][0] if counts[0] else 0} if numbered else {})}

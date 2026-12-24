@@ -49,3 +49,20 @@ def test_aliases_require_every_raw_row_and_merge_counts(monkeypatch):
     assert item["addresses"] == [TARGET]
     assert item["original_address"] == "*675555550100"
     assert item["id"] == "sms_raw:fixture"
+
+def test_alias_item_uses_only_unique_canonical_registry_identity(monkeypatch):
+    calls = []
+    async def sql(query, **params):
+        calls.append(params)
+        assert "in.normalized_value IN $numbers" in query
+        return [[{"phone": TARGET, "person": "person:fixture", "name": "Fixture Name"}]]
+    monkeypatch.setattr(sms_routes, "_sql", sql)
+    items = [{"addresses": [TARGET], "original_address": "*67" + TARGET[2:],
+              "contact_name": "(Unknown)"}, {"addresses": [TARGET], "original_address": SHORT,
+                                             "contact_name": "(Unknown)"}]
+    asyncio.run(sms_routes._attach_caller_alias_names("sms_raw", items))
+    assert calls == [{"numbers": [TARGET]}]
+    assert items[0]["contact_name"] == "Fixture Name"
+    assert items[0]["native_contact_name"] == "(Unknown)"
+    assert items[0]["original_address"] == "*67" + TARGET[2:]
+    assert items[1]["contact_name"] == "(Unknown)"
