@@ -41,6 +41,36 @@ def companion_mime(member: str) -> str:
     return mimetypes.guess_type(member)[0] or "application/octet-stream"
 
 
+def _native_zip_packages(placement, row: dict) -> set[str]:
+    """Find exact candidate packages from existing publication/recovery pins.
+
+    The scoped placement status below still verifies current membership,
+    placement and package state; this only avoids checking unrelated moves.
+    """
+    import json
+
+    from server.studio.placement_locations import active_stores, recovered_locations, working_location
+
+    membership = placement.store().membership
+    publications, _ = membership.placement_records(row["cell_id"])
+    recoveries = recovered_locations(membership, row["cell_id"])
+    stores = active_stores(placement.env)
+    _, current_entries, _ = membership.snapshot(row["cell_id"])
+    current = {entry["association_id"]: entry.get("package_id") for entry in current_entries
+               if entry["decision"] == "include"}
+    matches = set()
+    for publication in publications:
+        for member in json.loads(publication["receipt_json"])["members"]:
+            for association in member["association_ids"]:
+                if current.get(association) != member["package_id"]:
+                    continue
+                location = working_location(member, association, recoveries, stores)
+                if (location and location["version"] == row["source_version"]
+                        and f"{location['storage_scheme']}:{location['bucket']}/{location['key']}" == row["source_location"]):
+                    matches.add(member["package_id"])
+    return matches
+
+
 async def native_zip_attachment(placement, row: dict, member: str, range_header: str | None) -> StreamingResponse | RedirectResponse:
     """Find the matching Studio publication, then open its verified provider version."""
     if row["source_location"].startswith("seafile:"):
@@ -52,19 +82,28 @@ async def native_zip_attachment(placement, row: dict, member: str, range_header:
         if pin.address != row["source_location"] or pin.version != row["source_version"]:
             raise HTTPException(409, "The conversation ZIP revision changed")
         return redirect(await worker_info("attachment", pin.proof, relative="zip/" + member))
-    after = ""
-    while True:
-        status = await placement.placement_status(container_id=row["cell_id"], after=after)
-        for entry in status["files"]:
-            location = entry["location"]
-            if not (entry["placed"] and entry["package_id"] and location["version"] == row["source_version"]):
-                continue
-            scheme = location.get("storage_scheme") or "b2"
-            if f"{scheme}:{location['bucket']}/{location['key']}" == row["source_location"]:
-                return await run_in_threadpool(_open_companion, placement.workspace, entry, member, range_header)
-        after = status.get("next_cursor")
-        if not after:
-            raise HTTPException(404, "The native attachment's exact ZIP placement was not found")
+    packages = await run_in_threadpool(_native_zip_packages, placement, row)
+    if not packages:
+        raise HTTPException(404, "The native attachment's exact ZIP placement was not found")
+    matches = []
+    for package in sorted(packages):
+        after = ""
+        while True:
+            status = await placement.placement_status(container_id=row["cell_id"], package_id=package, after=after)
+            for entry in status["files"]:
+                location = entry["location"]
+                if not (entry["placed"] and entry["package_id"] == package and location["version"] == row["source_version"]):
+                    continue
+                scheme = location.get("storage_scheme") or "b2"
+                if f"{scheme}:{location['bucket']}/{location['key']}" == row["source_location"]:
+                    matches.append(entry)
+            after = status.get("next_cursor")
+            if not after:
+                break
+    if len(matches) != 1:
+        raise HTTPException(409 if matches else 404, "The native attachment's exact ZIP placement was not unique" if matches
+                            else "The native attachment's exact ZIP placement was not found")
+    return await run_in_threadpool(_open_companion, placement.workspace, matches[0], member, range_header)
 
 
 def _recovered_member(resources, archive, entry, member):
