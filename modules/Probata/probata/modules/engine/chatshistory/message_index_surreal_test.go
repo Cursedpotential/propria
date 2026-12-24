@@ -94,7 +94,7 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 		}
 	}
 	query(string(ddl))
-	query(`DEFINE TABLE message SCHEMALESS; DEFINE INDEX message_thread_time ON message FIELDS thread,date; DEFINE TABLE sms_raw SCHEMALESS; CREATE sms_raw:a; CREATE sms_raw:b; CREATE sms_raw:c; CREATE sms_raw:d;
+	query(`DEFINE TABLE message SCHEMALESS; DEFINE INDEX message_thread_time ON message FIELDS thread,date; DEFINE TABLE sms_raw SCHEMALESS; CREATE sms_raw:a SET source_b2_version_id="fictional-v1"; CREATE sms_raw:b SET source_b2_version_id="fictional-v2"; CREATE sms_raw:c SET source_b2_version_id="fictional-v3"; CREATE sms_raw:d SET source_b2_version_id="fictional-v4";
         CREATE message:a SET thread=thread:test, raw=sms_raw:a, date=d'2026-12-01T00:00:00Z', direction='sent', body='Where did we leave the keys?';
         CREATE message:b SET thread=thread:test, raw=sms_raw:b, date=d'2026-12-01T00:00:00Z', direction='received', body='On the counter.';
         CREATE message:c SET thread=thread:test, raw=sms_raw:c, date=d'2026-12-01T00:00:00Z', direction='received', body='';
@@ -162,7 +162,7 @@ func TestSurrealMessagePassageReplayAndLookup(t *testing.T) {
 	if err != nil || !tail.Done || tail.Read != 0 {
 		t.Fatalf("equal timestamp cursor: %+v %v", tail, err)
 	}
-	query("UPDATE message:a SET body='Changed normalized reference';")
+	query("UPDATE sms_raw:a SET source_b2_version_id='fictional-v5';")
 	hits, err = store.SearchMessagePassages(ctx, "keys")
 	if err != nil || len(hits) != 0 {
 		t.Fatalf("stale source accepted: %d %v", len(hits), err)

@@ -7,9 +7,9 @@ import (
 
 func TestMessagePassagesContextAndCoverage(t *testing.T) {
 	rows := []messageRow{
-		{ID: "message:a", Raw: "sms_raw:a", Pin: "a", Direction: "sent", Body: "Where did we leave the keys?"},
-		{ID: "message:b", Raw: "sms_raw:b", Pin: "b", Direction: "received", Body: "On the counter."},
-		{ID: "message:c", Raw: "sms_raw:c", Pin: "c", Body: "  "},
+		{ID: "message:a", Raw: "sms_raw:a", Pin: "a", SourceVersion: "v1", Direction: "sent", Body: "Where did we leave the keys?"},
+		{ID: "message:b", Raw: "sms_raw:b", Pin: "b", SourceVersion: "v1", Direction: "received", Body: "On the counter."},
+		{ID: "message:c", Raw: "sms_raw:c", Pin: "c", SourceVersion: "v1", Body: "  "},
 		{ID: "message:d", Body: "Unanchored"},
 	}
 	p, r := messagePassages(rows)
@@ -29,7 +29,7 @@ func TestMessagePassagesContextAndCoverage(t *testing.T) {
 }
 func TestMessagePassagesLongUnicode(t *testing.T) {
 	body := strings.Repeat("界😀", 3000)
-	row := messageRow{ID: "message:a", Raw: "sms_raw:a", Pin: "a", Direction: "sent", Body: body}
+	row := messageRow{ID: "message:a", Raw: "sms_raw:a", Pin: "a", SourceVersion: "v1", Direction: "sent", Body: body}
 	p, r := messagePassages([]messageRow{row})
 	if len(p) < 2 || r.EligibleMessages != 1 {
 		t.Fatal("long record not covered")

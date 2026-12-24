@@ -23,7 +23,7 @@ const (
 	MessageIndexWorkflowName = "IndexNormalizedMessagePassages"
 	MessageIndexActivityName = "IndexNormalizedMessagePage"
 	messagePassageTable      = "message_passage"
-	messageRecipe            = "thread-24-rune-2400-overlap-240-v1"
+	messageRecipe            = "thread-24-rune-2400-overlap-240-v2"
 	messagePageSize          = 24
 	messageRuneLimit         = 2400
 	messageOverlap           = 240
@@ -66,20 +66,22 @@ type MessageIndexReceipt struct {
 }
 
 type messageRow struct {
-	ID        string `cbor:"mid"`
-	Raw       string `cbor:"raw_id"`
-	Date      string `cbor:"date_text"`
-	Direction string `cbor:"direction"`
-	Body      string `cbor:"text"`
-	Pin       string `cbor:"pin"`
+	ID            string `cbor:"mid"`
+	Raw           string `cbor:"raw_id"`
+	Date          string `cbor:"date_text"`
+	Direction     string `cbor:"direction"`
+	Body          string `cbor:"text"`
+	Pin           string `cbor:"pin"`
+	SourceVersion string `cbor:"source_version"`
 }
 
 type messagePiece struct {
-	Message string `json:"message"`
-	Raw     string `json:"raw"`
-	Pin     string `json:"pin"`
-	Start   int    `json:"start"`
-	End     int    `json:"end"`
+	Message       string `json:"message"`
+	Raw           string `json:"raw"`
+	Pin           string `json:"pin"`
+	SourceVersion string `json:"source_version"`
+	Start         int    `json:"start"`
+	End           int    `json:"end"`
 }
 
 type messagePassage struct {
@@ -115,10 +117,10 @@ func messagePassages(rows []messageRow) ([]messagePassage, MessageIndexReceipt) 
 			current.Text += "\n"
 		}
 		current.Text += text
-		current.Pieces = append(current.Pieces, messagePiece{r.ID, r.Raw, r.Pin, start, end})
+		current.Pieces = append(current.Pieces, messagePiece{r.ID, r.Raw, r.Pin, r.SourceVersion, start, end})
 	}
 	for _, r := range rows {
-		if r.Raw == "" || r.Pin == "" {
+		if r.Raw == "" || r.Pin == "" || r.SourceVersion == "" {
 			receipt.MissingAnchor++
 			continue
 		}
@@ -251,11 +253,12 @@ func MessageIndexActivity(ctx context.Context, request MessageIndexRequest) (Mes
 
 // The existing claim-retrieval source fingerprint includes original linkage and
 // material message fields; use the same expression for this derived projection.
-const messageSourcePin = "crypto::sha256(encoding::json::encode([id, raw, thread, date, body, direction, sender, recipients, attachments]))"
+const messageSourceVersion = "raw.source_b2_version_id ?? type::record('run', raw.run).source_b2_version_id ?? ''"
+const messageSourcePin = "crypto::sha256(encoding::json::encode([id, raw, thread, date, body, direction, sender, recipients, attachments, (" + messageSourceVersion + "), raw.source_b2_address, raw.source_ref, raw.source_sha256, raw.record_hash, raw.record_sha256, raw.source_position, raw.source_pos, raw.archive_member]))"
 
 func (s *Store) readMessagePage(ctx context.Context, req MessageIndexRequest) ([]messagePassage, MessageIndexReceipt, error) {
 	vars := map[string]any{"thread": req.Thread, "before": req.BeforeDate, "limit": messagePageSize}
-	query := "SELECT <string>id AS mid, IF raw.id != NONE THEN <string>raw ELSE '' END AS raw_id, <string>date AS date_text, direction, body ?? '' AS text, " + messageSourcePin + " AS pin FROM message WHERE thread=type::record($thread) AND date<=<datetime>$before"
+	query := "SELECT <string>id AS mid, IF raw.id != NONE THEN <string>raw ELSE '' END AS raw_id, <string>date AS date_text, direction, body ?? '' AS text, <string>(" + messageSourceVersion + ") AS source_version, " + messageSourcePin + " AS pin FROM message WHERE thread=type::record($thread) AND date<=<datetime>$before"
 	if req.AfterID != "" {
 		query += " AND (date><datetime>$after_date OR (date=<datetime>$after_date AND id>type::record($after_id)))"
 		vars["after_date"] = req.AfterDate
@@ -451,20 +454,21 @@ func (s *Store) SearchMessagePassages(ctx context.Context, q string) ([]MessageS
 			ids = append(ids, piece.Message)
 		}
 		type sourcePin struct {
-			ID  string `cbor:"mid"`
-			Pin string `cbor:"pin"`
+			ID            string `cbor:"mid"`
+			Pin           string `cbor:"pin"`
+			SourceVersion string `cbor:"source_version"`
 		}
-		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+messageSourcePin+" AS pin FROM array::map($ids, |$i| type::record($i)) WHERE raw.id != NONE", map[string]any{"ids": ids})
+		rows, err := surrealdb.Query[[]sourcePin](ctx, s.db, "SELECT <string>id AS mid, "+messageSourcePin+" AS pin, <string>("+messageSourceVersion+") AS source_version FROM array::map($ids, |$i| type::record($i)) WHERE raw.id != NONE", map[string]any{"ids": ids})
 		if err != nil || rows == nil || len(*rows) != 1 || (*rows)[0].Status != "OK" {
 			return nil, errors.New("message semantic source validation failed")
 		}
-		current := map[string]string{}
+		current := map[string]sourcePin{}
 		for _, row := range (*rows)[0].Result {
-			current[row.ID] = row.Pin
+			current[row.ID] = row
 		}
 		valid := true
 		for _, piece := range pieces {
-			if current[piece.Message] != piece.Pin {
+			if current[piece.Message].Pin != piece.Pin || current[piece.Message].SourceVersion != piece.SourceVersion {
 				valid = false
 				break
 			}
