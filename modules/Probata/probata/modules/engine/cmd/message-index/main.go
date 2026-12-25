@@ -20,6 +20,7 @@ func main() {
 	dec := json.NewDecoder(io.LimitReader(os.Stdin, 64<<10))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(&req); err != nil {
+		emitDiagnostic(os.Stderr, "input", err)
 		os.Exit(2)
 	}
 	// One-page invocation is intentional. Receipt cursor can be re-fed after
@@ -27,16 +28,23 @@ func main() {
 	req.LimitPages = 1
 	if req.Finalize {
 		if err := chatshistory.MessageFinalizeActivity(ctx, req); err != nil {
+			emitDiagnostic(os.Stderr, "finalize", err)
 			os.Exit(1)
 		}
 		_ = json.NewEncoder(os.Stdout).Encode(map[string]bool{"finalized": true})
 		return
 	}
+	stage := "index"
+	if req.PlanOnly {
+		stage = "plan"
+	}
 	receipt, err := chatshistory.MessageIndexActivity(ctx, req)
 	if err != nil {
+		emitDiagnostic(os.Stderr, stage, err)
 		os.Exit(1)
 	}
 	if err = json.NewEncoder(os.Stdout).Encode(receipt); err != nil {
+		emitDiagnostic(os.Stderr, "receipt", err)
 		os.Exit(1)
 	}
 }
