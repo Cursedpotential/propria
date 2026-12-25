@@ -342,3 +342,55 @@ def test_older_manifest_continuity_checks_before_historical_move():
     assert revalidation.unchanged_target(vault, "keep", 2)[0]["revision"] == 3
     with unittest.TestCase().assertRaisesRegex(ValueError, "Package membership or source changed"):
         revalidation.manifest_snapshot(vault, move, doc)
+
+
+def test_two_successive_receipt_advances_preserve_original_document_snapshot():
+    vault = SnapshotVault()
+    plan, doc, raw = plan_fixture()
+    move = {"package": "keep", "membership_revision": 1}
+    vault.revision = 2
+    _, _, pins = revalidation.manifest_snapshot(vault, move, doc)
+    first = dict(
+        plan, **pins, membership_revision=2, membership_revision_id="r2", membership_digest="d2", operation="advance-2"
+    )
+
+    def worker_proof(current):
+        return {
+            "operation": current["operation"],
+            "inventory_digest": current["inventory_digest"],
+            "object_count": current["object_count"],
+            "manifest_sha256": current["manifest"]["sha256"],
+            "manifest_revision": current["manifest_revision"],
+            "manifest_revision_id": current["manifest_revision_id"],
+            "manifest_membership_digest": current["manifest_membership_digest"],
+            "head": "b" * 40,
+        }
+
+    revalidation.validate_manifest(first, doc)
+    event2 = revalidation.event_for(first, worker_proof(first), "sms-vault-worker")
+    vault.moves["keep"] = {"operation": "old", "manifest": first["manifest"], "members": first["members"]}
+    assert not revalidation.guard_append(vault, event2, first)
+    vault.moves["keep"] = event2
+    assert revalidation.guard_append(vault, event2, first)
+
+    vault.revision = 3
+    _, _, next_pins = revalidation.manifest_snapshot(vault, event2, doc)
+    second = dict(
+        first,
+        **next_pins,
+        previous_operation=event2["operation"],
+        previous_revision=2,
+        membership_revision=3,
+        membership_revision_id="r3",
+        membership_digest="d3",
+        operation="advance-3",
+    )
+    revalidation.validate_manifest(second, doc)
+    event3 = revalidation.event_for(second, worker_proof(second), "sms-vault-worker")
+    assert not revalidation.guard_append(vault, event3, second)
+    assert event3["membership_revision"] == 3 and event3["revalidation"]["previous_revision"] == 2
+    assert event2["revalidation"]["manifest_revision"] == event3["revalidation"]["manifest_revision"] == 1
+    assert event2["manifest"] == event3["manifest"] and event2["members"] == event3["members"]
+    assert hashlib.sha256(raw).hexdigest() == event3["manifest"]["sha256"]
+    vault.moves["keep"] = event3
+    assert revalidation.guard_append(vault, event3, second)
