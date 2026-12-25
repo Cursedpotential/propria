@@ -7,7 +7,7 @@ interface Service {
   product: string;
   family: string;
   service: string | null;
-  client_endpoint: string;
+  client_endpoint: string | null;
   canonical_backend_port: number;
   allocation_status?: string;
 }

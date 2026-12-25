@@ -66,13 +66,15 @@ const observed = {
 };
 
 test("renders old allocation-only responses without inventing observations or health", () => {
-  const html = renderRegistry({ data: { endpoints: [allocation] } });
+  const html = renderRegistry({ data: { endpoints: [allocation, { ...allocation, product: "Reserved example", service: "reserved allocation", client_endpoint: null, allocation_status: "reserved" }] } });
   assert.match(html, /Fleet observations unavailable/);
-  assert.match(html, /Declared allocations \(1 of 1\)/);
+  assert.match(html, /Declared allocations \(2 of 2\)/);
   assert.match(html, /Observed fleet \(0 of 0\)/);
   assert.match(html, /allocation\.example\.test/);
   assert.doesNotMatch(html, /href="https:\/\/allocation\.example\.test"/);
   assert.match(html, /historical/);
+  assert.match(html, /reserved allocation/);
+  assert.match(html, /Not reported/);
   assert.match(html, /Not checked/);
 });
 
