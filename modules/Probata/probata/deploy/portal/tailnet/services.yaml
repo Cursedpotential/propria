@@ -277,8 +277,3 @@
         href: https://claude.ai/
         description: Claude on the web
         icon: si-claude
-    - LLM probe playground:
-        href: https://llm-probe-ui.tilapia-skilift.ts.net/playground
-        description: Model probe interface and experiments
-        icon: mdi-flask-outline
-        siteMonitor: http://100.91.190.107:8031/playground
