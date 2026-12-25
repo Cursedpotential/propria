@@ -14,7 +14,7 @@ http:
       entryPoints:
       - https
       tls: {}
-      rule: Host(`dot-devbox-direct.${MCP_HOST}`) && PathRegexp(`^/\\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      rule: Host(`dot-devbox-direct.${MCP_HOST}`) && PathRegexp(`^/\.well-known/oauth-protected-resource(/mcp)?/?$`)
       priority: 533
       service: named-metadata@file
       middlewares:
