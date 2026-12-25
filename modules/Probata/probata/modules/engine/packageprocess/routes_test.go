@@ -37,6 +37,12 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 	if err := json.Unmarshal(raw, &deployed); err != nil {
 		t.Fatal(err)
 	}
+	// sms_xml_threads is the locator-only SMS conversation preview projection,
+	// implemented by the dedicated service, not a package extraction route.
+	if _, ok := deployed["sms_xml_threads"]; !ok {
+		t.Fatal("deployed SMS conversation preview template is missing")
+	}
+	delete(deployed, "sms_xml_threads")
 	if got, want := keys(deployed), keys(engine); len(got) != len(want) {
 		t.Fatalf("deployed templates %v differ from the engine's %v", got, want)
 	} else {
@@ -206,7 +212,7 @@ func TestSourceKindForCoversEveryDetectedFormat(t *testing.T) {
 
 // TestSBVRoutesAreExactlyTheStreamingFormats requires the formats routed to SBV and the formats the SBV Extract
 // Activity parses to be the same set, so no format is routed to an Activity that refuses it and no streaming format
-// sits unrouted. Byline: Claude Code · Opus 5.5 · 2026-11-21 (task sbvroutes).
+// sits unrouted. Byline: Claude Code Â· Opus 5.5 Â· 2026-11-21 (task sbvroutes).
 func TestSBVRoutesAreExactlyTheStreamingFormats(t *testing.T) {
 	routed := map[string]bool{}
 	for _, row := range RouteTable() {
