@@ -9,7 +9,11 @@ import { useRegisterWebMCPTools } from "@tanstack/ai-react";
 import { z } from "zod";
 import { studioApi } from "./studio-client";
 import { contextSelectionFromParams, readContextRecords, readContextSource } from "./context-reader-client";
-import { workspaceHref, type WorkspaceSection } from "@/app/unit-workspace/workspace-state";
+import {
+  workspaceLocation,
+  workspaceNavigationHref,
+  type WorkspaceSection,
+} from "@/app/unit-workspace/workspace-state";
 import type { AgentChatContext } from "./agent-chat-client";
 
 const moduleNames = [
@@ -28,6 +32,7 @@ const moduleNames = [
   "activity",
   "media",
   "document",
+  "endpoints",
 ] as const;
 const moduleSections: Record<(typeof moduleNames)[number], WorkspaceSection | null> = {
   overview: null,
@@ -45,6 +50,7 @@ const moduleSections: Record<(typeof moduleNames)[number], WorkspaceSection | nu
   activity: "workflow",
   media: "media",
   document: "document",
+  endpoints: "endpoints",
 };
 
 /** Memoize client tools for the current source snapshot and register them with browser WebMCP.
@@ -67,10 +73,10 @@ export function useAgentWorkspaceTools(context: AgentChatContext) {
       toolDefinition({
         name: "open_workspace_module",
         description:
-          "Open a workspace module or return to the dashboard while retaining exact source coordinates and the active chat. This changes the visible interface only.",
+          "Open a workspace module or return to the dashboard. System modules are independent of source selection; the active chat and explicit source-reader links are preserved. This changes the visible interface only.",
         inputSchema: z.object({ module: z.enum(moduleNames) }),
       }).client(async ({ module }) => {
-        const href = workspaceHref(params(), moduleSections[module]);
+        const href = workspaceNavigationHref(params(), moduleSections[module]);
         await router.navigate({ href });
         return { opened: module, href };
       }),
@@ -134,7 +140,7 @@ export function useAgentWorkspaceTools(context: AgentChatContext) {
           "Read metadata and original locators for the exact canonical source currently selected in the workspace. Never substitutes another source or generation.",
         inputSchema: z.object({}),
       }).client(async () => {
-        const selection = contextSelectionFromParams(params());
+        const selection = contextSelectionFromParams(workspaceLocation(params()).legacyParams);
         if (!selection) throw new Error("Select a canonical source in Sources before reading its metadata.");
         return readContextSource(selection);
       }),
@@ -147,7 +153,7 @@ export function useAgentWorkspaceTools(context: AgentChatContext) {
           limit: z.number().int().min(1).max(500).default(100),
         }),
       }).client(async ({ after_ordinal, limit }) => {
-        const selection = contextSelectionFromParams(params());
+        const selection = contextSelectionFromParams(workspaceLocation(params()).legacyParams);
         if (!selection?.generation_id)
           throw new Error("Select an exact processed source generation before reading retained records.");
         return readContextRecords(selection, after_ordinal, limit);

@@ -16,7 +16,7 @@ runInNewContext(ts.transpileModule(source, { compilerOptions: { module: ts.Modul
     throw new Error(`Unexpected workspace dependency: ${name}`);
   },
 });
-const { rawMessageSelection, workspaceHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, workspaceView } = module.exports;
+const { messageReaderLinked, rawMessageSelection, workspaceHref, workspaceNavigationHref, workspaceLocation, workspaceNativeSelectionHref, workspaceNativeSessionKey, workspaceRecordOrdinal, workspaceSection, workspaceView } = module.exports;
 const queryFrom = href => new URL(href, "https://workspace.test").searchParams;
 const nativePin = { unitId: "native-unit", memberId: "native-member", generationId: "a".repeat(64), conversationIndex: 0, branchHead: "branch/one", messageNode: "node~one", mode: "side-by-side" };
 
@@ -83,15 +83,15 @@ test("native Context takes precedence over every residual legacy identity and re
 test("explicit invalid native pins fail closed through overview and module navigation", () => {
   const malformed = ["native_unit=u", "native_unit=u&native_member=m&native_generation=wrong", `native_unit=u&native_member=m&native_generation=${"a".repeat(64)}&native_unknown=x`, `native_unit=u&native_unit=other&native_member=m&native_generation=${"a".repeat(64)}`];
   for (const invalid of malformed) {
-    const query = new URLSearchParams(invalid + "&context_unit=old&occurrence=o&version=v&package=old&view=process");
+    const query = new URLSearchParams(invalid + "&context_unit=old&occurrence=o&version=v&package=old&view=reader");
     const location = workspaceLocation(query);
     assert.equal(location.native.kind, "invalid");
     assert.equal(location.legacyParams.size, 0);
-    assert.equal(workspaceSection(query), "context", "a processing URL cannot open a legacy run");
+    assert.equal(workspaceSection(query), "context", "an invalid source reader cannot open legacy coordinates");
     const overview = queryFrom(workspaceHref(query, null));
     assert.equal(workspaceSection(overview), null);
     assert.equal(workspaceLocation(overview).native.kind, "invalid", "returning to cards cannot erase the invalid native intent");
-    assert.equal(workspaceLocation(queryFrom(workspaceHref(overview, "viewer"))).native.kind, "invalid");
+    assert.equal(workspaceLocation(queryFrom(workspaceHref(overview, "context"))).native.kind, "invalid");
     assert.equal(overview.has("context_unit"), false);
   }
 });
@@ -158,4 +158,52 @@ test("Messages open and return retain exact catalog and raw provider coordinates
     }
   }
   assert.equal(rawMessageSelection(queryFrom(workspaceHref(raw, "viewer")))?.provider_version_id, "v1");
+});
+
+
+test("system routes never inherit native, catalog or cell reader state; explicit Analysis filter remains", () => {
+  for (const [view, section] of [["endpoints", "endpoints"], ["geo", "geo"], ["graph", "graph"], ["timeline", "timeline"], ["claims", "claims"], ["media", "media"]]) {
+    for (const pins of ["native_unit=broken", "context_unit=u&occurrence=o&version=v", "container=c1", "raw_message_source=old"]) {
+      const query = new URLSearchParams(pins + "&view=" + view + "&chat=chat1&tl_package=authorized");
+      assert.equal(workspaceSection(query), section);
+      const location = workspaceLocation(query);
+      assert.equal(location.native.kind, "none");
+      assert.equal(location.legacyParams.get("tl_package"), "authorized");
+      assert.equal(location.legacyParams.get("chat"), "chat1");
+      for (const key of ["native_unit", "context_unit", "occurrence", "version", "container", "raw_message_source"]) {
+        assert.equal(location.legacyParams.has(key), false, key);
+      }
+      assert.ok(query.has(pins.split("=")[0]), "location must not mutate the explicit reader URL");
+    }
+  }
+});
+
+test("ordinary system and message-table navigation clears reader pins without losing active chat", () => {
+  const pinned = new URLSearchParams("native_unit=invalid&context_unit=old&occurrence=o&version=v&container=c&package=h&raw_message_source=r&chat=chat1");
+  for (const section of [null, "package", "viewer", "timeline", "geo", "graph", "claims", "workflow", "chunks", "media", "endpoints"]) {
+    const next = queryFrom(workspaceNavigationHref(pinned, section));
+    assert.equal(next.get("view"), workspaceView(section));
+    assert.equal(next.get("chat"), "chat1");
+    assert.deepEqual([...next.keys()].sort(), ["chat", "view"]);
+  }
+  assert.equal(messageReaderLinked(queryFrom(workspaceNavigationHref(pinned, "viewer"))), false);
+  assert.equal(messageReaderLinked(new URLSearchParams("view=reader&context_unit=u")), true);
+  assert.equal(messageReaderLinked(new URLSearchParams("view=messages&raw_message_source=old")), true);
+  const valid = queryFrom(nativeLocation.nativeChatGPTHref(nativePin, "/sources?catalog=selected"));
+  valid.set("view", "context");
+  valid.set("chat", "chat1");
+  const reader = queryFrom(workspaceNavigationHref(valid, "context"));
+  assert.equal(reader.get("chat"), "chat1");
+  assert.equal(nativeLocation.parseNativeChatGPTLocation(reader).kind, "selected");
+});
+
+test("native AI or malformed source URL cannot hijack an explicitly opened Messages, Sources or Activity module", () => {
+  for (const [view, section] of [["messages", "viewer"], ["units", "package"], ["process", "workflow"]]) {
+    const query = new URLSearchParams("native_unit=broken&context_unit=old&occurrence=o&version=v&view=" + view);
+    assert.equal(workspaceSection(query), section);
+    const location = workspaceLocation(query);
+    assert.equal(location.native.kind, "none");
+    assert.equal(location.legacyParams.has("context_unit"), false);
+    if (section === "viewer") assert.equal(messageReaderLinked(location.legacyParams), false);
+  }
 });

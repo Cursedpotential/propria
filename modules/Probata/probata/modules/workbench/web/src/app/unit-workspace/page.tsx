@@ -15,6 +15,8 @@ import { ChunkDecision } from "@/components/review/chunk-decision";
 import { WorkspaceChunkReader } from "./chunk-reader";
 import { UnitIntakeWorkspace } from "@/components/units/unit-intake-workspace";
 import { UnitProcessProgress } from "@/components/units/unit-process-progress";
+import { ActivityPage } from "@/components/activity/activity-page";
+import { KnowledgeBrowser } from "@/components/knowledge/knowledge-browser";
 import { ContextMessageReader } from "@/components/context/context-message-reader";
 import { TanStackMessageViewer } from "./tanstack-message-viewer";
 import { MessageWorkspace } from "./message-workspace";
@@ -50,7 +52,10 @@ import { EndpointRegistryCard } from "@/components/endpoint-registry/EndpointReg
 import { containerLabel, selectedContainerId, useStudioContainerView } from "./container-data";
 import {
   rawMessageSelection,
+  isSystemSection,
+  messageReaderLinked,
   workspaceHref,
+  workspaceNavigationHref,
   workspaceLocation,
   workspaceNativeSelectionHref,
   workspaceNativeSessionKey,
@@ -203,19 +208,15 @@ function WorkspaceSession({
     onKnowledgeView: setKnowledgeView,
     containerId,
   };
-  const messageSourceLinked = Boolean(
-    native.kind !== "none" ||
-    selection ||
-    raw ||
-    handle ||
-    packageId ||
-    legacyParams.has("raw_message_source") ||
-    legacyParams.has("occurrence") ||
-    legacyParams.has("version") ||
-    legacyParams.has("generation") ||
-    legacyParams.get("view") === "reader"
-  );
-  const open = (section: WorkspaceSection) => {
+  const messageSourceLinked = messageReaderLinked(legacyParams);
+  const readerContext =
+    selected &&
+    expanded !== null &&
+    !isSystemSection(expanded) &&
+    expanded !== "chat" &&
+    expanded !== "package" &&
+    (expanded !== "viewer" || messageSourceLinked);
+  const open = (section: WorkspaceSection, sourceLocal = false) => {
     if (!expanded)
       origin.current = {
         section,
@@ -225,11 +226,11 @@ function WorkspaceSession({
       };
     setVisited((current) => (current.includes(section) ? current : [...current, section]));
     setNavigationOpen(false);
-    void navigate.push(workspaceHref(params, section));
+    void navigate.push(sourceLocal ? workspaceHref(params, section) : workspaceNavigationHref(params, section));
   };
   const backToCards = () => {
     if (expanded) setVisited((current) => (current.includes(expanded) ? current : [...current, expanded]));
-    void navigate.push(workspaceHref(params, null));
+    void navigate.push(workspaceNavigationHref(params, null));
   };
   useLayoutEffect(() => {
     if (previousExpanded.current === expanded) return;
@@ -269,7 +270,7 @@ function WorkspaceSession({
             <button type="button" onClick={backToCards}>
               Workspace
             </button>
-            {selected && (
+            {readerContext && (
               <>
                 <span aria-hidden="true">/</span>
                 <strong title={sourceName}>{sourceName}</strong>
@@ -284,21 +285,11 @@ function WorkspaceSession({
           </>
         }
         actions={
-          <>
-            <button
-              type="button"
-              className={selected ? "pw-button" : "pw-button pw-primary"}
-              onClick={() => open("package")}
-            >
-              <FolderOpen size={16} />
-              Open Source
-            </button>
-            {selection && (
-              <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">
-                Open original
-              </a>
-            )}
-          </>
+          readerContext && selection ? (
+            <a className="pw-button" href={contextOriginalUrl(selection)} target="_blank" rel="noopener noreferrer">
+              Open original
+            </a>
+          ) : undefined
         }
       />
       <WorkspaceRail
@@ -316,71 +307,73 @@ function WorkspaceSession({
             </h1>
             <p>
               {(expanded === "chat" ? undefined : active?.detail) ??
-                "Select a cell or source to inspect originals, review processing, and trace analysis."}
+                "Browse messages, knowledge, activity, and system operations."}
             </p>
           </div>
-          <div className="pw-unit">
-            <FolderOpen size={24} />
-            <div>
-              <span>{containerId ? "Selected cell" : "Selected source"}</span>
-              <strong>
-                <span className="pw-source-pin" title={sourceName}>
-                  {sourceName}
-                </span>
-                {source && (
-                  <span className="pw-pill pw-pill--blue">
-                    {source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}
+          {readerContext && (
+            <div className="pw-unit">
+              <FolderOpen size={24} />
+              <div>
+                <span>{containerId ? "Selected cell" : "Selected source"}</span>
+                <strong>
+                  <span className="pw-source-pin" title={sourceName}>
+                    {sourceName}
                   </span>
-                )}
-              </strong>
+                  {source && (
+                    <span className="pw-pill pw-pill--blue">
+                      {source.catalog.membership_state.replaceAll("_", " ").toUpperCase()}
+                    </span>
+                  )}
+                </strong>
+              </div>
+              {native.kind === "selected" && (
+                <div>
+                  <span>Generation</span>
+                  <strong className="pw-source-pin" title={native.selection.generationId}>
+                    {native.selection.generationId}
+                  </strong>
+                </div>
+              )}
+              {(selection || raw) && (
+                <div>
+                  <span>{selection ? "Catalog version" : "Original version"}</span>
+                  <strong
+                    className="pw-source-pin"
+                    title={selection?.version_id ?? raw?.provider_version_id ?? undefined}
+                  >
+                    {selection?.version_id ?? raw?.provider_version_id}
+                  </strong>
+                </div>
+              )}
+              {containerView.data && (
+                <div>
+                  <span>Cell ID</span>
+                  <strong className="pw-source-pin" title={containerView.data.container.unit_id}>
+                    {containerView.data.container.unit_id}
+                  </strong>
+                </div>
+              )}
+              {containerView.data && (
+                <div>
+                  <span>Indexed</span>
+                  <strong className="pw-source-pin" title={containerView.data.container.indexed_at || undefined}>
+                    {containerView.data.container.indexed_at || "Not recorded"}
+                  </strong>
+                </div>
+              )}
+              {source && (
+                <div>
+                  <span>Acquired</span>
+                  <strong
+                    className="pw-source-pin"
+                    title={source.source.acquired_at || source.source.raw_acquired_at || undefined}
+                  >
+                    {source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}
+                  </strong>
+                </div>
+              )}
             </div>
-            {native.kind === "selected" && (
-              <div>
-                <span>Generation</span>
-                <strong className="pw-source-pin" title={native.selection.generationId}>
-                  {native.selection.generationId}
-                </strong>
-              </div>
-            )}
-            {(selection || raw) && (
-              <div>
-                <span>{selection ? "Catalog version" : "Original version"}</span>
-                <strong
-                  className="pw-source-pin"
-                  title={selection?.version_id ?? raw?.provider_version_id ?? undefined}
-                >
-                  {selection?.version_id ?? raw?.provider_version_id}
-                </strong>
-              </div>
-            )}
-            {containerView.data && (
-              <div>
-                <span>Cell ID</span>
-                <strong className="pw-source-pin" title={containerView.data.container.unit_id}>
-                  {containerView.data.container.unit_id}
-                </strong>
-              </div>
-            )}
-            {containerView.data && (
-              <div>
-                <span>Indexed</span>
-                <strong className="pw-source-pin" title={containerView.data.container.indexed_at || undefined}>
-                  {containerView.data.container.indexed_at || "Not recorded"}
-                </strong>
-              </div>
-            )}
-            {source && (
-              <div>
-                <span>Acquired</span>
-                <strong
-                  className="pw-source-pin"
-                  title={source.source.acquired_at || source.source.raw_acquired_at || undefined}
-                >
-                  {source.source.acquired_at || source.source.raw_acquired_at || "Not supplied"}
-                </strong>
-              </div>
-            )}
-          </div>
+          )}
         </div>
         {expanded === "geo" ? (
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -399,7 +392,7 @@ function WorkspaceSession({
             </button>
           )
         )}
-        {source?.warnings?.length ? (
+        {readerContext && source?.warnings?.length ? (
           <p className="pw-summary-note" role="status">
             {source.warnings.join(" ")}
           </p>
@@ -415,8 +408,8 @@ function WorkspaceSession({
           </div>
         )}
         {(() => {
-          const activeOverview = overviewSections.filter((section) => !isSectionUnwired(section.id, summaryProps));
-          const unwiredOverview = overviewSections.filter((section) => isSectionUnwired(section.id, summaryProps));
+          const activeOverview = overviewSections.filter((section) => !isSectionUnwired(section.id));
+          const unwiredOverview = overviewSections.filter((section) => isSectionUnwired(section.id));
           const renderCard = (section: (typeof overviewSections)[number]) => {
             const Icon = section.icon;
             return (
@@ -445,7 +438,7 @@ function WorkspaceSession({
             );
           };
           return (
-            <div className="pw-grid" hidden={!!expanded || native.kind === "invalid"}>
+            <div className="pw-grid" hidden={!!expanded}>
               {chunkOverviewRows(activeOverview).map((row, index) => (
                 <div
                   className={
@@ -512,7 +505,7 @@ function WorkspaceSession({
                       selectedOrdinal={recordOrdinal}
                       onSelectRecord={updateRecord}
                       onNativeSelectionChange={updateNativeSelection}
-                      onOpen={open}
+                      onOpen={(next, sourceLocal) => open(next, sourceLocal)}
                     />
                   </section>
                 </div>
@@ -560,7 +553,7 @@ function ExpandedModule(
     selectedOrdinal?: number;
     onSelectRecord: (ordinal: number) => void;
     onNativeSelectionChange: (selection: NativeChatGPTSelection) => void;
-    onOpen: (section: WorkspaceSection) => void;
+    onOpen: (section: WorkspaceSection, sourceLocal?: boolean) => void;
   }
 ) {
   const {
@@ -577,6 +570,31 @@ function ExpandedModule(
     onNativeSelectionChange,
     onOpen,
   } = props;
+  if (section === "endpoints") return <EndpointRegistryPanel />;
+  if (section === "geo") return <GeoModule />;
+  if (section === "graph")
+    return (
+      <div className="pw-module-content">
+        <AnalysisGraph
+          containerId={props.params.get("tl_container") || ""}
+          packageId={props.params.get("tl_package") || ""}
+        />
+      </div>
+    );
+  if (section === "timeline" || section === "claims")
+    return (
+      <AnalysisTimelineModule
+        section={section}
+        containerId={props.params.get("tl_container") || ""}
+        packageId={props.params.get("tl_package") || ""}
+      />
+    );
+  if (section === "media")
+    return (
+      <SummaryState title="Media browser unavailable" unavailable>
+        A system-wide recording and transcript inventory is not connected yet.
+      </SummaryState>
+    );
   if (native.kind === "invalid")
     return (
       <div className="pw-module-content">
@@ -584,32 +602,21 @@ function ExpandedModule(
           {native.message}
         </SummaryState>
         <AppLink className="pw-button" href="/workspace?view=units">
-          Choose a source
+          Browse Sources
         </AppLink>
       </div>
     );
-  if (section === "geo") return <GeoModule />;
-  /* Timeline and Claims read Analysis (MVP Phase 6); a selected cell's retained-context counts stay below them
-   * until the duplicate is retired after live acceptance. */
-  if (section === "timeline" || section === "claims")
+  if (section === "workflow" && !(props.params.get("context_unit") || props.params.get("unit") || props.containerId))
     return (
-      <>
-        <AnalysisTimelineModule
-          section={section}
-          containerId={props.containerId || selectedContainerId(props.params)}
-          packageId={selection?.unit_id || props.params.get("context_unit") || props.params.get("unit") || ""}
-        />
-        {props.containerId && (
-          <div className="pw-module-content">
-            <RetainedContainerContext
-              containerId={props.containerId}
-              section={section}
-              params={props.params}
-              expanded
-            />
-          </div>
-        )}
-      </>
+      <div className="pw-module-content">
+        <ActivityPage />
+      </div>
+    );
+  if (section === "chunks" && !(props.containerId || selection || handle || native.kind === "selected"))
+    return (
+      <div className="pw-module-content">
+        <KnowledgeBrowser />
+      </div>
     );
   if (props.containerId && RETAINED_CONTEXT_SECTIONS.has(section))
     return (
@@ -638,7 +645,7 @@ function ExpandedModule(
     return (
       <div className="pw-module-content">
         <WorkspaceSummary {...props} />
-        <button type="button" className="pw-button" onClick={() => onOpen("context")}>
+        <button type="button" className="pw-button" onClick={() => onOpen("context", true)}>
           Open Context
         </button>
         <AppLink className="pw-button" href="/workspace?view=units">
@@ -655,16 +662,6 @@ function ExpandedModule(
       </div>
     );
   if (section === "workflow") return <UnitProcessProgress />;
-  /* The Graph card reads Analysis, not the selected source (Matt 2026-11-24 07:21: the graph is part of analysis). */
-  if (section === "graph")
-    return (
-      <div className="pw-module-content">
-        <AnalysisGraph
-          containerId={props.containerId || selectedContainerId(props.params)}
-          packageId={selection?.unit_id || props.params.get("context_unit") || props.params.get("unit") || ""}
-        />
-      </div>
-    );
   if (section === "provenance")
     return (
       <div className="pw-module-content">
@@ -714,7 +711,8 @@ function ExpandedModule(
                   ? "context"
                   : source.source.source_kind === "human_messaging"
                     ? "viewer"
-                    : "document"
+                    : "document",
+                true
               )
             }
           >
@@ -753,14 +751,19 @@ function ExpandedModule(
     }
     return (
       <div className="pw-module-state">
-        <SummaryState title="Select a source">
+        <SummaryState title={section === "context" ? "Browse retained context" : "Browse documents"}>
           {section === "context"
-            ? "Choose an AI conversation in Sources to view its original and any retained content."
-            : "Select a source document to inspect its original and retained extraction."}
+            ? "Search ingested content to open a conversation and its original or retained works."
+            : "Search for documents, then inspect the original and retained extraction."}
         </SummaryState>
-        <button className="pw-button" type="button" onClick={() => onOpen("package")}>
-          Open Sources
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <AppLink className="pw-button" href="/search?scope=platform">
+            Search ingested content
+          </AppLink>
+          <button className="pw-button" type="button" onClick={() => onOpen("package")}>
+            Browse Sources
+          </button>
+        </div>
       </div>
     );
   }
@@ -801,11 +804,10 @@ function ExpandedModule(
     <div className="pw-module-state">
       <WorkspaceSummary {...props} />
       <p className="pw-summary-description">
-        The selected-source {allSections.find((entry) => entry.id === section)?.title.toLocaleLowerCase()} view is not
-        connected yet. Its status is unknown; no results or counts have been inferred.
+        This reader is not connected to a source-specific record here. Browse Sources to open an exact original.
       </p>
       <button type="button" className="pw-button" onClick={() => onOpen("package")}>
-        Inspect source in Sources
+        Browse Sources
       </button>
     </div>
   );

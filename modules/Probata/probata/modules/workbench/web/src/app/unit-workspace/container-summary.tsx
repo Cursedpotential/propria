@@ -1,8 +1,8 @@
 /** The Sources card bound to Cell Studio. Top: the B2 data with its search. Below it: the cells a person created (it says
  * plainly when there are none) and the place to create one. With `container=<id>` in the URL it shows that cell's packages and
  * file count instead. A cell exists only when a person creates it; detector output is a candidate and has no display here yet.
- * Every value comes from `/api/studio/api/*`. The other cards are not bound to containers here; each says so itself (`NOT_WIRED` in
- * workspace-summary.tsx).
+ * Every value comes from `/api/studio/api/*`. System-wide modules do not need a container; local readers disclose their exact identity in
+ * workspace-summary.tsx.
  * Byline: Claude Code · Opus 5.5 · 2026-11-09; cut down to the Sources card (chunk F1), Claude Code · Fable 5.2 · 2026-11-09;
  * created containers only (chunk C1), Claude Code · Sonnet · 2026-11-09.
  */

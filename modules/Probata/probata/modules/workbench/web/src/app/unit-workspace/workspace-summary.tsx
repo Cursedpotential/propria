@@ -32,7 +32,6 @@ import { packageProcessParam, readPackageProcess, runIsOpen } from "@/lib/intake
 import type { PreviewSelection } from "@/lib/source-message-preview-client";
 import { useCopy } from "@/platform-ui/donors/origin-ui/use-copy";
 import { readWorkspaceChunks } from "./chunk-data";
-import { RelationshipGraph, type GraphLink, type GraphNode } from "./relationship-graph";
 import { ContainerSummary } from "./container-summary";
 import { ChunkDecision } from "@/components/review/chunk-decision";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
@@ -639,39 +638,6 @@ function GeoSummary() {
   );
 }
 
-/** The one relationship set both renderers draw: today the selected source alone, until the graph lane publishes edges. */
-export function graphSelection({ source, native, raw }: Pick<WorkspaceSummaryProps, "source" | "native" | "raw">): {
-  nodes: GraphNode[];
-  links: GraphLink[];
-  caption: string;
-} {
-  const label =
-    native.kind === "selected"
-      ? "ChatGPT context"
-      : source
-        ? sourceTitle(source)
-        : raw
-          ? raw.key.split("/").at(-1) || "Source"
-          : "No source";
-  return {
-    nodes: [{ id: "source", label, kind: "source" }],
-    links: [],
-    caption:
-      source || raw || native.kind === "selected"
-        ? "No relationships loaded for this source"
-        : "Select a source to see its relationships",
-  };
-}
-
-function GraphSummary(props: WorkspaceSummaryProps) {
-  const graph = graphSelection(props);
-  return (
-    <div className="pw-summary pw-summary--graph">
-      <RelationshipGraph nodes={graph.nodes} links={graph.links} height={136} caption={graph.caption} />
-    </div>
-  );
-}
-
 /** Activity & Workflow: fixed stage list with real run state when the URL names a run. */
 function WorkflowSummary({ params, source }: WorkspaceSummaryProps) {
   const packageId = params.get("context_unit") || params.get("unit") || "";
@@ -851,73 +817,63 @@ function NativeSummary(props: WorkspaceSummaryProps) {
   );
 }
 
-/** What each card that is not bound to containers waits on, in plain words. No numbers, charts or sample rows stand in for it.
- * Sources is absent: it reads Cell Studio. Chunk F1, Claude Code · Fable 5.2 · 2026-11-09.
+/** Only an intentionally unsupported global module belongs in the disconnected disclosure.
+ * Metadata, provenance and Context are local readers, not unconnected system capabilities.
  */
-export const NOT_WIRED: Partial<Record<WorkspaceSection, string>> = {
-  metadata: "This card does not read cells yet. A cell's fields will show here once it is bound to Cell Studio.",
-  provenance:
-    "This card does not read cells yet. Where a cell's files came from will show here once it is bound to Cell Studio.",
-  context:
-    "AI conversations wait on the work step that reads and parses a cell. Nothing has been parsed, so none are shown.",
-  chunks: "Chunks wait on the vectors being loaded into SurrealDB. No chunk counts or passages are shown until then.",
-  graph: "People and relationships wait on the work step that reads and parses a cell. No graph is shown.",
-  workflow: "This card does not read cells yet. Processing runs for a cell will show here once it is wired.",
-  media: "No backend is chosen for audio and video yet. No recordings or transcripts are shown.",
-};
-/** Cards that can still read an older pinned catalog source (their existing bodies); they keep doing so. */
-const READS_PINNED_SOURCE: ReadonlySet<WorkspaceSection> = new Set([
-  "metadata",
-  "provenance",
-  "viewer",
-  "context",
-  "chunks",
-  "workflow",
-]);
-
-/** True when an overview card currently renders only an unwired stub for the active workspace binding. */
-export function isSectionUnwired(
-  section: WorkspaceSection,
-  binding: Pick<WorkspaceSummaryProps, "native" | "selection" | "raw" | "handle" | "params" | "containerId">
-): boolean {
-  if (section === "timeline" || section === "claims" || section === "geo" || section === "package") return false;
-  if (section === "viewer") return false;
-  const legacySource =
-    binding.native.kind === "selected" ||
-    !!(
-      binding.selection ||
-      binding.raw ||
-      binding.handle ||
-      binding.params.get("context_unit") ||
-      binding.params.get("unit")
-    );
-  if (
-    binding.native.kind === "selected" &&
-    ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)
-  )
-    return false;
-  if (section === "chunks" && binding.containerId && !legacySource) return false;
-  if (binding.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section)) return false;
-  const reason = NOT_WIRED[section];
-  return Boolean(reason && (!legacySource || !READS_PINNED_SOURCE.has(section)));
+export function isSectionUnwired(section: WorkspaceSection): boolean {
+  return section === "media";
 }
 
 /** Route each card to its body; unavailable data stays an explicit dash or sentence, never zero. */
 export function WorkspaceSummary(props: WorkspaceSummaryProps) {
   const { section, native, selection, sourcePending, sourceError } = props;
+  // Overview cards for system modules never depend on reader identity or availability.
+  if (section === "timeline") return <AnalysisTimelineSummary />;
+  if (section === "claims") return <AnalysisClaimsSummary />;
+  if (section === "geo") return <GeoSummary />;
+  if (section === "endpoints")
+    return (
+      <p className="pw-summary-description">
+        Browse application routes and declared services from the central deployment registry.
+      </p>
+    );
+  if (section === "graph")
+    return (
+      <p className="pw-summary-description">
+        Explore people, events and claims across Analysis, with exact source anchors.
+      </p>
+    );
+  if (section === "viewer")
+    return <p className="pw-summary-description">Read stored conversations from raw and normalized tables.</p>;
+  if (section === "workflow")
+    return props.params.get("view") === "process" && (props.params.get("context_unit") || props.params.get("unit")) ? (
+      <WorkflowSummary {...props} />
+    ) : (
+      <p className="pw-summary-description">Inspect platform workflow activity and import history.</p>
+    );
+  if (section === "chunks")
+    return props.params.get("view") === "knowledge" && props.containerId ? (
+      <ChunkDecision containerId={props.containerId} />
+    ) : props.params.get("view") === "knowledge" && props.handle ? (
+      <KnowledgeSummary {...props} />
+    ) : (
+      <p className="pw-summary-description">
+        Browse and search existing case knowledge; review source-specific processing in its package.
+      </p>
+    );
+  if (section === "media")
+    return (
+      <SummaryState title="Media browser unavailable" unavailable>
+        No system-wide recording or transcript inventory is connected yet.
+      </SummaryState>
+    );
   if (native.kind === "invalid")
     return (
       <SummaryState title="Selection unavailable" error>
         {native.message}
       </SummaryState>
     );
-  /* Timeline and Claims read the Analysis graph (/api/timeline) whatever source is selected (MVP Phase 6, 2026-11-22). */
-  if (section === "timeline") return <AnalysisTimelineSummary />;
-  if (section === "claims") return <AnalysisClaimsSummary />;
-  if (
-    native.kind === "selected" &&
-    ["package", "metadata", "provenance", "viewer", "context", "chunks", "workflow"].includes(section)
-  )
+  if (native.kind === "selected" && ["package", "metadata", "provenance", "context"].includes(section))
     return <NativeSummary {...props} />;
   if (selection && sourceError && ["metadata", "provenance", "viewer", "context"].includes(section))
     return (
@@ -937,23 +893,22 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
     !!(selection || props.raw || props.handle || props.params.get("context_unit") || props.params.get("unit"));
   if (section === "package" && !legacySource)
     return <ContainerSummary containerId={props.containerId} params={props.params} />;
-  if (section === "viewer" && !legacySource && !props.params.has("raw_message_source")) {
-    return <p className="pw-summary-description">Read stored conversations from raw and normalized tables.</p>;
-  }
-  if (section === "chunks" && props.containerId && !legacySource)
-    return <ChunkDecision containerId={props.containerId} />;
   if (props.containerId && !legacySource && RETAINED_CONTEXT_SECTIONS.has(section))
     return <RetainedContainerContext containerId={props.containerId} section={section} params={props.params} />;
-  /* Geo Data reads its own loaded location exports, whatever source is selected. */
-  if (section === "geo") return <GeoSummary />;
-  /* Every other card says plainly that it is not wired, unless an older catalog source is pinned and the card can read it. */
-  const reason = NOT_WIRED[section];
-  if (reason && (!legacySource || !READS_PINNED_SOURCE.has(section)))
-    return (
-      <SummaryState title="Unavailable" unavailable>
-        {reason}
-      </SummaryState>
-    );
+  if (!legacySource && !props.containerId) {
+    if (section === "metadata")
+      return <p className="pw-summary-description">Inspect attributable metadata from an exact source or cell.</p>;
+    if (section === "provenance")
+      return (
+        <p className="pw-summary-description">Trace the original locator, source revision and retained generation.</p>
+      );
+    if (section === "context")
+      return (
+        <p className="pw-summary-description">
+          Browse retained conversations and created works from Sources or Search.
+        </p>
+      );
+  }
   switch (section) {
     case "package":
       return <SourcesSummary {...props} />;
@@ -961,16 +916,8 @@ export function WorkspaceSummary(props: WorkspaceSummaryProps) {
       return <MetadataSummary {...props} />;
     case "provenance":
       return <ProvenanceSummary {...props} />;
-    case "viewer":
-      return <ReaderSummary {...props} domain="messages" />;
     case "context":
       return <ReaderSummary {...props} domain="context" />;
-    case "chunks":
-      return <KnowledgeSummary {...props} />;
-    case "graph":
-      return <GraphSummary {...props} />;
-    case "workflow":
-      return <WorkflowSummary {...props} />;
     default:
       return null;
   }

@@ -44,14 +44,57 @@ const sectionViews: Record<WorkspaceSection, string> = {
 };
 const sourcesParams = ["source_mode", "catalog", "studio_view", "studio_container", "studio_root", "studio_path"];
 
+/** These modules read their own system/Analysis datasets, not the current reader. */
+export function isSystemSection(section: WorkspaceSection | null): boolean {
+  return (
+    section === "endpoints" ||
+    section === "geo" ||
+    section === "graph" ||
+    section === "timeline" ||
+    section === "claims" ||
+    section === "media"
+  );
+}
+
+function explicitSection(view: string | null): WorkspaceSection | undefined {
+  return (Object.entries(sectionViews) as [WorkspaceSection, string][]).find(([, value]) => value === view)?.[0];
+}
+
+/** A catalog or raw-message deep link is a reader, not the ordinary Messages module. */
+export function messageReaderLinked(params: URLSearchParams): boolean {
+  return (
+    params.get("view") === "reader" ||
+    [
+      "context_unit",
+      "raw_message_source",
+      "occurrence",
+      "version",
+      "generation",
+      "package",
+      "preview_handle",
+      "resource",
+      "unit",
+    ].some((key) => params.has(key))
+  );
+}
+
 /** Resolve explicit workspace navigation before retained Sources query parameters.
- * Inputs: current URL, route and verified native source kind. Output: selected module or overview.
- * Effects: none; compatibility reader links use the source's real domain instead of relabeling AI as human messages.
+ * An invalid source fails closed in a reader, never in an unrelated system module.
  */
 export function workspaceSection(params: URLSearchParams, sourceKind?: string): WorkspaceSection | null {
   const view = params.get("view");
   if (view === "overview") return null;
-  if (view === "chat") return "chat";
+  const explicit = explicitSection(view);
+  if (
+    explicit &&
+    view !== "reader" &&
+    (isSystemSection(explicit) ||
+      explicit === "viewer" ||
+      explicit === "package" ||
+      explicit === "workflow" ||
+      explicit === "chat")
+  )
+    return explicit;
   const native = parseNativeChatGPTLocation(params);
   if (native.kind === "invalid") return "context";
   if (native.kind === "selected" && view === "reader") return "context";
@@ -61,9 +104,6 @@ export function workspaceSection(params: URLSearchParams, sourceKind?: string): 
       : sourceKind && sourceKind !== "human_messaging"
         ? "document"
         : "viewer";
-  const explicit = (Object.entries(sectionViews) as [WorkspaceSection, string][]).find(
-    ([, value]) => value === view
-  )?.[0];
   if (explicit) return explicit;
   if (native.kind === "selected") return "context";
   if (params.has("source_selection") || sourcesParams.some((key) => params.has(key))) return "package";
@@ -81,6 +121,20 @@ export function workspaceLocation(params: URLSearchParams): {
   legacyParams: URLSearchParams;
 } {
   const native = parseNativeChatGPTLocation(params);
+  const view = params.get("view");
+  const section = explicitSection(view);
+  // Native AI reader pins must never activate a human-message viewer or package process.
+  // Keep exact source deep links in the readers, but suppress unrelated stale pins here.
+  if (
+    (section && view !== "reader" && isSystemSection(section)) ||
+    (native.kind !== "none" && (section === "viewer" || section === "package" || section === "workflow"))
+  ) {
+    const current = new URLSearchParams([...params].filter(([key]) => key.startsWith("tl_")));
+    if (view) current.set("view", view);
+    const chat = params.get("chat");
+    if (chat) current.set("chat", chat);
+    return { native: { kind: "none" }, legacyParams: current };
+  }
   return { native, legacyParams: native.kind === "none" ? params : new URLSearchParams() };
 }
 
@@ -109,6 +163,34 @@ export function workspaceHref(params: URLSearchParams, section: WorkspaceSection
     return `/workspace?${next}`;
   }
   return intakeWorkspaceHref(params, { view: workspaceView(section) }, "/workspace");
+}
+
+/** Ordinary module navigation starts independent of the reader. Browser Back retains the prior exact URL.
+ * Source-local actions use workspaceHref instead; that method deliberately preserves their reader pins.
+ */
+export function workspaceNavigationHref(params: URLSearchParams, section: WorkspaceSection | null): string {
+  if (
+    section === "chat" ||
+    section === "context" ||
+    section === "metadata" ||
+    section === "provenance" ||
+    section === "document"
+  ) {
+    const { legacyParams, native } = workspaceLocation(params);
+    const href = workspaceHref(native.kind === "none" ? legacyParams : params, section);
+    const next = new URLSearchParams(href.slice(href.indexOf("?") + 1));
+    const chat = params.get("chat");
+    if (chat) next.set("chat", chat);
+    return `/workspace?${next}`;
+  }
+  const next = new URLSearchParams({ view: workspaceView(section) });
+  const chat = params.get("chat");
+  if (chat) next.set("chat", chat);
+  // Sources owns its own browsing state, and a repeat click there must not reset that state.
+  if (section === "package" && params.get("view") === "units" && parseNativeChatGPTLocation(params).kind === "none")
+    return workspaceHref(params, section);
+  if (section === "viewer" && params.get("mw_legacy") === "1") next.set("mw_legacy", "1");
+  return `/workspace?${next}`;
 }
 
 /** Apply a native reader position without losing the current workspace view or validated source return. */

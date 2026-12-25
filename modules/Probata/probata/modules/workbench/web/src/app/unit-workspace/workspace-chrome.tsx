@@ -38,7 +38,16 @@ export type RailPlace = WorkspaceSection | "overview" | "search" | "proposals" |
 /** Link to a rail place, keeping the selected cell. Inputs: place and optional cell id. Output: an app href. */
 export function workspaceLink(place: RailPlace, container?: string): string {
   const params = new URLSearchParams();
-  if (container) params.set("container", container);
+  if (
+    container &&
+    (place === "package" ||
+      place === "context" ||
+      place === "metadata" ||
+      place === "provenance" ||
+      place === "document" ||
+      place === "chat")
+  )
+    params.set("container", container);
   if (place === "workflow") return `/activity${params.size ? `?${params}` : ""}`;
   if (place === "search" || place === "proposals" || place === "sms")
     return `/${place}${params.size ? `?${params}` : ""}`;
@@ -117,7 +126,7 @@ export function WorkspaceTopbar({
           {brand}
         </AppLink>
       )}
-      <nav className="pw-breadcrumb" aria-label="Source breadcrumb">
+      <nav className="pw-breadcrumb" aria-label="Workspace breadcrumb">
         {crumbs}
       </nav>
       <div className="pw-top-actions">
@@ -302,7 +311,7 @@ function Frame({ current, crumbs, children }: { current: RailPlace; crumbs: Reac
   const params = useBrowserSearchParams();
   const pathname = useCurrentPath();
   const navigate = useAppNavigate();
-  const container = selectedContainerId(params);
+  const container = pathname.startsWith("/package/") || pathname === "/processing" ? selectedContainerId(params) : "";
   const view = useStudioContainerView(container);
   const containerName = !container
     ? ""
