@@ -96,8 +96,8 @@
           "family": "portal",
           "canonical_backend_port": 9076,
           "service": "svc:fileflows",
-          "client_endpoint": "https://fileflows.tilapia-skilift.ts.net",
-          "note": "Coolify compose app on ovh-files (deploy/fileflows.yaml), container port 5000, tailnet-bound 100.91.190.107:9076. Added 2026-09-15 (Claude Code, Fable 5.1)."
+          "note": "Reserved former FileFlows portal allocation; current host and ingress are observed from the provider inventory.",
+          "allocation_status": "reserved"
         }
       ]
     },
@@ -107,8 +107,8 @@
         {
           "family": "portal",
           "canonical_backend_port": 9077,
-          "client_endpoint": "http://100.91.190.107:9077/mcp",
-          "note": "Coolify compose app on ovh-files (modules/family-court/console/compose.yaml), container port 8765, tailnet-bound 100.91.190.107:9077. Moved off host port 8765 2026-09-27 (Claude Code, Sonnet 5): the Coolify app 'superindex' (deployed 2026-09-22) genuinely owns 8765 on this host, and family-court-console had never once deployed successfully while claiming that port since 2026-09-07. No Tailscale Service (svc:) is registered for this app yet -- the primary access path is ContextForge over the tailnet, and the public route is family-court.int.mitechconsult.com behind Authentik (propria-public-portal.yaml), not a tailnet short name."
+          "note": "Reserved former family-court console portal allocation after the September 2026 port conflict was resolved. Current ingress is observed from the provider inventory.",
+          "allocation_status": "reserved"
         }
       ]
     },
@@ -119,8 +119,8 @@
           "family": "surreal",
           "canonical_backend_port": 8479,
           "service": "svc:surreal-analysis",
-          "client_endpoint": "wss://surreal-analysis.tilapia-skilift.ts.net",
-          "note": "SurrealDB 4.0.1 for the platform analysis namespace (NS analysis, DB geo), Coolify compose app surreal-analysis on ovh-files (deploy/surreal-analysis.yaml), container port 8000, tailnet-bound 100.91.190.107:8479. Owner option C 2026-11-09. Claude Code · Opus 5.5 · 2026-11-09."
+          "note": "Reserved former analysis SurrealDB allocation. Current database service and ingress are observed from the provider inventory.",
+          "allocation_status": "reserved"
         }
       ]
     },
@@ -130,8 +130,8 @@
         {
           "family": "http",
           "canonical_backend_port": 8078,
-          "client_endpoint": "http://100.91.190.107:8078/api/2.1/unity-catalog",
-          "note": "Unity Catalog OSS 0.7.0, Coolify compose app unity-catalog on ovh-files (deploy/unity-catalog.yaml), container port 8080, tailnet-bound 100.91.190.107:8078. No Tailscale Service (svc:) is registered. Claude Code · Fable 5.2 · 2026-11-09."
+          "note": "Reserved former Unity Catalog HTTP allocation. Current host and ingress are observed from the provider inventory.",
+          "allocation_status": "reserved"
         }
       ]
     }

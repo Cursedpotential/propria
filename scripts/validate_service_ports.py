@@ -12,7 +12,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-DEFAULT_REGISTRY = ROOT / "deploy/service-port-registry.json"
+DEFAULT_REGISTRY = ROOT / "modules/Probata/probata/deploy/service-port-registry.json"
 
 
 class RegistryError(ValueError):
@@ -62,12 +62,23 @@ def validate(path: Path) -> dict:
             transitional = endpoint.get("transitional_backend_ports", [])
             if not isinstance(transitional, list) or any(type(p) is not int for p in transitional):
                 raise RegistryError(f"{product}: transitional ports must be integers")
+            allocation_status = endpoint.get("allocation_status", "declared")
+            if allocation_status not in {"declared", "reserved"}:
+                raise RegistryError(f"{product}: invalid allocation status")
             service = endpoint.get("service")
-            if not isinstance(service, str) or not service.startswith("svc:") or service in services:
-                raise RegistryError(f"{product}: invalid or duplicate Tailscale Service")
-            services.add(service)
+            if service is not None:
+                if not isinstance(service, str) or not service.startswith("svc:") or service in services:
+                    raise RegistryError(f"{product}: invalid or duplicate Tailscale Service")
+                services.add(service)
+            if allocation_status == "reserved":
+                if endpoint.get("client_endpoint") is not None:
+                    raise RegistryError(f"{product}: a reserved allocation cannot advertise a client endpoint")
+                continue
+            if service is None:
+                raise RegistryError(f"{product}: declared endpoint requires a Tailscale Service")
             parsed = urlsplit(endpoint.get("client_endpoint", ""))
-            if parsed.scheme not in {"https", "wss", "postgresql"} or not parsed.hostname:
+            if (parsed.scheme not in {"https", "wss", "postgresql"} or not parsed.hostname
+                    or parsed.username or parsed.password or parsed.query or parsed.fragment):
                 raise RegistryError(f"{product}: invalid client endpoint")
             try:
                 ipaddress.ip_address(parsed.hostname)
