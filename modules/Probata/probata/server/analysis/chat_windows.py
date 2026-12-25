@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+from typing import Any
 
 from server.analysis import chat_semantic as semantic
 
@@ -28,34 +29,45 @@ def _groups(units, config):
             break
 
 
-def _windows(pieces, config):
+def _windows(pieces, config, *, allowed_ranges=None):
     human = [(i, p) for i, p in enumerate(pieces) if p["role"] in semantic.HUMAN_ROLES and p["text"].strip()]
     if config.resolution == "turn":
-        turns = []
+        turns: list[list[dict[str, Any]]] = []
         for i, p in human:
             if not turns or pieces[turns[-1][0]["index"]]["turn_id"] != p["turn_id"]:
                 turns.append([])
-            turns[-1].append(_row(i, p, 0, len(p["text"])))
+            piece_allowed = allowed_ranges.get(i, []) if allowed_ranges is not None else [(0, len(p["text"]))]
+            for lo, hi in piece_allowed:
+                if p["text"][lo:hi].strip():
+                    turns[-1].append(_row(i, p, lo, hi))
+        turns = [turn for turn in turns if turn]
         for group in _groups(turns, config):
             yield [row for turn in group for row in turn]
         return
     for i, p in human:
         text = p["text"]
-        if config.resolution == "characters":
-            for left in range(0, len(text), config.target_size - config.overlap):
-                yield [_row(i, p, left, left + config.target_size)]
-                if left + config.target_size >= len(text):
-                    break
-        else:
-            offsets, left = [], 0
-            for match in BREAKS[config.resolution].finditer(text):
-                if text[left:match.start()].strip():
-                    offsets.append((left, match.start()))
-                left = match.end()
-            if text[left:].strip():
-                offsets.append((left, len(text)))
-            for group in _groups(offsets, config):
-                yield [_row(i, p, group[0][0], group[-1][1])]
+        piece_allowed = allowed_ranges.get(i, []) if allowed_ranges is not None else [(0, len(text))]
+        for sub_lo, sub_hi in piece_allowed:
+            sub_text = text[sub_lo:sub_hi]
+            if not sub_text.strip():
+                continue
+            if config.resolution == "characters":
+                for rel_left in range(0, len(sub_text), config.target_size - config.overlap):
+                    left = sub_lo + rel_left
+                    right = min(sub_hi, left + config.target_size)
+                    yield [_row(i, p, left, right)]
+                    if right >= sub_hi:
+                        break
+            else:
+                offsets, rel_left = [], 0
+                for match in BREAKS[config.resolution].finditer(sub_text):
+                    if sub_text[rel_left:match.start()].strip():
+                        offsets.append((sub_lo + rel_left, sub_lo + match.start()))
+                    rel_left = match.end()
+                if sub_text[rel_left:].strip():
+                    offsets.append((sub_lo + rel_left, sub_hi))
+                for group in _groups(offsets, config):
+                    yield [_row(i, p, group[0][0], group[-1][1])]
 
 
 def _row(i, piece, left, right):
@@ -83,13 +95,14 @@ def context_for(opened, batch, config):
     return context
 
 
-def plan(opened, step, state, baseline):
+def plan(opened, step, state, baseline, *, allowed_ranges=None):
     cfg = step.window
     if cfg.resolution == "selection":
-        groups, limited = semantic._batches(opened["pieces"])
+        groups, limited = semantic._batches(opened["pieces"], allowed_ranges=allowed_ranges)
     else:
-        groups, limited = _windows(opened["pieces"], cfg), False
-    selected, skipped = [], 0
+        groups, limited = _windows(opened["pieces"], cfg, allowed_ranges=allowed_ranges), False
+    selected: list[Any] = []
+    skipped = 0
     readings = baseline + state["metadata"]
     for batch in groups:
         previous, gaps, triggers = [], [], set()

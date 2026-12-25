@@ -155,7 +155,7 @@ def _proposal(value: Any, rows: dict[str, dict]) -> tuple[dict | None, bool]:
     return result, invalid
 
 
-def _batches(pieces: list[dict]) -> tuple[list[list[dict]], bool]:
+def _batches(pieces: list[dict], *, allowed_ranges: dict[int, list[tuple[int, int]]] | None = None) -> tuple[list[list[dict]], bool]:
     batches = []
     batch: list[dict] = []
     size = 0
@@ -163,23 +163,28 @@ def _batches(pieces: list[dict]) -> tuple[list[list[dict]], bool]:
         text = piece["text"]
         if piece["role"] not in HUMAN_ROLES or not text.strip():
             continue
-        for start in range(0, len(text), BODY):
-            left = max(0, start - OVERLAP)
-            excerpt = text[left:start + BODY + OVERLAP]
-            if batch and size + len(excerpt) > BODY + 2 * OVERLAP:
-                batches.append(batch)
-                if len(batches) == MAX_BATCHES:
-                    return batches, True
-                batch = []
-                size = 0
-            row = {
-                "id": f"p{index}:{left}", "kind": "primary", "index": index, "role": piece["role"],
-                "turn": piece.get("turn"), "start": left, "text": excerpt,
-            }
-            if "participant" in piece:
-                row["participant"] = piece["participant"]
-            batch.append(row)
-            size += len(excerpt)
+        piece_allowed = allowed_ranges.get(index, []) if allowed_ranges is not None else [(0, len(text))]
+        for sub_lo, sub_hi in piece_allowed:
+            for start in range(sub_lo, sub_hi, BODY):
+                left = max(sub_lo, start - OVERLAP)
+                right = min(sub_hi, start + BODY + OVERLAP)
+                excerpt = text[left:right]
+                if not excerpt.strip():
+                    continue
+                if batch and size + len(excerpt) > BODY + 2 * OVERLAP:
+                    batches.append(batch)
+                    if len(batches) == MAX_BATCHES:
+                        return batches, True
+                    batch = []
+                    size = 0
+                row = {
+                    "id": f"p{index}:{left}", "kind": "primary", "index": index, "role": piece["role"],
+                    "turn": piece.get("turn"), "start": left, "text": excerpt,
+                }
+                if "participant" in piece:
+                    row["participant"] = piece["participant"]
+                batch.append(row)
+                size += len(excerpt)
     if batch:
         batches.append(batch)
     return batches, False
@@ -229,9 +234,11 @@ Use the smallest quote that preserves the meaning and qualifications, with enoug
 to identify a repeated phrase. Include each distinct atomic detail even if it shares nearby context."""
 
 
-def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False) -> dict:
+def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False, allowed_ranges: dict[int, list[tuple[int, int]]] | None = None) -> dict:
     """Return only exact offsets and controlled codes from a model-assisted read."""
     issues: set[str] = set()
+    failed_spans: list[list[int]] = []
+    limited_spans: list[list[int]] = []
     calls = 0
 
     def request(task: str, prompt: str, data: dict, *, timeout: int, tokens: int) -> list | None:
@@ -277,9 +284,15 @@ def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False
     units: set[tuple] = set()
     prior_units = {tuple(unit) for unit in first}
     task = "omission" if audit else "extraction"
-    batches, limited = _batches(pieces)
+    batches, limited = _batches(pieces, allowed_ranges=allowed_ranges)
     if limited:
         issues.add("primary text exceeds this pass's coverage limit")
+        last_covered = batches[-1][-1] if batches and batches[-1] else None
+        for idx, p in enumerate(pieces):
+            if p["role"] not in HUMAN_ROLES or not p["text"].strip():
+                continue
+            if last_covered is None or idx > last_covered["index"]:
+                limited_spans.append([idx, 0, len(p["text"])])
     for primary in batches:
         context = _context(opened, primary)
         rows = {row["id"]: row for row in primary + context}
@@ -294,9 +307,13 @@ def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False
         result = request(task, _prompt(task), {"primary": primary, "context": context, "prior": prior[:MAX_ROWS]},
                          timeout=46, tokens=4_600)
         if result is None:
+            for row in primary:
+                failed_spans.append([row["index"], row["start"], row["start"] + len(row["text"])])
             continue
         if len(result) > MAX_ROWS or len(prior) > MAX_ROWS:
             issues.add("proposal comparison exceeded the row limit")
+            for row in primary:
+                limited_spans.append([row["index"], row["start"], row["start"] + len(row["text"])])
         for value in result[:MAX_ROWS]:
             proposal, invalid = _proposal(value, rows)
             if invalid or proposal is None:
@@ -360,7 +377,7 @@ def semantic_pass(opened: dict, tasks: dict, first: list, *, audit: bool = False
             issues.add(f"{check}: incomplete check response")
 
     return {"units": [list(unit) for unit in sorted(units)], "metadata": list(proposals.values()),
-            "calls": calls, "issues": sorted(issues)}
+            "calls": calls, "issues": sorted(issues), "failed_spans": failed_spans, "limited_spans": limited_spans}
 
 
 def _reference_text(value: list | str, opened: dict) -> str:

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import time
+from typing import Any
 
 from server.analysis import chat_semantic as semantic
 from server.core import llm
@@ -97,13 +98,15 @@ def _checks(opened, readings, kind):
     return samples
 
 
-def run_step(params, opened, pin):
+def run_step(params, opened, pin, *, allowed_ranges=None):
     settings = params["settings"]
     result = params.get("read_chat_units") or {
         "pin": pin, "units": [], "semantic": {"metadata": [], "sentiment": [], "passes": [],
-                                            "calls": 0, "issues": []},
+                                            "calls": 0, "issues": [], "failed_spans": [], "limited_spans": []},
     }
     state = result["semantic"]
+    state.setdefault("failed_spans", [])
+    state.setdefault("limited_spans", [])
     steps = settings["passes"]
     index = len(state["passes"])
     if result["pin"] != pin or index >= len(steps) or params["pass_id"] != steps[index]["id"]:
@@ -114,13 +117,13 @@ def run_step(params, opened, pin):
     baseline = settings.get("baseline", {})
     state["baseline_issues"] = baseline.get("issues", [])
     config = settings["tasks"][step.task]
-    detail = {"id": step.id, "kind": step.kind, "task": step.task, **config,
-              "outputs": 0, "calls": 0, "issues": []}
+    detail: dict[str, Any] = {"id": step.id, "kind": step.kind, "task": step.task, **config,
+                              "outputs": 0, "calls": 0, "issues": []}
     issues = detail["issues"]
     detail.update(prompt_ref=snapshot.get("prompt_ref"), prompt_hash=snapshot.get("prompt_hash"),
                   resolution=step.window.resolution, repair_json=step.repair_json and not legacy,
                   malformed=0, repairs=0, repaired_batches=0, invalid_references=0,
-                  recovered=0, windows=[], skipped=0)
+                  recovered=0, windows=[], skipped=0, limited=False, failed_batches=0)
     originals = {tuple(item["unit"]) for item in baseline.get("readings", []) + state["metadata"]}
     lineage = {"pass_id": step.id, "pass_number": index + 1, "model": config["model"]}
     deadline = time.monotonic() + step.timeout_seconds
@@ -132,7 +135,7 @@ def run_step(params, opened, pin):
         remaining = deadline - time.monotonic()
         if remaining <= 0:
             issues.append("Pass timeout before batch")
-            return []
+            return None
         detail["calls"] += 1
         try:
             invoke = _decisions if config["provider"] == "openrouter_decisions" else _chat
@@ -141,20 +144,25 @@ def run_step(params, opened, pin):
             issues.append("Provider request failed")
         except (TypeError, ValueError, KeyError, AttributeError):
             issues.append("Unrecoverable or invalid response format")
-        return []
+        return None
 
     if step.kind in {"sentiment", "extraction"}:
         if step.kind == "extraction" and not any(p["kind"] == "extraction" for p in state["passes"]):
             from server.analysis.chat_passes import first_read
-            result["units"] = first_read(opened["pieces"])
+            result["units"] = first_read(opened["pieces"], allowed_ranges=allowed_ranges)
         if legacy:
-            rows_in, limited = semantic._batches(opened["pieces"])
-            batches = [(b, [], [], []) for b in rows_in]
+            rows_in, limited = semantic._batches(opened["pieces"], allowed_ranges=allowed_ranges)
+            batches: list[Any] = [(b, [], [], []) for b in rows_in]
         else:
             batches, limited, detail["skipped"] = chat_windows.plan(
-                opened, step, state, baseline.get("readings", []))
+                opened, step, state, baseline.get("readings", []), allowed_ranges=allowed_ranges)
         if limited:
             issues.append("Selection exceeded batch limit")
+            detail["limited"] = True
+            last_piece = max((r["index"] for b, *_ in batches for r in b), default=-1)
+            for p_idx, p in enumerate(opened["pieces"]):
+                if p["role"] in semantic.HUMAN_ROLES and p["text"].strip() and p_idx > last_piece:
+                    state["limited_spans"].append([p_idx, 0, len(p["text"])])
         for position, (batch, prior, gaps, triggers) in enumerate(batches):
             context = semantic._context(opened, batch) if legacy else chat_windows.context_for(opened, batch, step.window)
             rows = {r["id"]: r for r in batch + context}
@@ -169,12 +177,19 @@ def run_step(params, opened, pin):
                         row["mentions"] = [{"label": ent.label_, "text": ent.text} for ent in chat_nlp(row["text"]).ents]
             if step.include_prior:
                 data["prior"] = prior
-            trace = {"targets": [[r["index"], r["start"], r["start"] + len(r["text"])] for r in batch],
-                     "triggers": triggers, "gaps": gaps, "accepted": 0}
+            targets = [[r["index"], r["start"], r["start"] + len(r["text"])] for r in batch]
+            trace = {"targets": targets, "triggers": triggers, "gaps": gaps, "accepted": 0, "status": "completed"}
             detail["windows"].append(trace)
             proposals = ask(data, position, len(batches), prior, gaps)
+            if proposals is None:
+                trace["status"] = "failed"
+                detail["failed_batches"] += 1
+                state["failed_spans"].extend(targets)
+                continue
             if len(proposals) > semantic.MAX_ROWS:
                 issues.append("Proposal limit reached")
+                detail["limited"] = True
+                state["limited_spans"].extend(targets)
             for item in proposals[:semantic.MAX_ROWS]:
                 if step.kind == "sentiment":
                     value = _sentiment(item, rows)
@@ -202,7 +217,8 @@ def run_step(params, opened, pin):
     else:
         readings = state["metadata"]
         if step.when:
-            eligible, _, _ = chat_windows.plan(opened, step, state, baseline.get("readings", []))
+            eligible, _, _ = chat_windows.plan(
+                opened, step, state, baseline.get("readings", []), allowed_ranges=allowed_ranges)
             readings = [r for r in readings if any(
                 row["index"] == r["unit"][0] and row["start"] < r["unit"][2]
                 and row["start"] + len(row["text"]) > r["unit"][1]
@@ -214,6 +230,11 @@ def run_step(params, opened, pin):
             group = readings[start:start + semantic.MAX_CHECKED]
             samples = _checks(opened, group, step.kind)
             answers = ask({"checks": samples}, start // semantic.MAX_CHECKED, (len(readings) + semantic.MAX_CHECKED - 1) // semantic.MAX_CHECKED)
+            if answers is None:
+                detail["failed_batches"] += 1
+                for r in group:
+                    state["failed_spans"].append(list(r["unit"][:3]))
+                continue
             seen = set()
             for answer in answers:
                 i = answer.get("id") if isinstance(answer, dict) else None
@@ -228,6 +249,10 @@ def run_step(params, opened, pin):
                 detail["outputs"] += 1
             if len(seen) != len(group):
                 issues.append("Incomplete checks")
+                detail["limited"] = True
+                for pos, r in enumerate(group):
+                    if pos not in seen:
+                        state["limited_spans"].append(list(r["unit"][:3]))
     detail["issues"] = sorted(set(issues))
     state["issues"].extend(f"{step.id}: {issue}" for issue in detail["issues"])
     state["calls"] += detail["calls"]

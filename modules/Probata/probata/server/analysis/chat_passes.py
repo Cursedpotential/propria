@@ -24,7 +24,14 @@ BOUNDARY = re.compile(
     r"we (?:went|had|saw)|it will|there's (?:only|no|a)|it's (?:never|been)|nothing about|no \w+ has|"
     r"so when |if this |she just |as a matter of fact|we've been |and yet |but when )\b)", re.I
 )
-ENTITIES = {"PERSON", "GPE", "LOC", "FAC", "ORG", "DATE", "TIME"}
+ENTITIES = {
+    "PERSON", "GPE", "LOC", "FAC", "ORG", "DATE", "TIME",
+    "EVENT", "PRODUCT", "WORK_OF_ART", "LAW", "MONEY", "QUANTITY",
+}
+QUALIFIER = re.compile(
+    r"\b(?:never|not|didn't|did not|wasn't|was not|hadn't|maybe|perhaps|possibly|approximately|roughly|about|around)\b",
+    re.I,
+)
 
 
 def ranges(text):
@@ -44,61 +51,86 @@ def ranges(text):
     yield start, len(text)
 
 
-def first_read(pieces):
+def _inside_allowed(a: int, b: int, ranges_list: list[tuple[int, int]] | None) -> bool:
+    if ranges_list is None:
+        return True
+    return any(lo <= a and b <= hi for lo, hi in ranges_list)
+
+
+def first_read(pieces, *, allowed_ranges=None):
     """Return piece-relative code point references. Only the target pieces can produce units."""
     results = []
     for i, piece in enumerate(pieces):
         text = piece["text"]
         if piece["role"] not in {"human", "user", "assistant"}:
             continue
-        for a, b in ranges(text):
-            a += len(text[a:b]) - len(text[a:b].lstrip())
-            b = a + len(text[a:b].rstrip())
-            quote = text[a:b]
-            if not 3 <= len(quote) <= 1200:
-                continue
-            if piece["role"] == "assistant":
-                kind = "assistant_context"
-            elif quote.endswith("?") or ASK.match(quote):
-                kind = "question"
-            elif REPORT.search(quote):
-                kind = "reported"
-            elif re.match(r"^(?:if|until|unless|when|but when)\b", quote, re.I):
-                kind = "thought"
-            elif MEMORY.search(quote):
-                kind = "recollection"
-            elif OBSERVE.search(quote):
-                kind = "observation"
-            elif THOUGHT.search(quote):
-                kind = "thought"
-            else:
-                kind = "assertion"
-            results.append([i, a, b, kind])
+        piece_allowed = allowed_ranges.get(i, []) if allowed_ranges is not None else [(0, len(text))]
+        for sub_lo, sub_hi in piece_allowed:
+            sub_text = text[sub_lo:sub_hi]
+            for a, b in ranges(sub_text):
+                a = sub_lo + a
+                b = sub_lo + b
+                a += len(text[a:b]) - len(text[a:b].lstrip())
+                b = a + len(text[a:b].rstrip())
+                quote = text[a:b]
+                if not 3 <= len(quote) <= 1200:
+                    continue
+                if piece["role"] == "assistant":
+                    kind = "assistant_context"
+                elif quote.endswith("?") or ASK.match(quote):
+                    kind = "question"
+                elif REPORT.search(quote):
+                    kind = "reported"
+                elif re.match(r"^(?:if|until|unless|when|but when)\b", quote, re.I):
+                    kind = "thought"
+                elif MEMORY.search(quote):
+                    kind = "recollection"
+                elif OBSERVE.search(quote):
+                    kind = "observation"
+                elif THOUGHT.search(quote):
+                    kind = "thought"
+                else:
+                    kind = "assertion"
+                results.append([i, a, b, kind])
     return results
 
 
-def omissions(pieces, first, nlp):
+def omissions(pieces, first, nlp, *, allowed_ranges=None):
     """Rescan source for references and alternate readings, preserving the first pass."""
     extra, mentions = [], []
     for i, piece in enumerate(pieces):
         if piece["role"] not in {"user", "human"}:
             continue
         text = piece["text"]
+        piece_allowed = allowed_ranges.get(i) if allowed_ranges is not None else None
         doc = nlp(text)
         # A question can contain a separately attributed account. Keep its exact
         # attribution, including the qualifier, and never replace the question.
         for match in ATTRIBUTED.finditer(text):
-            if len(match[0]) <= 1200 and any(
+            if len(match[0]) <= 1200 and _inside_allowed(match.start(), match.end(), piece_allowed) and any(
                 j == i and left <= match.start() < match.end() <= right and k == "question"
                 for j, left, right, k in first
             ):
                 extra.append([i, match.start(), match.end(), "reported"])
                 extra.append([i, match.start(), match.end(), "event_candidate"])
+        occupied = []
         for entity in doc.ents:
-            if entity.label_ in ENTITIES:
+            if entity.label_ in ENTITIES and _inside_allowed(entity.start_char, entity.end_char, piece_allowed):
                 mentions.append([i, entity.start_char, entity.end_char, entity.label_])
+                occupied.append((entity.start_char, entity.end_char))
+        for pattern, label in ((ACTION, "EVENT_PHRASE"), (QUALIFIER, "QUALIFIER")):
+            for match in pattern.finditer(text):
+                a, b = match.start(), match.end()
+                if not _inside_allowed(a, b, piece_allowed):
+                    continue
+                if any(not (b <= s or a >= e) for s, e in occupied):
+                    continue
+                mentions.append([i, a, b, label])
+                occupied.append((a, b))
         for index, a, b, kind in first:
             if index != i or kind in {"assistant_context", "question"}:
+                continue
+            if not _inside_allowed(a, b, piece_allowed):
                 continue
             quote = text[a:b]
             observed = OBSERVED_THEN_REPORTED.search(quote)
@@ -114,10 +146,10 @@ def omissions(pieces, first, nlp):
         for sentence in doc.sents:
             a, b = sentence.start_char, sentence.end_char
             quote = text[a:b]
-            if not 3 <= len(quote) <= 1200:
+            if not 3 <= len(quote) <= 1200 or not _inside_allowed(a, b, piece_allowed):
                 continue
             for pattern, kind in ((OBSERVE, "observation"), (MEMORY, "recollection"), (THOUGHT, "thought")):
                 if pattern.search(quote) and not REPORT.search(quote) and not quote.endswith("?"):
-                    if not any(j == i and k == kind and l < b and r > a for j, l, r, k in first):
+                    if not any(j == i and k == kind and left_span < b and r > a for j, left_span, r, k in first):
                         extra.append([i, a, b, kind])
     return {"extra": extra, "mentions": mentions}

@@ -94,6 +94,8 @@ dev = [
   # deploy/docker/docstore/pyproject.toml and requirements-extractors.txt. pytest-asyncio runs the async tests.
   "fastmcp==3.2.4", "langextract==1.7.0", "pytest-asyncio>=1,<2",
 ]
+# Optional legal citation structure parser (DOC-369 §7/§7.7; lazy-imported in chat_legal_citations.py).
+citations = ["eyecite>=2.7,<3"]
 # OCR tier. Both wheels are useless without system binaries — `tesseract-ocr`
 # for pytesseract and `poppler` for pdf2image — so this stays opt-in and the
 # container image must install those alongside it.
@@ -223,6 +225,7 @@ module = [
   "docling.*",
   # lazily imported analytic / extraction extras, absent from the CI environment
   "duckdb.*",
+  "eyecite.*",
   "langextract.*",
   # installed but shipping no stubs or py.typed marker
   "boto3.*",

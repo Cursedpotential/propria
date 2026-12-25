@@ -23,6 +23,7 @@ class MentionReview(BaseModel):
     end: int = Field(gt=0)
     choice: Literal["link", "separate", "defer"]
     person_id: str | None = None
+    role: Literal["actor", "subject", "recipient", "speaker", "reporter", "incidental"] | None = None
 
 
 def _view(db, row):
@@ -62,8 +63,8 @@ def _review(row, body, subject):
         if not entry or entry["exclamation"]:
             raise HTTPException(409, "The mention has changed")
         option = next((o for o in entry["options"] if o["person_id"] == body.person_id), None)
-        if (body.choice == "link" and not option) or (body.choice != "link" and body.person_id is not None):
-            raise HTTPException(422, "Choose an available identity only for a link")
+        if (body.choice == "link" and not option) or (body.choice != "link" and (body.person_id is not None or body.role is not None)):
+            raise HTTPException(422, "Choose an available identity and role only for a link")
         action = dict(request, subject=subject, at=datetime.now(timezone.utc).isoformat(),
                       spelling=entry["text"], selected=option)
         _checked_query(db, """

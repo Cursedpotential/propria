@@ -165,6 +165,7 @@ class ConversationExtractionInput(BaseModel):
     citation: PassageCitation
     mode_id: str | None = None
     expected_run_id: str | None = None
+    include_assistant_case_material: bool = False
 
 
 class ConversationExtractionRun(BaseModel):
@@ -213,7 +214,10 @@ class ReviewCandidate(BaseModel):
 
 class ChatCandidate(ReviewCandidate):
     package_id: str
-    candidate_type: Literal["assertion", "event_candidate", "question", "recollection", "interpretation", "lead"]
+    candidate_type: Literal[
+        "assertion", "event_candidate", "question", "recollection", "interpretation", "lead",
+        "theory", "strategy", "condition", "assessment", "draft_work", "draft_revision", "event_reconciliation",
+    ]
     source_role: str
     reading: str | None = None
     form: str | None = None
@@ -512,14 +516,15 @@ def _review_command(candidate_id, body, actor, stage):
         raise HTTPException(409, str(error)) from None
 
 
-def _conversation_windows(rows: list[dict], pin: dict) -> list[dict]:
-    """Select each approved human source character once across overlapping chunks."""
+def _conversation_windows(rows: list[dict], pin: dict, *, include_assistant: bool = False) -> list[dict]:
+    """Select each approved source character once across overlapping chunks."""
     seen: dict[tuple[str, str], list[tuple[int, int]]] = defaultdict(list)
+    allowed_roles = {"human", "user", "assistant"} if include_assistant else {"human", "user"}
     windows = []
     for row in rows:
         spans = []
         for piece in row["pieces"]:
-            if piece["role"] not in {"human", "user"}:
+            if piece["role"] not in allowed_roles:
                 continue
             turn = (piece["turn_id"], piece["field_pointer"])
             start, end = piece["start"], piece["end"]
@@ -686,11 +691,13 @@ def chat_claim_router(studio) -> APIRouter:
             raise HTTPException(422, "Select a passage from one approved conversation")
         pin = body.citation.model_dump(include=set(ChatPlanPin.model_fields))
         settings = await _extraction_settings(body.mode_id, fresh=True)
+        if body.include_assistant_case_material:
+            settings["include_assistant_case_material"] = True
         chunks = [chunk for chunk_id, chunk in source.chunks.items()
                   if chunk["conversation_id"] == conversation_id and chunk_id not in source.exclusions]
         export_hash = hashlib.sha256() if cache_enabled() else None
         rows, native = await sources._materialize(source, chunks, export_hash=export_hash)
-        selections = _conversation_windows(rows, pin)
+        selections = _conversation_windows(rows, pin, include_assistant=body.include_assistant_case_material)
         if not selections:
             raise HTTPException(409, "The approved conversation has no human passages to extract")
         run_id = CONVERSATION_RUN_PREFIX + key([conversation_id, selections, settings])

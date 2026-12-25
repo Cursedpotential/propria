@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -69,8 +69,8 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
                       "candidate_disposition": disposition, "surface": "P3", "request_key": key,
                       "reason": body.note, "decided_value": {"v": request_value},
                       "decided_by": owner, "decided_at": datetime_value(stamped)}
-            target = {"item_table": None, "claim": None, "revision": None, "snapshot": None, "claim_content": None,
-                      "snapshot_content": None, "prior_revision": None, "prior_content": None}
+            target: dict[str, Any] = {"item_table": None, "claim": None, "revision": None, "snapshot": None, "claim_content": None,
+                                      "snapshot_content": None, "prior_revision": None, "prior_content": None}
             pins = []
             if body.action in {"accept", "edit"}:
                 if candidate["source_kind"] == SOURCE_KIND:
@@ -81,6 +81,10 @@ def _apply_decision(candidate_id: str, command: dict) -> None:
                     target = publication(candidate, candidate_id, stamped, decision, body.edited)
             target.setdefault("related", None)
             target.setdefault("people", [])
+            target.setdefault("said_by", [])
+            target.setdefault("participated", [])
+            target.setdefault("assesses", [])
+            target.setdefault("case_law_refs", [])
             _checked_query(db, PUBLISH_DECISION, {
                 "candidate": candidate_ref, "decision": decision, "action": action, "status": status, "message_pins": pins,
                 "edit": {"statement": body.edited} if body.edited is not None else None,

@@ -179,3 +179,23 @@ This section replaces the placement notes in the earlier sections of this ADR: t
 
 ### Status
 The first toolbox code is committed (c59932918: discovery by folder, Huma routes, run log, xml-lint, xml-repair and run tools). It is NOT deployed. Nothing else of this layout is built.
+
+## Settled 2026-12-25 15:06-15:15 EST: Ubuntu-lite tool & agent runtime with Workbench storage mounts and cross-host workspace bind mount
+
+### Matt's words (EST, verbatim, in order)
+- 15:06 `"we should have a bind mount on all thopse machines for adding fiiles like thar but wyd"`
+- 15:06 `"we already had a dev env on the vps"`
+- 15:12 `"we will need if we dont have one a tool and agent runtime ubuntu lite ccontainer with all the same storage mounts as tge workbench where this work can be executed "`
+- 15:12 `"and the the tools will also be called able as mcp tools"`
+- 15:15 `"/karpathy-guidelines /agent-development "`
+
+### Requirements settled (extends KNOW-321 and TASK-301)
+1. **Ubuntu-lite tool and agent runtime container with Workbench storage mounts.** One Ubuntu-lite runtime container must carry the same storage mounts as the Workbench (`propria-platform-api` / `propria-proffer-worker`: `/srv/storage`, `/mnt/cell-vault`, `/data/probata/volumes/{workbench,ingest,ingest-staging,proffer}`, `/data/probata/run/studio`) so verification, extraction, and data-processing work executes directly inside that environment against identical paths.
+2. **Tools exposed as MCP tools.** Every tool in that runtime must also be exposed and callable as MCP tools.
+3. **Cross-host workspace bind mount.** All relevant VPS hosts and the runtime container need a shared bind mount for adding/syncing files directly rather than ad-hoc tarball copies.
+
+### Observed live baseline (2026-12-25 on `linode-propria`)
+- `cayf8krsx95d2qbzbvzhtnih-mcp-runtime-1` (`node:22-bookworm-slim`, Coolify `8o8h2iovumfh766cnewuzazw`) currently mounts only `/data/probata/volumes/mcp-runtime -> /srv/mcp`, `servers.json`, `tsnet-authkey`, and `gdrive/oauth.json`. It has neither an Ubuntu-lite runtime base nor Workbench storage mounts.
+- `propria-devbox-linode-devbox-1` (`propria-devbox-linode:adoption-b38fe75e8844`) is the legacy Kasm devbox (`/root`, `/tmp`, `/home/kasm-user`, `/mnt/cell-vault` RO), lacking Workbench storage mounts and MCP serving.
+- Host `/mnt/holdings-desktop-broker` (`//100.65.61.2/platform-workspace`) is mounted only on `linode-propria`, not inside either container and not on the Hetzner nodes.
+- Status: not built yet (tracked for confirmation before execution).
