@@ -34,6 +34,12 @@ ROW = {
 
 
 def test_registered_source_routes_keep_unified_and_raw_distinct(monkeypatch):
+    from server.decider import needs_identity
+
+    assert needs_identity(f"/v1/sms/tables/{TABLE}/records/fixture")
+    assert needs_identity("/v1/sms/tables/message/records/fixture")
+    assert not needs_identity("/v1/sms/tables/sms_raw/records/fixture")
+
     async def sql(*statements, **variables):
         if statements == ("INFO FOR DB;",):
             return [{"tables": {"message": "", TABLE: "", "katrina_sms_raw": ""}}]
