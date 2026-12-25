@@ -12,7 +12,7 @@ from server.studio.filestash_source import DriveSource
 from casebible_index.object_store import StoreCredentials
 from casebible_index.investigation.container_move import CaseVaultStore
 from propria_containerkit.workspace import digest_id, utcnow
-from server.studio.vault_cell import select
+from server.studio.vault_cell import publish_metadata, select
 from server.studio.vault_tree import check_tree
 from propria_containerkit.metadata_paths import CELL_METADATA, PACKAGE_METADATA
 from server.studio.vault_manifest import publish_manifest
@@ -219,7 +219,16 @@ async def stage(args, vault, client):
                 await asyncio.to_thread(check_tree, vault.library, (await vault.api())["head_commit_id"], [pin])
                 result = {"commit": src["version"], "sha256": checksum, "size": size}
             else:
-                result = await copy_verified(vault, store, src, target, checksum_reader=verify)
+                if args.package is None and not operation:
+                    async def revalidate_metadata():
+                        fresh = await inventory(False)
+                        if any(fresh[k] != data[k] for k in (
+                                "cell", "home", "membership_revision", "membership_revision_id",
+                                "membership_digest", "package_ids")) or not await current(store, src):
+                            raise ValueError("Cell membership or metadata source changed")
+                    result = await publish_metadata(vault, store, src, target, data, revalidate_metadata)
+                else:
+                    result = await copy_verified(vault, store, src, target, checksum_reader=verify)
                 if not await current(store, src):
                     raise ValueError("Source changed during transfer")
             print(op, 'verification seconds', round(monotonic() - started, 3), flush=True)
@@ -244,7 +253,10 @@ async def stage(args, vault, client):
 
     if args.concurrency < 1:
         raise ValueError("A positive concurrency is required")
-    await asyncio.gather(*(consume() for _ in range(args.concurrency)))
+    # Cell metadata is one derived projection. Publish its members serially
+    # (manifest last) so each replacement observes the last verified head.
+    lanes = 1 if args.package is None and not operation else args.concurrency
+    await asyncio.gather(*(consume() for _ in range(lanes)))
     if errors:
         raise ExceptionGroup("Package transfer failed", errors)
     final = await inventory()
