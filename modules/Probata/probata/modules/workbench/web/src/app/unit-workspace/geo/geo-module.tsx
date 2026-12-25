@@ -33,6 +33,9 @@ import {
   useGeoPart,
   useGeoQuery,
   useGeoSources,
+  useGeoSourceCatalog,
+  GEO_LEDGER_CONTRACT,
+  isGeoLedgerSummary,
   useGeoSummary,
   useGeoWindow,
   type GeoActivity,
@@ -874,9 +877,12 @@ function MapView({
             <option value="stadia-bright" disabled={!stadiaKey}>
               Detailed (Stadia)
             </option>
-            {googleTilesKey && GOOGLE_BASEMAPS.map(([id, label]) => (
-              <option key={id} value={id}>{label}</option>
-            ))}
+            {googleTilesKey &&
+              GOOGLE_BASEMAPS.map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
         {drawn ? (
@@ -1068,6 +1074,85 @@ function TableDay({
 }
 
 export function GeoModule() {
+  const catalog = useGeoSourceCatalog();
+  if (catalog.isPending)
+    return <SummaryState title="Reading geo data.">Listing the loaded location exports.</SummaryState>;
+  if (catalog.error)
+    return (
+      <SummaryState title="Geo database unavailable" error>
+        {geoErrorText(catalog.error)}
+      </SummaryState>
+    );
+  if (catalog.data?.contract === GEO_LEDGER_CONTRACT) return <RebuiltGeoSources />;
+  return <LegacyGeoModule />;
+}
+
+function RebuiltGeoSources() {
+  const { view, set } = useGeoView();
+  const sources = useGeoSources();
+  const selected = sources.data?.find((item) => item.sha256 === view.source) ?? sources.data?.[0];
+  const summary = useGeoSummary(selected?.sha256 ?? "");
+  const facts = summary.data;
+  return (
+    <div className="pw-summary">
+      <div className="pw-geo-row pw-geo-toolbar">
+        <strong>Recorded GPS sources</strong>
+        <label>
+          Export{" "}
+          <select
+            value={selected?.sha256 ?? ""}
+            onChange={(event) => set({ source: event.target.value }, { push: true })}
+            disabled={!sources.data?.length}
+          >
+            {!sources.data?.length && <option value="">No recorded exports</option>}
+            {sources.data?.map((item) => (
+              <option key={item.sha256} value={item.sha256}>
+                Google Timeline · {item.sha256.slice(0, 12)}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      {!selected ? (
+        <SummaryState title="No geo export loaded">The current ledger contains no registered source.</SummaryState>
+      ) : summary.isPending ? (
+        <SummaryState title="Reading recorded data.">Counting source-bound rows.</SummaryState>
+      ) : summary.error ? (
+        <SummaryState title="Source summary unavailable" error>
+          {geoErrorText(summary.error)}
+        </SummaryState>
+      ) : isGeoLedgerSummary(facts) ? (
+        <SummaryFields
+          fields={[
+            ["Source SHA-256", selected.sha256],
+            ["Original locator", selected.locator ?? "Unavailable"],
+            ["Original bytes", selected.size_bytes?.toLocaleString() ?? "Unavailable"],
+            [
+              "Recorded time range (ET)",
+              facts.first_et && facts.last_et ? `${facts.first_et} – ${facts.last_et}` : "Unavailable",
+            ],
+            ["Semantic segments", facts.segment_count.toLocaleString()],
+            ["Original path-point occurrences", facts.points.toLocaleString()],
+            ["Recorded paths", facts.paths.toLocaleString()],
+            ["Recorded visits", facts.recorded_visits.toLocaleString()],
+            ["Recorded activities", facts.activities.toLocaleString()],
+            ["Timeline memories", facts.timeline_memories.toLocaleString()],
+          ]}
+        />
+      ) : (
+        <SummaryState title="Source contract mismatch" error>
+          The current summary did not identify the Google Timeline ledger.
+        </SummaryState>
+      )}
+      <SummaryState title="Recorded sources only" unavailable>
+        Map, event browsing, verified locations, review, annotations and reports have not yet been rebuilt for this
+        ledger. No retired database is queried.
+      </SummaryState>
+    </div>
+  );
+}
+
+function LegacyGeoModule() {
   const { view, set } = useGeoView();
   const [saved, setSaved] = useState<(GeoCorrectionNotice & { source: string }) | null>(null);
   const sources = useGeoSources();
@@ -1080,7 +1165,10 @@ export function GeoModule() {
     }
   }, [view.tab]);
   const summary = useGeoSummary(source);
-  const targetScope = summary.data ? initialWindowScope(summary.data.first_et, summary.data.last_et) : null;
+  const targetScope =
+    summary.data?.first_et && summary.data.last_et
+      ? initialWindowScope(summary.data.first_et, summary.data.last_et)
+      : null;
   const cache = useQueryClient();
   const onSaved = useCallback(
     (revision: number, notice?: GeoCorrectionNotice) => {
@@ -1157,7 +1245,7 @@ function GeoModuleContent({ waiting }: { waiting: boolean }) {
   const monthly = useGeoPart<GeoMonthly>(sha, "monthly", !waiting);
   const flags = useGeoFlags(!waiting);
   const savedNotes = useNotes(sha, tab === "flagged", view, set);
-  const s = summary.data;
+  const s = isGeoLedgerSummary(summary.data) ? undefined : summary.data;
   const source = sources.data?.find((x) => x.sha256 === sha);
   const first = s?.first_et.slice(0, 10) ?? sourceDay(source?.first_start);
   const last = s?.last_et.slice(0, 10) ?? sourceDay(source?.last_end);

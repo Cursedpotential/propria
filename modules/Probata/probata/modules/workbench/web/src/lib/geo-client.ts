@@ -72,7 +72,13 @@ export function geoPlaceLabel(value: unknown): string {
   const label = applied && typeof applied === "object" && "label" in applied ? applied.label : undefined;
   return String(label || row?.google_place_name || row?.google_place || row?.place_name || row?.address || "");
 }
+export const GEO_LEDGER_CONTRACT = "google-timeline-ledger/1" as const;
 export interface GeoSource {
+  contract?: typeof GEO_LEDGER_CONTRACT;
+  locator?: string;
+  size_bytes?: number;
+  expected?: Record<string, number>;
+
   id: string;
   sha256: string;
   subject?: string | null;
@@ -84,6 +90,8 @@ export interface GeoSource {
   loaded_at?: string;
 }
 export interface GeoSummary {
+  contract?: never;
+
   source: string;
   subject?: string | null;
   first_et: string;
@@ -102,6 +110,40 @@ export interface GeoSummary {
   visit_method: string;
   loaded_at?: string;
 }
+export interface GeoLedgerSummary {
+  contract: typeof GEO_LEDGER_CONTRACT;
+  source: string;
+  source_sha256: string;
+  first_utc: string | null;
+  last_utc: string | null;
+  first_et: string | null;
+  last_et: string | null;
+  timezone: string;
+  segment_count: number;
+  points: number;
+  paths: number;
+  recorded_visits: number;
+  activities: number;
+  timeline_memories: number;
+  event_counts: Record<string, number>;
+}
+export function isGeoLedgerSummary(s: GeoSummary | GeoLedgerSummary | undefined): s is GeoLedgerSummary {
+  return s?.contract === GEO_LEDGER_CONTRACT;
+}
+
+type GeoSourceCatalog = { contract?: typeof GEO_LEDGER_CONTRACT; items: GeoSource[] };
+export function decodeGeoSourceCatalog(result: GeoSource[] | GeoSourceCatalog): GeoSourceCatalog {
+  if (Array.isArray(result)) return { items: result };
+  if (
+    result?.contract !== GEO_LEDGER_CONTRACT ||
+    !Array.isArray(result.items) ||
+    result.items.some((item) => item.contract !== GEO_LEDGER_CONTRACT)
+  ) {
+    throw new Error("Geo source catalog did not identify the current ledger contract.");
+  }
+  return result;
+}
+
 export interface GeoWindow<T> {
   rows: T[];
   total_in_window: number;
@@ -311,20 +353,29 @@ export const geoKeys = {
   homes: ["geo", "homes"] as const,
 };
 
-/** Loaded geo exports. */
-export function useGeoSources() {
-  return useQuery({
+function geoSourceOptions() {
+  return {
     queryKey: geoKeys.sources,
-    queryFn: ({ signal }) => geoGet<GeoSource[]>("/sources", signal),
+    queryFn: async ({ signal }: { signal: AbortSignal }): Promise<GeoSourceCatalog> => {
+      const result = await geoGet<GeoSource[] | GeoSourceCatalog>("/sources", signal);
+      return decodeGeoSourceCatalog(result);
+    },
     staleTime: 60_000,
-    retry: false,
-  });
+    retry: false as const,
+  };
+}
+export function useGeoSourceCatalog() {
+  return useQuery(geoSourceOptions());
+}
+/** Loaded geo exports, compatible with the historical array response. */
+export function useGeoSources() {
+  return useQuery({ ...geoSourceOptions(), select: (catalog) => catalog.items });
 }
 /** Card summary for one export; disabled until a source is known. */
 export function useGeoSummary(sha: string) {
   return useQuery({
     queryKey: geoKeys.summary(sha),
-    queryFn: ({ signal }) => geoGet<GeoSummary>(`/sources/${sha}/summary`, signal),
+    queryFn: ({ signal }) => geoGet<GeoSummary | GeoLedgerSummary>(`/sources/${sha}/summary`, signal),
     enabled: !!sha,
     staleTime: 60_000,
     retry: false,

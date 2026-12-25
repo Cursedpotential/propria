@@ -783,6 +783,15 @@ def read_options(options: dict[str, Any]) -> dict[str, Any]:
 def register_geo(app: FastAPI) -> None:
     """Add the /api/geo routes to the Platform API. Register before the Workbench SPA catch-all."""
 
+    from server.geo.rebuild import register_rebuilt_geo
+
+    read_contract = (os.environ.get("PROPRIA_GEO_READ_CONTRACT") or "").strip()
+    register_rebuilt_geo(app, read_contract)
+
+
+def register_legacy_geo(app: FastAPI) -> None:
+    """Retained migration reference; the retired data paths are not registered by Workbench."""
+
     from server.geo.read_context import install_location_basis
     from server.geo.annotations import register_annotation_routes
     from server.geo.stalls import register_stall_routes

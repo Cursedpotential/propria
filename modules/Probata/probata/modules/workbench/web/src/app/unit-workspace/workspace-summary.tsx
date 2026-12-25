@@ -35,7 +35,7 @@ import { readWorkspaceChunks } from "./chunk-data";
 import { ContainerSummary } from "./container-summary";
 import { ChunkDecision } from "@/components/review/chunk-decision";
 import { RetainedContainerContext, RETAINED_CONTEXT_SECTIONS } from "./retained-context";
-import { geoErrorText, useGeoSources, useGeoSummary } from "@/lib/geo-client";
+import { geoErrorText, GEO_LEDGER_CONTRACT, isGeoLedgerSummary, useGeoSources, useGeoSummary } from "@/lib/geo-client";
 import { AnalysisClaimsSummary, AnalysisTimelineSummary } from "./analysis-timeline";
 import type { WorkspaceNativeLocation, WorkspaceSection } from "./workspace-state";
 
@@ -614,6 +614,34 @@ function GeoSummary() {
       </SummaryState>
     );
   const s = summary.data;
+  if (sources.data?.[0]?.contract === GEO_LEDGER_CONTRACT && !isGeoLedgerSummary(s))
+    return (
+      <SummaryState title="Source contract mismatch" error>
+        The current summary did not identify the Google Timeline ledger.
+      </SummaryState>
+    );
+  if (isGeoLedgerSummary(s))
+    return (
+      <div className="pw-summary">
+        <Tiles
+          label="Recorded Geo metrics"
+          tiles={[
+            { value: s.points.toLocaleString(), label: "Original fixes" },
+            { value: s.paths.toLocaleString(), label: "Recorded paths" },
+            { value: s.recorded_visits.toLocaleString(), label: "Recorded visits" },
+          ]}
+        />
+        <SummaryFields
+          fields={[
+            ["Source", "Google Timeline ledger"],
+            ["Range (ET)", s.first_et && s.last_et ? `${s.first_et.slice(0, 10)} - ${s.last_et.slice(0, 10)}` : DASH],
+            ["Segments", s.segment_count.toLocaleString()],
+            ["Activities", s.activities.toLocaleString()],
+            ["Legacy review", "Not rebuilt"],
+          ]}
+        />
+      </div>
+    );
   return (
     <div className="pw-summary">
       <Tiles
