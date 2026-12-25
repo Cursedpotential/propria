@@ -22,7 +22,8 @@ function recordKey(id: string): string {
 }
 
 export function normalizedMessageRecordHref(id: string): string {
-  return `/v1/sms/tables/message/records/${recordKey(id)}`;
+  const table = id.startsWith("katrina_message:") ? "katrina_message" : "message";
+  return `/v1/sms/tables/${table}/records/${recordKey(id)}`;
 }
 
 export function messageCitation(table: string, row: Message) {
@@ -37,7 +38,7 @@ export function messageCitation(table: string, row: Message) {
     message_excerpt: row.body?.slice(0, 1000) ?? "",
     excerpt_truncated: (row.body?.length || 0) > 1000,
     exact_record_url:
-      table === "message"
+      table === "message" || table === "katrina_message"
         ? normalizedMessageRecordHref(row.id)
         : `/v1/sms/tables/${encodeURIComponent(table)}/raw-records/${key}`,
     original_raw_url: row.source?.raw_href,

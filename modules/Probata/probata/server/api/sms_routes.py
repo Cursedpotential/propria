@@ -50,6 +50,11 @@ NAMES = json.loads((Path(__file__).resolve().parents[2] / "modules" / "engine" /
 RAW_TABLE = NAMES["raw_table"]
 RAW_TABLES = {RAW_TABLE, *NAMES["holder_raw_tables"].values()}
 NORMALIZED_MESSAGE_TABLE = "message"
+KATRINA_NORMALIZED_TABLE = "katrina_message"
+NORMALIZED_SOURCES = {
+    NORMALIZED_MESSAGE_TABLE: ("thread", "message_body"),
+    KATRINA_NORMALIZED_TABLE: ("katrina_thread", "katrina_message_body"),
+}
 EXPORT_MESSAGE_TABLES = {
     "imessage_raw": "iMessage",
     "google_voice_raw": "Google Voice",
@@ -61,6 +66,7 @@ MESSAGE_TABLES = {
     **{table: (f"{holder.capitalize()}'s SMS", "raw") for holder, table in NAMES["holder_raw_tables"].items()},
     **{table: (label, "raw") for table, label in EXPORT_MESSAGE_TABLES.items()},
     NORMALIZED_MESSAGE_TABLE: ("Normalized messages", "normalized"),
+    KATRINA_NORMALIZED_TABLE: ("Katrina Device (Normalized)", "normalized"),
 }
 RAW_MESSAGE_COLUMNS = (
     "id, date, <int>date AS date_sort, body, type, msg_box, element, address, addrs, "
@@ -103,6 +109,21 @@ NORMALIZED_TIMELINE_COLUMNS = (
     "raw.source_b2_address ?? type::record('run', raw.run).source_b2_address AS source_location, "
     "raw.source_b2_version_id ?? type::record('run', raw.run).source_b2_version_id AS source_version"
 )
+
+
+def _normalized_columns(table: str) -> str:
+    if table == KATRINA_NORMALIZED_TABLE:
+        return (NORMALIZED_TIMELINE_COLUMNS
+                .replace("sender.name ?? sender.canonical_name ?? sender.normalized_value ?? type::string(sender) AS sender",
+                         "(IF sender = NONE { NONE } ELSE { sender.name ?? sender.canonical_name ?? sender.normalized_value ?? type::string(sender) }) AS sender")
+                .replace("type::record('run', raw.run).cell_id AS cell_id", "source_cell AS cell_id")
+                .replace("type::record('run', raw.run).source_file_name AS source_name", "source_run.source_file_name AS source_name")
+                .replace("raw.source_b2_address ?? type::record('run', raw.run).source_b2_address AS source_location", "raw.source_b2_address ?? source_run.source_b2_address AS source_location")
+                .replace("raw.source_b2_version_id ?? type::record('run', raw.run).source_b2_version_id AS source_version", "source_version")
+                + ", source_kind, source_time_status, source_time, screenshot, "
+                "(direction = 'received' AND sender = source_holder AND recipients CONTAINSNOT source_holder) "
+                "AS holder_direction_uncertain")
+    return NORMALIZED_TIMELINE_COLUMNS
 EXPORT_MESSAGE_COLUMNS = (
     "id, date, date_local, date_sort, body, type, element, thread_key AS address, "
     "sender, sender_name, sender_number, contact_name, direction, platform, device_name, device_line, "
@@ -178,7 +199,7 @@ def _message_table(table: str) -> bool:
     """Allow only registered message tables and return whether the layout is normalized."""
     if table not in MESSAGE_TABLES:
         raise HTTPException(404, "Message table not found")
-    return table == NORMALIZED_MESSAGE_TABLE
+    return table in NORMALIZED_SOURCES
 
 
 def _nanp_e164(value: str) -> str | None:
@@ -598,13 +619,13 @@ def _message_item(table: str, address: str, row: dict[str, Any], *, normalized: 
     return {"type": "message", "message": message}
 
 
-def _timeline_continuation(cursor: str) -> str:
+def _timeline_continuation(cursor: str, table: str = NORMALIZED_MESSAGE_TABLE) -> str:
     try:
         payload = base64.urlsafe_b64decode(cursor + "=" * (-len(cursor) % 4))
         date, record = json.loads(payload)
         if not isinstance(date, str) or datetime.fromisoformat(date).utcoffset() is None:
             raise ValueError
-        if not isinstance(record, str) or not record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+        if not isinstance(record, str) or not record.startswith(f"{table}:"):
             raise ValueError
     except (TypeError, ValueError):
         raise HTTPException(422, "Invalid message timeline cursor") from None
@@ -713,7 +734,7 @@ async def _search_backend(table: str, q: str, mode: SearchMode) -> str | None:
         return "bm25"
     # CONCURRENTLY adds the definition before its build is ready. Do not
     # switch to MATCHES until the actual configured database confirms readiness.
-    names = ["message_body"] if table == NORMALIZED_MESSAGE_TABLE else [f"{table}_body_fts"]
+    names = [NORMALIZED_SOURCES[table][1]] if table in NORMALIZED_SOURCES else [f"{table}_body_fts"]
     if table in RAW_TABLES:
         names.append(f"{table}_parts_fts")
     fallback = "fuzzy" if mode == "fuzzy" else "literal_fallback"
@@ -754,7 +775,7 @@ def _message_filters(table: str, start: datetime | None, end: datetime | None, q
     for bound, op in ((start, ">="), (end, "<")):
         if bound is None:
             continue
-        if table == NORMALIZED_MESSAGE_TABLE:
+        if table in NORMALIZED_SOURCES:
             filters.append(f"date {op} <datetime>{json.dumps(bound.astimezone(UTC).isoformat())}")
         else:
             field = "date_sort" if table in EXPORT_MESSAGE_TABLES else "<int>date"
@@ -820,7 +841,7 @@ async def _workspace_facets(table: str, dimension: str, q: str, limit: int, addr
     scope = []
     variables = {"facet_limit": limit + 1, "facet_search": q.strip().lower()}
     if address:
-        if normalized and not address.startswith("thread:"):
+        if normalized and not address.startswith(f"{NORMALIZED_SOURCES[table][0]}:"):
             raise HTTPException(404, "Conversation not found")
         if normalized:
             scope.append("thread = type::record($facet_address)")
@@ -880,7 +901,7 @@ async def _workspace_facets(table: str, dimension: str, q: str, limit: int, addr
 
 def _workspace_filters(table: str, contact: str, platform: str, device: str, direction: str) -> list[str]:
     """Filters run against the saved collection before paging, never on a loaded page."""
-    normalized = table == NORMALIZED_MESSAGE_TABLE
+    normalized = table in NORMALIZED_SOURCES
     native_export = table in EXPORT_MESSAGE_TABLES
     filters = []
     def contains(field: str, value: str) -> str:
@@ -920,10 +941,10 @@ def _workspace_sort(sort: str, date: str) -> str:
     raise HTTPException(422, "Sort by date ascending or descending.")
 
 
-def _timeline_items(rows: list[dict]) -> list[dict]:
+def _timeline_items(rows: list[dict], table: str = NORMALIZED_MESSAGE_TABLE) -> list[dict]:
     items = []
     for row in rows:
-        message = _message_item(NORMALIZED_MESSAGE_TABLE, "", row, normalized=True)["message"]
+        message = _message_item(table, "", row, normalized=True)["message"]
         message.update(thread=row.get("thread"), recipients=row.get("recipients") or [],
                        recipient_ids=row.get("recipient_ids") or [], sender_id=row.get("sender_id"),
                        platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
@@ -938,10 +959,14 @@ def _timeline_items(rows: list[dict]) -> list[dict]:
             field: row[f"source_{field}"] for field in ("name", "location", "version", "member", "position", "record")
             if row.get(f"source_{field}") is not None
         }
+        if table == KATRINA_NORMALIZED_TABLE:
+            message["source"].update({"cell_id": row.get("cell_id"), "kind": row.get("source_kind")})
+            message.update(source_time_status=row.get("source_time_status"), source_time=row.get("source_time"),
+                           screenshot=row.get("screenshot"), holder_direction_uncertain=row.get("holder_direction_uncertain"))
         raw_id = message["source"].get("record")
         if isinstance(raw_id, str) and ":" in raw_id:
             raw_table = raw_id.split(":", 1)[0]
-            if raw_table in MESSAGE_TABLES and raw_table != NORMALIZED_MESSAGE_TABLE:
+            if raw_table in MESSAGE_TABLES and raw_table not in NORMALIZED_SOURCES:
                 raw_key = base64.urlsafe_b64encode(raw_id.encode()).decode().rstrip("=")
                 message["source"]["raw_href"] = f"/v1/sms/tables/{raw_table}/raw-records/{raw_key}"
                 href = _raw_source_href(raw_table, raw_key, message["source"])
@@ -953,8 +978,11 @@ def _timeline_items(rows: list[dict]) -> list[dict]:
 
 async def message_context(anchor: str, radius: int, *, revision: str | None = None) -> list[dict]:
     """Resolve both sides using the reader's exact (date, id) order."""
-    if not anchor.startswith("message:") or not 1 <= radius <= 10:
+    table = anchor.split(":", 1)[0]
+    if table not in NORMALIZED_SOURCES or not anchor.startswith(f"{table}:") or not 1 <= radius <= 10:
         raise HTTPException(422, "Expected a message anchor and a valid radius")
+    if revision is not None and table != NORMALIZED_MESSAGE_TABLE:
+        raise HTTPException(422, "Revision-pinned analysis is not enabled for this message source")
     predicate = ""
     if revision is not None:
         from server.analysis.message_revisions import MESSAGE_PIN
@@ -963,9 +991,9 @@ async def message_context(anchor: str, radius: int, *, revision: str | None = No
     query = f"""
 LET $hit = SELECT * FROM ONLY type::record($anchor){predicate};
 IF $hit = NONE OR $hit.thread = NONE {{ RETURN '[]'; }};
-LET $before = SELECT id, date FROM message WHERE thread = $hit.thread AND (date < $hit.date OR (date = $hit.date AND id < $hit.id)) ORDER BY date DESC, id DESC LIMIT $radius;
-LET $after = SELECT id, date FROM message WHERE thread = $hit.thread AND (date > $hit.date OR (date = $hit.date AND id > $hit.id)) ORDER BY date, id LIMIT $radius;
-RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::concat($before.id, [$hit.id], $after.id) ORDER BY date, id));
+ LET $before = SELECT id, date FROM {table} WHERE thread = $hit.thread AND (date < $hit.date OR (date = $hit.date AND id < $hit.id)) ORDER BY date DESC, id DESC LIMIT $radius;
+ LET $after = SELECT id, date FROM {table} WHERE thread = $hit.thread AND (date > $hit.date OR (date = $hit.date AND id > $hit.id)) ORDER BY date, id LIMIT $radius;
+ RETURN encoding::json::encode((SELECT {_normalized_columns(table)} FROM array::concat($before.id, [$hit.id], $after.id) ORDER BY date, id));
 """
     result = await query_sdk_async(query, config=_analysis_config(),
                                    variables={"anchor": anchor, "radius": radius, "revision": revision})
@@ -974,12 +1002,12 @@ RETURN encoding::json::encode((SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM array::
     if not hit or not hit.get("thread") or any(r.get("thread") != hit["thread"] for r in rows):
         detail = "Message revision changed or its thread is unavailable" if revision is not None else "Exact message context unavailable"
         raise HTTPException(409 if revision is not None else 404, detail)
-    return _timeline_items(rows)
+    return _timeline_items(rows, table)
 
 
 def _single_scan_page(table: str, columns: str, selection: str, order: str, offset: int, limit: int) -> str:
     """Reuse one ordered matching-ID scan for its exact total and bounded page."""
-    date = ("date" if table == NORMALIZED_MESSAGE_TABLE else "date_sort" if table in EXPORT_MESSAGE_TABLES
+    date = ("date" if table in NORMALIZED_SOURCES else "date_sort" if table in EXPORT_MESSAGE_TABLES
             else "<int>date AS date_sort")
     # Explicit half-open range avoids array::slice's version-dependent numeric
     # third-argument interpretation; the exact offset, limit and count agree.
@@ -991,41 +1019,47 @@ def _single_scan_page(table: str, columns: str, selection: str, order: str, offs
 
 
 async def _message_timeline(cursor: str | None, limit: int, *, filters: list[str], offset: int | None,
-                            sort: str = "asc", score: str | None = None, fuzzy: bool = False) -> dict[str, Any]:
+                             sort: str = "asc", score: str | None = None, fuzzy: bool = False,
+                             table: str = NORMALIZED_MESSAGE_TABLE) -> dict[str, Any]:
+    if table not in NORMALIZED_SOURCES:
+        raise HTTPException(404, "Normalized message table not found")
+    columns = _normalized_columns(table)
     order = _search_order(sort, "date", score)
-    selection = _timeline_continuation(cursor) if cursor else ""
+    selection = _timeline_continuation(cursor, table) if cursor else ""
     # Sort the small record projection before resolving its linked source and device fields.
     if filters:
         selection = "WHERE " + " AND ".join(filters)
-    numbered = offset is not None or bool(filters)
+    numbered = offset is not None or bool(filters) or (table == KATRINA_NORMALIZED_TABLE and cursor is None)
     # The standard full timeline uses a typed, server-side Surqlize page of
     # record IDs. Filtered/cursor views retain the existing indexed SQL
     # predicates; both paths use the official JavaScript SDK connection.
     sdk_window = None
     if fuzzy:
-        statements = [_single_scan_page(NORMALIZED_MESSAGE_TABLE, NORMALIZED_TIMELINE_COLUMNS,
+        statements = [_single_scan_page(table, columns,
                                         selection, order, offset or 0, limit + 1)]
     elif sort == "relevance":
         # The score is meaningful only in the query whose MATCHES predicate
         # produced it. Keep that projection and a stable date/id tie-break.
-        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS}, {score} AS lexical_score "
-                      f"FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0};"]
+        statements = [f"SELECT {columns}, {score} AS lexical_score "
+                      f"FROM {table} {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0};"]
     elif not selection:
         sdk_window = {"offset": offset or 0, "limit": limit + 1, "descending": sort in ("desc", "date_desc")}
+        if table != NORMALIZED_MESSAGE_TABLE:
+            sdk_window["table"] = table
         source = "$sdk_window_ids"
-        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
+        statements = [f"SELECT {columns} FROM {source} ORDER BY {order};"]
     else:
-        source = f"(SELECT id, date FROM message {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id"
-        statements = [f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM {source} ORDER BY {order};"]
+        source = f"(SELECT id, date FROM {table} {selection} ORDER BY {order} LIMIT {limit + 1} START {offset or 0}).id"
+        statements = [f"SELECT {columns} FROM {source} ORDER BY {order};"]
     if numbered and not fuzzy:
-        statements.append(f"SELECT VALUE count() FROM message {selection} GROUP ALL;")
+        statements.append(f"SELECT VALUE count() FROM {table} {selection} GROUP ALL;")
     rows, *counts = await _message_sql(*statements, window=sdk_window, packed_page=fuzzy)
     next_cursor = None
     if len(rows) > limit:
         boundary = rows[limit - 1]
         payload = json.dumps([boundary["date"], boundary["id"]], ensure_ascii=False).encode()
         next_cursor = base64.urlsafe_b64encode(payload).decode().rstrip("=")
-    items = _timeline_items(rows[:limit])
+    items = _timeline_items(rows[:limit], table)
     if items:
         marks = await _message_notes([m["id"] for m in items])
         for message in items:
@@ -1699,9 +1733,11 @@ def register_sms_routes(app: FastAPI) -> None:
         normalized = _message_table(table)
         if normalized:
             rows, threads = await _sql(
-                "SELECT thread, count() AS message_count, math::max(time::unix(date)) AS last_date "
-                "FROM message GROUP BY thread ORDER BY last_date DESC;",
-                "SELECT id, conversation_key, counterparts.name AS names FROM thread;",
+                "SELECT thread, count() AS message_count, "
+                + ("math::max(IF date = NONE { NONE } ELSE { time::unix(date) }) AS last_date "
+                   if table == KATRINA_NORMALIZED_TABLE else "math::max(time::unix(date)) AS last_date ")
+                + f"FROM {table} WHERE thread != NONE GROUP BY thread ORDER BY last_date DESC;",
+                f"SELECT id, conversation_key, counterparts.name AS names FROM {NORMALIZED_SOURCES[table][0]};",
             )
             by_id = {thread["id"]: thread for thread in threads}
         else:
@@ -1746,11 +1782,11 @@ def register_sms_routes(app: FastAPI) -> None:
         search = {"search_backend": backend} if backend else {}
         filters = [*_message_filters(table, start, end, q, mode, indexed=backend in ("bm25", "fuzzy_indexed")), *_workspace_filters(table, contact, platform, device, direction)]
         if normalized:
-            if not address.startswith("thread:"):
+            if not address.startswith(f"{NORMALIZED_SOURCES[table][0]}:"):
                 raise HTTPException(404, "Conversation not found")
             page = await _message_timeline(None, limit, filters=[f"thread = type::record({key})", *filters],
                                            offset=offset, sort=sort, score=score,
-                                           fuzzy=backend in ("fuzzy", "fuzzy_indexed"))
+                                            fuzzy=backend in ("fuzzy", "fuzzy_indexed"), table=table)
             return {"total": page["total"], "items": [{"type": "message", "message": item} for item in page["items"]], **search}
         columns = EXPORT_MESSAGE_COLUMNS if table in EXPORT_MESSAGE_TABLES else RAW_MESSAGE_COLUMNS
         order = _search_order(sort, "date_sort", score)
@@ -1792,7 +1828,7 @@ def register_sms_routes(app: FastAPI) -> None:
         if normalized:
             page = await _message_timeline(cursor, limit, filters=filters,
                                            offset=offset if sort not in ("desc", "date_desc") else offset or 0,
-                                           sort=sort, score=score, fuzzy=backend in ("fuzzy", "fuzzy_indexed"))
+                                            sort=sort, score=score, fuzzy=backend in ("fuzzy", "fuzzy_indexed"), table=table)
             return page | search
         if offset is None and (start is None or end is None):
             raise HTTPException(422, "Use both time bounds for a RAW window or explicitly request a numbered page.")
@@ -1817,18 +1853,20 @@ def register_sms_routes(app: FastAPI) -> None:
         return {"items": items, "next_offset": offset + limit if len(rows) > limit else None,
                 **({"total": counts[0][0] if counts[0] else 0} if numbered else {}), **search}
 
-    @app.get("/v1/sms/tables/message/records/{record_key}", tags=["sms"], summary="Read the exact normalized SMS record")
-    async def message_table_record(record_key: str) -> dict:
+    @app.get("/v1/sms/tables/{table}/records/{record_key}", tags=["sms"], summary="Read the exact normalized SMS record")
+    async def message_table_record(table: str, record_key: str) -> dict:
+        if table not in NORMALIZED_SOURCES:
+            raise HTTPException(404, "Message not found")
         if len(record_key) > 1024 or not re.fullmatch(r"[A-Za-z0-9_-]+", record_key):
             raise HTTPException(404, "Message not found")
         try:
             record = base64.urlsafe_b64decode(record_key + "=" * (-len(record_key) % 4)).decode()
         except ValueError:
             raise HTTPException(404, "Message not found") from None
-        if not record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+        if not record.startswith(f"{table}:"):
             raise HTTPException(404, "Message not found")
         page = await _message_timeline(
-            None, 1, filters=[f"id = type::record({json.dumps(record, ensure_ascii=False)})"], offset=None)
+            None, 1, filters=[f"id = type::record({json.dumps(record, ensure_ascii=False)})"], offset=None, table=table)
         if not page["items"] or page["items"][0]["id"] != record:
             raise HTTPException(404, "Message not found")
         return page["items"][0]

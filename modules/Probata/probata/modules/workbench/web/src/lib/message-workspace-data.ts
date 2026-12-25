@@ -56,6 +56,10 @@ export interface Message {
   attachments?: MessageAttachment[];
   annotation?: MessageAnnotation;
   lexical_score?: number;
+  source_time_status?: string | null;
+  source_time?: unknown;
+  screenshot?: unknown;
+  holder_direction_uncertain?: boolean;
   source?: {
     record?: string;
     name?: string;
@@ -65,6 +69,8 @@ export interface Message {
     position?: number;
     href?: string;
     raw_href?: string;
+    cell_id?: string | null;
+    kind?: string | null;
   };
 }
 export type MessageSearchMode = "standard" | "literal" | "fuzzy";

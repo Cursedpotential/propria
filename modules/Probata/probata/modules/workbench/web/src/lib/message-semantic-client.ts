@@ -75,6 +75,9 @@ export function buildSemanticMessageRequest(
     );
   }
   const selected = allMessages ? table || scope.table : scope.table;
+  if (selected === "katrina_message") {
+    throw new Error("Semantic search is not enabled for Katrina Device (Normalized). Use the text filters instead.");
+  }
   const source = rawTable(selected);
   if (!source && selected !== "message") throw new Error("Choose a registered semantic message source.");
   const selectedThread = allMessages ? thread : scope.address;

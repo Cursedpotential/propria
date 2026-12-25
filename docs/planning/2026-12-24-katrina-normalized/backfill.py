@@ -48,7 +48,10 @@ LET $native=(SELECT VALUE raw FROM katrina_message WHERE source_kind='native_sms
 LET $exact=(SELECT VALUE count() FROM katrina_message WHERE source_kind='native_sms' AND raw.run=record::id(source_run) AND source_run.source_b2_version_id=source_version AND source_run.cell_id=source_cell GROUP ALL)[0];
 LET $unknown=(SELECT VALUE count() FROM katrina_message WHERE device=NONE AND device_revision=NONE GROUP ALL)[0];
 LET $direction=(SELECT VALUE count() FROM katrina_message WHERE (direction='sent' AND sender=source_holder) OR (direction='received' AND recipients CONTAINS source_holder) GROUP ALL)[0];
-RETURN encoding::json::encode({raw_count:array::len($raw),native_count:array::len($native),unique_native:array::len(array::distinct($native)),missing_or_extra:array::len(array::difference($raw,$native)),pin_exact:$exact,device_unknown:$unknown,direction_holder_consistent:$direction,threads:(SELECT VALUE count() FROM katrina_thread GROUP ALL)[0],unified:(SELECT VALUE count() FROM message GROUP ALL)[0]});
+LET $native_direction=(SELECT VALUE count() FROM katrina_message WHERE direction=fn::sbr_direction(IF raw.element='mms' {raw.msg_box} ELSE {raw.type}) GROUP ALL)[0];
+LET $exceptions=SELECT *,fn::raw_to_message(raw,own_lines,source_holder,device) AS native FROM katrina_message WHERE NOT ((direction='sent' AND sender=source_holder) OR (direction='received' AND recipients CONTAINS source_holder));
+LET $canonical_exceptions=array::len($exceptions.filter(|$r| $r.direction=$r.native.direction AND $r.sender=$r.native.sender AND $r.recipients=$r.native.recipients));
+RETURN encoding::json::encode({raw_count:array::len($raw),native_count:array::len($native),unique_native:array::len(array::distinct($native)),missing_or_extra:array::len(array::difference($raw,$native)),pin_exact:$exact,device_unknown:$unknown,direction_holder_consistent:$direction,native_direction_exact:$native_direction,canonical_exceptions:$canonical_exceptions,threads:(SELECT VALUE count() FROM katrina_thread GROUP ALL)[0],unified:(SELECT VALUE count() FROM message GROUP ALL)[0]});
 """
 
 
@@ -139,7 +142,8 @@ def main():
     save(directory/"verification.json",verification)
     assert verification["raw_count"]==verification["native_count"]==verification["unique_native"]==verification["pin_exact"]==args.expected_native
     assert verification["missing_or_extra"]==0 and verification["unified"]==args.expected_unified
-    assert verification["device_unknown"]==args.expected_native and verification["direction_holder_consistent"]==args.expected_native
+    assert verification["device_unknown"]==args.expected_native and verification["native_direction_exact"]==args.expected_native
+    assert verification["direction_holder_consistent"]+verification["canonical_exceptions"]==args.expected_native
     assert verification["threads"]==args.expected_threads and state["seen"]==args.expected_memberships
 
 if __name__=="__main__":

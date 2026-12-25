@@ -14,6 +14,7 @@ test("only exact bounded normalized selection is accepted, never silently droppi
   ids.push("message:c");
   assert.deepEqual(frozen.ids, ["message:a", "message:b"]);
   assert.match(humanPreviewScope([...groups, { table: "sms_raw", ids: ["sms_raw:x"] }]).reason, /raw-table/);
+  assert.match(humanPreviewScope([{ table: "katrina_message", ids: ["katrina_message:a", "katrina_message:b"] }]).reason, /not enabled for Katrina Device/);
   assert.match(
     humanPreviewScope([{ table: "message", ids: Array.from({ length: 33 }, (_, i) => `message:${i}`) }]).reason,
     /2–32/

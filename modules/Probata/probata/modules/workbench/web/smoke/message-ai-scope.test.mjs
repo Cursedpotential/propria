@@ -52,3 +52,12 @@ test("exact citation includes version and raw link, never substitutes normalized
   assert.equal(result.message_excerpt.length, 1000);
   assert.equal(result.excerpt_truncated, true);
 });
+
+test("separate normalized Katrina citation uses its own table and exact raw source", () => {
+  const result = messageCitation("katrina_message", {
+    id: "katrina_message:fixture",
+    source: { version: "v1", record: "katrina_sms_raw:fixture", raw_href: "/v1/sms/raw-fixture" },
+  });
+  assert.match(result.exact_record_url, /^\/v1\/sms\/tables\/katrina_message\/records\//);
+  assert.equal(result.original_source_record, "katrina_sms_raw:fixture");
+});

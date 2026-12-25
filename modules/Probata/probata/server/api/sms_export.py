@@ -45,14 +45,14 @@ from server.api.sms_routes import (
     EXPORT_MESSAGE_COLUMNS,
     EXPORT_MESSAGE_TABLES,
     MESSAGE_TABLES,
-    NORMALIZED_MESSAGE_TABLE,
-    NORMALIZED_TIMELINE_COLUMNS,
+    NORMALIZED_SOURCES,
     RAW_MESSAGE_COLUMNS,
     _message_filters,
     _message_item,
     _message_notes,
     _message_sql,
     _message_table,
+    _normalized_columns,
     _placement_service,
     _resolve_cell_original,
     _raw_conversation_names,
@@ -153,10 +153,10 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
         records = _record_list(body.ids, body.table)
         if normalized:
             rows, = await _message_sql(
-                f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
-                f"(SELECT id, date FROM message WHERE id IN {records} ORDER BY date, id).id ORDER BY date, id;"
+                f"SELECT {_normalized_columns(body.table)} FROM "
+                f"(SELECT id, date FROM {body.table} WHERE id IN {records} ORDER BY date, id).id ORDER BY date, id;"
             )
-            items = _timeline_items(rows)
+            items = _timeline_items(rows, body.table)
         else:
             rows, = await _message_sql(
                 f"SELECT {columns}, thread_key AS window_thread FROM {body.table} "
@@ -176,7 +176,7 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
                 continue
             seen_threads.add(canonical)
             if normalized:
-                if not thread_key.startswith("thread:"):
+                if not thread_key.startswith(f"{NORMALIZED_SOURCES[body.table][0]}:"):
                     raise HTTPException(404, "Conversation not found")
                 predicate = " AND ".join([f"thread = type::record({json.dumps(thread_key, ensure_ascii=False)})", *filters])
             else:
@@ -186,14 +186,14 @@ async def _selected_items(body: ExportRequest) -> list[dict[str, Any]]:
                 predicate = " AND ".join([raw_predicate, *filters])
             if normalized:
                 rows, count = await _message_sql(
-                    f"SELECT {NORMALIZED_TIMELINE_COLUMNS} FROM "
-                    f"(SELECT id, date FROM message WHERE {predicate} ORDER BY date, id LIMIT {MAX_MESSAGES + 1}).id "
+                    f"SELECT {_normalized_columns(body.table)} FROM "
+                    f"(SELECT id, date FROM {body.table} WHERE {predicate} ORDER BY date, id LIMIT {MAX_MESSAGES + 1}).id "
                     "ORDER BY date, id;",
-                    f"SELECT VALUE count() FROM message WHERE {predicate} GROUP ALL;",
+                    f"SELECT VALUE count() FROM {body.table} WHERE {predicate} GROUP ALL;",
                 )
                 if count and count[0] > MAX_MESSAGES:
                     raise HTTPException(422, f"Select at most {MAX_MESSAGES} messages per thread")
-                items = _timeline_items(rows)
+                items = _timeline_items(rows, body.table)
             else:
                 rows, = await _message_sql(
                     f"SELECT {columns}, thread_key AS window_thread FROM {body.table} "
@@ -220,7 +220,7 @@ async def _attach_original_evidence(app: FastAPI, items: list[dict[str, Any]]) -
     """Capture original table rows and exact source pins; never substitute normalized text."""
     grouped: dict[str, set[str]] = {}
     for item in items:
-        raw_id = (item.get("source") or {}).get("record") if item["id"].startswith(f"{NORMALIZED_MESSAGE_TABLE}:") else item["id"]
+        raw_id = (item.get("source") or {}).get("record") if item["id"].split(":", 1)[0] in NORMALIZED_SOURCES else item["id"]
         if not isinstance(raw_id, str) or ":" not in raw_id:
             raise HTTPException(409, "A selected message has no original raw record")
         table = raw_id.split(":", 1)[0]
@@ -250,6 +250,8 @@ async def _attach_original_evidence(app: FastAPI, items: list[dict[str, Any]]) -
         if (source.get("location") and source["location"] != location) or (source.get("version") and source["version"] != version):
             raise HTTPException(409, "Original source reference changed")
         cell = original["evidence_cell_id"]
+        if source.get("cell_id") and source["cell_id"] != cell:
+            raise HTTPException(409, "Original Cell reference changed")
         key = (cell, location, version)
         if key not in placements:
             placements[key] = await run_in_threadpool(
@@ -274,13 +276,13 @@ def _export_contact_name(item: dict[str, Any], names: dict[str, str]) -> str | N
 
 async def _thread_names(table: str, items: list[dict[str, Any]]) -> dict[str, str]:
     """One contact label per thread id (normalized) or thread key (raw)."""
-    if table == NORMALIZED_MESSAGE_TABLE:
+    if table in NORMALIZED_SOURCES:
         threads = sorted({item["thread"] for item in items if item.get("thread")})
         if not threads:
             return {}
         keys = ", ".join(f"type::record({json.dumps(thread, ensure_ascii=False)})" for thread in threads)
         rows, = await _message_sql(
-            f"SELECT id, conversation_key, counterparts.name AS names FROM thread WHERE id IN [{keys}];"
+            f"SELECT id, conversation_key, counterparts.name AS names FROM {NORMALIZED_SOURCES[table][0]} WHERE id IN [{keys}];"
         )
         return {
             row["id"]: ", ".join(dict.fromkeys(name for name in row.get("names") or [] if name))
@@ -302,11 +304,11 @@ def _message_thread(item: dict[str, Any]) -> str | None:
 def _source_identity(item: dict[str, Any]) -> str:
     """Collapse only an explicit allowlisted raw-record identity, never content."""
     record = item["id"]
-    if record.startswith(f"{NORMALIZED_MESSAGE_TABLE}:"):
+    if record.split(":", 1)[0] in NORMALIZED_SOURCES:
         raw = (item.get("source") or {}).get("record")
         if isinstance(raw, str) and ":" in raw:
             table = raw.split(":", 1)[0]
-            if table in MESSAGE_TABLES and table != NORMALIZED_MESSAGE_TABLE:
+            if table in MESSAGE_TABLES and table not in NORMALIZED_SOURCES:
                 return raw
     return record
 
@@ -324,7 +326,7 @@ def _deduplicate_selection(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
         # Prefer the normalized projection for display, retaining every selected
         # record ID and any independently stored annotation revision.
         representative = min(members, key=lambda item: (
-            not item["id"].startswith(f"{NORMALIZED_MESSAGE_TABLE}:"), item["id"]))
+            item["id"].split(":", 1)[0] not in NORMALIZED_SOURCES, item["id"]))
         item = dict(representative)
         if len(members) > 1:
             item["selected_record_ids"] = list(dict.fromkeys(row["id"] for row in members))
@@ -480,7 +482,7 @@ def _standard_html_metadata(item: dict[str, Any]) -> tuple[str, list[tuple[str, 
     ) if (label := _print_label(value))), "")
     table = item.get("table")
     platform = _print_label(item.get("platform")) or EXPORT_MESSAGE_TABLES.get(table)
-    if not platform and table in MESSAGE_TABLES and table != NORMALIZED_MESSAGE_TABLE:
+    if not platform and table in MESSAGE_TABLES and table not in NORMALIZED_SOURCES:
         platform = "SMS"
     raw_table = str((item.get("source") or {}).get("record", "")).partition(":")[0]
     phone_conversation = ("facebook_raw" not in {table, raw_table}

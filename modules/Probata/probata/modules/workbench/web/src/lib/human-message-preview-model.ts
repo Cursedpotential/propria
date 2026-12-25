@@ -2,6 +2,9 @@ export type MessageSelectionGroup = { table: string; ids: string[] };
 
 export function humanPreviewScope(groups: MessageSelectionGroup[]): { ids: string[]; reason: string | null } {
   const ids = groups.flatMap((group) => group.ids);
+  if (groups.some((group) => group.table === "katrina_message" && group.ids.length > 0)) {
+    return { ids: [], reason: "Analysis preview is not enabled for Katrina Device (Normalized)." };
+  }
   if (groups.some((group) => group.table !== "message" && group.ids.length > 0)) {
     return { ids: [], reason: "Use only normalized timeline messages. Clear raw-table selections first." };
   }

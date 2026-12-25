@@ -49,6 +49,8 @@ test("explicit all scope broadens only to the requested corpus, not every store"
     thread: "thread:fixture",
   });
   assert.throws(() => buildSemanticMessageRequest(scope, true, query, "unregistered"), /registered/);
+  assert.throws(() => buildSemanticMessageRequest({ table: "katrina_message" }, false, query), /not enabled for Katrina Device/);
+  assert.throws(() => buildSemanticMessageRequest(scope, true, query, "katrina_message"), /not enabled for Katrina Device/);
   assert.throws(() => buildSemanticMessageRequest(scope, true, query, "message", "+18105550101"), /exact conversation/);
 });
 

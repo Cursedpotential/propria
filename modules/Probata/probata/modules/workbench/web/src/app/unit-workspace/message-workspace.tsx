@@ -809,6 +809,11 @@ function Inspector({
             <p>BM25 lexical score: {message.lexical_score.toFixed(3)}</p>
           )}
           <p className="break-all">Record: {message.source?.record || message.id}</p>
+          {message.holder_direction_uncertain && (
+            <p>Native received direction retained; the sender and a recipient resolve to the same holder identity.</p>
+          )}
+          {message.source?.kind && <p>Source kind: {message.source.kind}</p>}
+          {message.source_time_status && <p>Source time: {message.source_time_status}</p>}
           {!!message.original_address && <p className="break-all">Original address: {message.original_address}</p>}
           <p className="break-all">Location: {message.source?.location || "Unavailable"}</p>
           <p>
@@ -849,7 +854,7 @@ function Inspector({
   );
 }
 function sourceTableLabel(table?: MessageTable) {
-  return table?.kind === "normalized" ? "Katrina Unified" : (table?.label ?? "Select source");
+  return table?.id === "message" ? "Katrina Unified" : (table?.label ?? "Select source");
 }
 
 function NavigationPanel({
@@ -907,10 +912,11 @@ function NavigationPanel({
               </option>
             ))}
           </select>
-          {current?.kind === "normalized" && <p className="mw-subtitle">Unified message timeline</p>}
+          {current?.id === "message" && <p className="mw-subtitle">Unified message timeline</p>}
+          {current?.id === "katrina_message" && <p className="mw-subtitle">Separate device timeline</p>}
         </div>
       </section>
-      {current?.kind === "raw" && (
+      {(current?.kind === "raw" || current?.id === "katrina_message") && (
         <section className="mw-panel mw-conversation-box" aria-label="Conversations">
           <div className="mw-panel-head">
             <strong>Conversations</strong>
@@ -1270,10 +1276,11 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
   const choices = tables.data?.items ?? [];
   const current =
     choices.find((item) => item.id === requestedTable) ??
-    (!requestedTable ? (choices.find((item) => item.kind === "normalized") ?? choices[0]) : undefined);
+    (!requestedTable ? (choices.find((item) => item.id === "message") ?? choices[0]) : undefined);
   const isRaw = current?.kind === "raw";
+  const hasConversations = isRaw || current?.id === "katrina_message";
   const effectivePlatform = current?.kind === "normalized" ? filter.platform : "";
-  const threadScope = isRaw ? requestedThread : "";
+  const threadScope = hasConversations ? requestedThread : "";
   // Exactly the same filter coordinates are forwarded to AI as to the rows API.
   // Serialize the small locator to avoid raising a new parent state update on
   // every virtual scroll render.
@@ -1300,7 +1307,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
   const conversations = useQuery({
     queryKey: ["message-workspace-conversations", current?.id],
     queryFn: ({ signal }) => messageWorkspaceData.listConversations(current!.id, signal),
-    enabled: isRaw,
+    enabled: hasConversations,
     retry: false,
     staleTime: 120_000,
     gcTime: 600_000,
