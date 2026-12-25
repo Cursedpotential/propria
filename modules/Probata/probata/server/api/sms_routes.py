@@ -144,12 +144,16 @@ class RunRequest(BaseModel):
     cell_id: str = Field(pattern=r"^ctr_[0-9a-f]+$")
 
 
+_WHOLE_NATIVE_FORMATS = frozenset({"google_fi_history_csv", "google_fi_records_tsv", "google_photos_comments_json"})
+
+
 class NativeExportRequest(BaseModel):
-    """Bind a reviewed direct conversation to one original Studio Package."""
+    """Bind a reviewed native source to one original Studio Package."""
 
     model_config = ConfigDict(extra="forbid")
-    format: Literal["imessage_html", "google_voice_html", "textnow_html"]
-    thread_key: str = Field(pattern=r"^\+[1-9][0-9]{6,14}$")
+    format: Literal["imessage_html", "google_voice_html", "textnow_html",
+                    "google_fi_history_csv", "google_fi_records_tsv", "google_photos_comments_json"]
+    thread_key: str = Field(default="", pattern=r"^(?:\+[1-9][0-9]{6,14})?$")
     zone: str = ""
     expected_count: int = Field(gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
@@ -1501,10 +1505,13 @@ def register_sms_routes(app: FastAPI) -> None:
 
     @app.post("/v1/sms/packages/{package_id}/process", tags=["sms"])
     async def process_native_export(package_id: str, body: NativeExportRequest, request: Request) -> Any:
-        """Process one owner-reviewed, version-pinned native direct conversation."""
+        """Process one owner-reviewed, version-pinned native source."""
         from server.api.cell_routes import owner
 
         actor = owner(request).subject
+        whole = body.format in _WHOLE_NATIVE_FORMATS
+        if (whole and (body.thread_key or body.zone)) or (not whole and not body.thread_key):
+            raise HTTPException(422, "Use a direct conversation for thread formats, or a whole pinned source for account history")
         placement = _placement_service(app)
         # Resolve against the current completed move once. resolve_sms checks both
         # the selected original revision and digest, and supplies the device owner.
@@ -1519,14 +1526,15 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(409, "This review applies only to the owner's SMS Cell")
         location = {"key": pin.key, "storage_scheme": pin.store["scheme"],
                     "bucket": pin.store["bucket"], "size": pin.size}
-        filename = PurePosixPath(location["key"]).name
-        peer = re.match(r"^\+[0-9]+(?= - |\.)", filename)
-        if peer and peer.group() != body.thread_key:
-            raise HTTPException(409, "The export names a different conversation")
-        decisions, = await _sql("SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = $thread",
-                                thread=body.thread_key)
-        if decisions != ["keep"]:
-            raise HTTPException(409, "Review this conversation and save Keep before importing")
+        if not whole:
+            filename = PurePosixPath(location["key"]).name
+            peer = re.match(r"^\+[0-9]+(?= - |\.)", filename)
+            if peer and peer.group() != body.thread_key:
+                raise HTTPException(409, "The export names a different conversation")
+            decisions, = await _sql("SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = $thread",
+                                    thread=body.thread_key)
+            if decisions != ["keep"]:
+                raise HTTPException(409, "Review this conversation and save Keep before importing")
         payload = {
             "cell_id": cell_id, "source_id": _source_item(location)["source_id"],
             "source_b2_version_id": pin.version, "source_size": pin.size,

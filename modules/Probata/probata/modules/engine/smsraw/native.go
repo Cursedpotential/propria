@@ -24,7 +24,7 @@ import (
 	"golang.org/x/sync/semaphore"
 )
 
-// NativeInput describes one approved, directly addressed native thread.
+// NativeInput describes one approved native source, with a direct thread only where applicable.
 type NativeInput struct {
 	Format        string `json:"format"`
 	ThreadKey     string `json:"thread_key"`
@@ -45,6 +45,28 @@ type NativeReceipt struct {
 
 var nativeDirectThread = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)
 
+func wholeNativeSource(format string) bool {
+	switch format {
+	case formatGoogleFiHistory, formatGoogleFiTakeout, parseonly.FormatGooglePhotosComments:
+		return true
+	default:
+		return false
+	}
+}
+
+func nativeExtension(format, ext string) bool {
+	switch format {
+	case formatGoogleFiHistory:
+		return ext == ".csv"
+	case formatGoogleFiTakeout:
+		return ext == ".txt" || ext == ".tsv"
+	case parseonly.FormatGooglePhotosComments:
+		return ext == ".json"
+	default:
+		return ext == ".html" || ext == ".zip" || (format == parseonly.FormatTextNowHTML && ext == "")
+	}
+}
+
 func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Processed, error) {
 	n := *r.Native
 	table := ""
@@ -55,21 +77,28 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		table = "google_voice_raw"
 	case parseonly.FormatTextNowHTML:
 		table = "textnow_raw"
+	case formatGoogleFiHistory, formatGoogleFiTakeout:
+		table = "google_fi_usage_raw"
+	case parseonly.FormatGooglePhotosComments:
+		table = "google_photos_comment_raw"
 	default:
 		return nil, errors.New("unsupported native SMS source format")
 	}
+	whole := wholeNativeSource(n.Format)
+	scopeValid := (!whole && nativeDirectThread.MatchString(n.ThreadKey)) ||
+		(whole && n.ThreadKey == "" && n.Zone == "")
 	digest, err := hex.DecodeString(n.SHA256)
 	if err != nil || len(digest) != sha256.Size || n.ExpectedCount < 1 || strings.TrimSpace(n.Actor) == "" ||
-		r.BackupHolder != "matt" || !cellName.MatchString(r.CellID) || !nativeDirectThread.MatchString(n.ThreadKey) ||
+		r.BackupHolder != "matt" || !cellName.MatchString(r.CellID) || !scopeValid ||
 		r.SourceSize <= 0 || r.VersionID == "" || r.VersionID == "null" {
-		return nil, errors.New("native import requires an approved Matt Cell source, exact pin, digest, count and direct thread")
+		return nil, errors.New("native import requires an approved Matt Cell source, exact pin, digest, count and applicable source scope")
 	}
 	n.SHA256 = hex.EncodeToString(digest)
 	keyBytes, err := base64.RawURLEncoding.DecodeString(r.SourceID)
 	key := string(keyBytes)
 	ext := strings.ToLower(path.Ext(key))
 	if err != nil || key == "." || path.IsAbs(key) || path.Clean(key) != key || strings.HasPrefix(key, "../") ||
-		strings.ContainsAny(key, "\\\x00") || (ext != ".html" && ext != ".zip" && !(n.Format == parseonly.FormatTextNowHTML && ext == "")) || (r.ReadKey != "" && r.ReadKey != key) {
+		strings.ContainsAny(key, "\\\x00") || !nativeExtension(n.Format, ext) || (r.ReadKey != "" && r.ReadKey != key) {
 		return nil, ErrNotFound
 	}
 	var zone *time.Location
@@ -92,11 +121,17 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	}
 	defer lock.Release(1)
 	processed := &Processed{SourceID: r.SourceID, CellID: r.CellID, Package: path.Base(path.Dir(key)), Threads: 1, VersionID: r.VersionID}
-	result, err := s.query(ctx, fmt.Sprintf("SELECT status, native_input, native_receipt FROM ONLY type::record('run', %s); SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s;", lit(runID), lit(n.ThreadKey)))
+	statement := fmt.Sprintf("SELECT status, native_input, native_receipt FROM ONLY type::record('run', %s);", lit(runID))
+	if !whole {
+		statement += fmt.Sprintf(" SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s;", lit(n.ThreadKey))
+	} else {
+		processed.Threads = 0
+	}
+	result, err := s.query(ctx, statement)
 	if err != nil {
 		return nil, err
 	}
-	if len(result) != 2 || string(result[1]) != `["keep"]` {
+	if (whole && len(result) != 1) || (!whole && (len(result) != 2 || string(result[1]) != `["keep"]`)) {
 		return nil, errors.New("native import requires the saved Keep decision for this exact thread")
 	}
 	var saved *struct {
@@ -152,10 +187,14 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	if _, err := rows.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
+	selected := []string{}
+	if !whole {
+		selected = append(selected, n.ThreadKey)
+	}
 	start := map[string]any{
 		"run_id": runID, "status": "running", "format": n.Format, "native_input": n,
 		"source_b2_address": source, "source_b2_version_id": r.VersionID, "source_file_name": path.Base(key),
-		"cell_id": r.CellID, "backup_holder": r.BackupHolder, "tables": []string{table}, "selected_threads": []string{n.ThreadKey},
+		"cell_id": r.CellID, "backup_holder": r.BackupHolder, "tables": []string{table}, "selected_threads": selected,
 	}
 	if _, err := s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE %s RETURN NONE;", lit(runID), lit(start))); err != nil {
 		return nil, err
@@ -172,10 +211,13 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		s.fail(ctx, runID, errors.New("native RAW count mismatch"))
 		return nil, errors.New("native RAW readback did not match the reviewed count")
 	}
-	normalized, err := s.normalizeNative(ctx, table, runID, n.ThreadKey)
-	if err != nil {
-		s.fail(ctx, runID, errors.New("native RAW verified, normalization incomplete"))
-		return nil, err
+	normalized := 0
+	if !whole {
+		normalized, err = s.normalizeNative(ctx, table, runID, n.ThreadKey)
+		if err != nil {
+			s.fail(ctx, runID, errors.New("native RAW verified, normalization incomplete"))
+			return nil, err
+		}
 	}
 	receipt := &NativeReceipt{Table: table, Parsed: n.ExpectedCount, Added: added, AlreadyPresent: n.ExpectedCount - added, Normalized: normalized, RunID: runID}
 	complete := map[string]any{
@@ -236,23 +278,37 @@ func (s *Service) stageNative(ctx context.Context, r ProcessRequest, n NativeInp
 		defer member.Close()
 		content, memberName = member, selected.Name
 	}
-	importer, err := parseonly.New(n.Format)
-	if err != nil {
-		return err
-	}
 	ordinal := 0
 	encoder := json.NewEncoder(rows)
-	err = importer.Parse(ctx, content, func(_ context.Context, record parseonly.Record) error {
+	emit := func(_ context.Context, record parseonly.Record) error {
 		ordinal++
 		if ordinal > n.ExpectedCount || record.Status != parseonly.StatusParsed {
 			return fmt.Errorf("native parser produced unexpected record at ordinal %d", ordinal)
 		}
-		row, err := nativeRow(n, r, source, memberName, zone, ordinal, record)
+		var row map[string]any
+		var err error
+		switch n.Format {
+		case formatGoogleFiHistory, formatGoogleFiTakeout:
+			row, err = nativeFiRow(n, r, source, ordinal, record)
+		case parseonly.FormatGooglePhotosComments:
+			row, err = nativePhotosRow(n, r, source, memberName, zone, ordinal, record)
+		default:
+			row, err = nativeRow(n, r, source, memberName, zone, ordinal, record)
+		}
 		if err != nil {
 			return fmt.Errorf("native record %d: %w", ordinal, err)
 		}
 		return encoder.Encode(row)
-	})
+	}
+	if n.Format == formatGoogleFiHistory || n.Format == formatGoogleFiTakeout {
+		err = parseFi(ctx, n.Format, content, emit)
+	} else {
+		importer, newErr := parseonly.New(n.Format)
+		if newErr != nil {
+			return newErr
+		}
+		err = importer.Parse(ctx, content, emit)
+	}
 	if err != nil {
 		return err
 	}
@@ -365,21 +421,24 @@ func (s *Service) writeNative(ctx context.Context, rows *json.Decoder, table, ru
 		if len(batch) == 0 {
 			return nil
 		}
+		keepCheck := ""
+		if thread != "" {
+			keepCheck = fmt.Sprintf("LET $keep = SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s; IF $keep != ['keep'] { THROW 'Native thread no longer has a saved Keep decision'; };", lit(thread))
+		}
 		_, err := s.query(ctx, fmt.Sprintf(`
 BEGIN TRANSACTION;
-LET $keep = SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %[1]s;
-IF $keep != ['keep'] { THROW 'Native thread no longer has a saved Keep decision'; };
+%[5]s
 FOR $row IN %[2]s {
 	LET $id = type::record(%[3]s, $row.record_id);
 	LET $existing = SELECT thread_key FROM ONLY $id;
 	IF $existing = NONE {
 		CREATE ONLY $id CONTENT object::extend($row, {run: %[4]s, runs: [%[4]s]}) RETURN NONE;
 	} ELSE {
-		IF $existing.thread_key != %[1]s { THROW 'Native record already belongs to a different thread'; };
+		IF %[1]s != "" AND $existing.thread_key != %[1]s { THROW 'Native record already belongs to a different thread'; };
 		UPDATE ONLY $id SET runs = array::union(runs ?? [], [%[4]s]) RETURN NONE;
 	};
 };
-COMMIT TRANSACTION;`, lit(thread), lit(batch), lit(table), lit(runID)))
+COMMIT TRANSACTION;`, lit(thread), lit(batch), lit(table), lit(runID), keepCheck))
 		batch = batch[:0]
 		size = 0
 		return err

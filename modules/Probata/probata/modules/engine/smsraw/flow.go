@@ -186,7 +186,7 @@ func ProcessFlow(ctx workflow.Context, r ProcessRequest) (*Processed, error) {
 	if err := workflow.ExecuteActivity(ctx, Names.ProcessActivity, r).Get(ctx, &p); err != nil {
 		return nil, err
 	}
-	if p.Native != nil && workflow.GetVersion(ctx, "human-message-native-post-accept", workflow.DefaultVersion, 1) == 1 {
+	if p.Native != nil && (r.Native == nil || !wholeNativeSource(r.Native.Format)) && workflow.GetVersion(ctx, "human-message-native-post-accept", workflow.DefaultVersion, 1) == 1 {
 		chatshistory.StartAcceptedMessageRunOnQueue(ctx, p.Native.RunID, r.MessageIndexQueue)
 	}
 	return &p, nil
