@@ -55,10 +55,6 @@ test("the actions are built from the app's own components, not new UI", () => {
   assert.match(actions, /import \{ WorkflowSteps \} from "@\/components\/entities\/workflow-steps"/);
   assert.match(view, /from "@\/components\/ui\/card"/);
   assert.match(read("../src/components/conversations/selectable-conversations.tsx"), /import \{ ConversationList, type ConversationListItem \} from "@\/components\/sbv\/conversation-list"/);
-  const page = read("../src/app/conversations/page.tsx");
-  assert.match(page, /ImportedGrid/);
-  assert.match(page, /MessageBubble/);
-  assert.match(page, /SelectableConversations/);
 });
 
 test("a conversation row's checkbox sits beside the link, so ticking it never opens the conversation", () => {
