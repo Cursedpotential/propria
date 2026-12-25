@@ -56,6 +56,7 @@
 | **Old evidence-pipeline tables** | SUPERSEDED | 2026-10-08 | Context-first intake | Custody/hash/approval gates removed from context ingestion. Evidence admission is separate later phase. |
 | **Sprint mode** | REMOVED | 2026-09-26 | — | Owner: "you're grounded — remove it entirely" |
 | **D-159 step 3 (custody-first)** | SUPERSEDED | 2026-10-08 | Context-first | Hash-first ELT guidance and approval-before-context instructions superseded. |
+| **Unity Catalog & Spacedrive** | DEAD | 2026-12-25 | Google Drive (Filestash) & DuckLake/Holdings | Owner: "Unity is dead. Pretty sure space drive is dead." Cleared `svc:spacedrive` and `svc:unity-catalog` Tailscale Serve proxies on `linode-propria` and removed them from `deploy/dns/route-targets.json`. |
 
 ## Pivoted
 

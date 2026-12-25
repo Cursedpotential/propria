@@ -15,11 +15,9 @@
     "litellm": ["litellm.tilapia-skilift.ts.net", "/v1/models", [401]],
     "opencode": ["opencode.tilapia-skilift.ts.net", "/global/health", [401]],
     "seafile": ["seafile.tilapia-skilift.ts.net", "/api2/ping/", [200]],
-    "spacedrive": ["spacedrive.tilapia-skilift.ts.net", "/oauth2/auth", [401]],
     "surreal": ["surreal.tilapia-skilift.ts.net", "/version", [200]],
     "surreal-docs": ["surreal-docs.tilapia-skilift.ts.net", "/version", [200]],
     "surreal-intake": ["surreal-intake.tilapia-skilift.ts.net", "/version", [200]],
-    "unity-catalog": ["unity-catalog.tilapia-skilift.ts.net", "/api/2.1/unity-catalog/catalogs", [200]],
     "workbench": ["workbench.tilapia-skilift.ts.net", "/health", [200]],
     "legal": ["legal.tilapia-skilift.ts.net", "/", [403]],
     "temporal": ["temporal.tilapia-skilift.ts.net", "/api/v1/namespaces", [200]]
