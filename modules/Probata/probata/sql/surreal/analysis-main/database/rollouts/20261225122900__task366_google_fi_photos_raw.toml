@@ -1,0 +1,86 @@
+id = "20261225122900__task366_google_fi_photos_raw"
+name = "task366_google_fi_photos_raw"
+source_schema_hash = "44901f61e3ee8d2bb945597eb752c8548660b77a4a3eb667cc54ad26cce108be"
+target_schema_hash = "5f6e41c007ebd48f86b63311ef0410e2be5091957f39085766a1f67ea561c16d"
+compatibility = "phased"
+renames = []
+
+[[steps]]
+id = "assert_raw_tables_absent"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN [session::ns(), session::db()] = ['analysis', 'main'] AND (INFO FOR DB).tables.google_fi_usage_raw = NONE AND (INFO FOR DB).tables.google_photos_comment_raw = NONE;"
+expect = "true"
+
+[[steps]]
+id = "apply_expand_schema"
+phase = "start"
+kind = "apply_files"
+
+[[steps.files]]
+path = "schema/tables/google_fi_usage_raw.surql"
+hash = "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+
+[[steps.files]]
+path = "schema/tables/google_photos_comment_raw.surql"
+hash = "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
+
+[[steps]]
+id = "assert_raw_tables_empty"
+phase = "start"
+kind = "assert_sql"
+sql = "RETURN (INFO FOR DB).tables.google_fi_usage_raw != NONE AND (INFO FOR DB).tables.google_photos_comment_raw != NONE AND ((SELECT VALUE count() FROM google_fi_usage_raw GROUP ALL)[0] ?? 0) = 0 AND ((SELECT VALUE count() FROM google_photos_comment_raw GROUP ALL)[0] ?? 0) = 0;"
+expect = "true"
+
+[[steps]]
+id = "rollback_expand_schema"
+phase = "rollback"
+kind = "remove_entities"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_fi_usage_raw"
+name = "run"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_fi_usage_raw"
+name = "runs"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_fi_usage_raw"
+name = "runs.*"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_photos_comment_raw"
+name = "run"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_photos_comment_raw"
+name = "runs"
+
+[[steps.entities]]
+kind = "field"
+scope = "google_photos_comment_raw"
+name = "runs.*"
+
+[[steps.entities]]
+kind = "index"
+scope = "google_fi_usage_raw"
+name = "google_fi_usage_date"
+
+[[steps.entities]]
+kind = "index"
+scope = "google_fi_usage_raw"
+name = "google_fi_usage_source"
+
+[[steps.entities]]
+kind = "table"
+name = "google_fi_usage_raw"
+
+[[steps.entities]]
+kind = "table"
+name = "google_photos_comment_raw"

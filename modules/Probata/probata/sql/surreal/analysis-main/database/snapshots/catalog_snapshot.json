@@ -13107,6 +13107,54 @@
     },
     {
       "kind": "field",
+      "scope": "google_fi_usage_raw",
+      "name": "run",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "90b25755f48bd5cf09d1a3f0dbf55bc325bab65c62501d179fa3c46661b7e75b",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "field",
+      "scope": "google_fi_usage_raw",
+      "name": "runs",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "3edfd5933a4d640feb220abf70edb4815eaabbd22d4ba94cf794e9ce6141c0d1",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "field",
+      "scope": "google_fi_usage_raw",
+      "name": "runs.*",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "964d51e161a6a2465bd7f5bde6075553c76719921afdc5f1d84c4d05d02706cd",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "field",
+      "scope": "google_photos_comment_raw",
+      "name": "run",
+      "source_path": "schema/tables/google_photos_comment_raw.surql",
+      "statement_hash": "dec22c6b7038cddf524d68a426a868418da13edf7cb55ede87f40d5e9d698416",
+      "file_hash": "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
+    },
+    {
+      "kind": "field",
+      "scope": "google_photos_comment_raw",
+      "name": "runs",
+      "source_path": "schema/tables/google_photos_comment_raw.surql",
+      "statement_hash": "d07582ea5f32af329d1156e2ab8c0ad456126d019553f089576b8d60414cefa0",
+      "file_hash": "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
+    },
+    {
+      "kind": "field",
+      "scope": "google_photos_comment_raw",
+      "name": "runs.*",
+      "source_path": "schema/tables/google_photos_comment_raw.surql",
+      "statement_hash": "7d0d005813bc40f4561c213f3530087987253eb7295c1140d3d367f2416850e3",
+      "file_hash": "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
+    },
+    {
+      "kind": "field",
       "scope": "holder_of",
       "name": "basis",
       "source_path": "schema/tables/holder_of.surql",
@@ -29331,6 +29379,22 @@
     },
     {
       "kind": "index",
+      "scope": "google_fi_usage_raw",
+      "name": "google_fi_usage_date",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "a874cb6e36712398330f5918302dc62a7f90a8c66aaa76602638052a2d4d5128",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "index",
+      "scope": "google_fi_usage_raw",
+      "name": "google_fi_usage_source",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "c8f74f2836577d460d66c6106ea1d184aa8fd3f3ff6527f2f3946dff853c3edc",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "index",
       "scope": "google_voice_raw",
       "name": "google_voice_raw_body_fts",
       "source_path": "schema/tables/google_voice_raw.surql",
@@ -30888,6 +30952,22 @@
       "source_path": "schema/tables/forks_from.surql",
       "statement_hash": "32f943fa29b5a69a26772aebcc36c1214b22afaf585afc362f62c96b126dc0f2",
       "file_hash": "7ea1a232ea130d23706e828e454a78b7b569f6e45796bf41cbe3f211de1d138c"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "google_fi_usage_raw",
+      "source_path": "schema/tables/google_fi_usage_raw.surql",
+      "statement_hash": "da6db2289afb6b0adb0cfe5a57fa380909f82bb4477646385b93038c6a94a0cb",
+      "file_hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "kind": "table",
+      "scope": null,
+      "name": "google_photos_comment_raw",
+      "source_path": "schema/tables/google_photos_comment_raw.surql",
+      "statement_hash": "d6a54cd3de30d4e6e9b2e346e1ce69a2a4a3fb908003d6009e1ab5f4a9db624a",
+      "file_hash": "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
     },
     {
       "kind": "table",

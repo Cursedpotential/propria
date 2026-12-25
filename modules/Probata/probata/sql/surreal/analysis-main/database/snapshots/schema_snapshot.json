@@ -278,6 +278,14 @@
       "hash": "7ea1a232ea130d23706e828e454a78b7b569f6e45796bf41cbe3f211de1d138c"
     },
     {
+      "path": "schema/tables/google_fi_usage_raw.surql",
+      "hash": "a48d9dad3dbe522bd68216fe426ce5c293fb26a84b2c3c75c41a134b58b744f7"
+    },
+    {
+      "path": "schema/tables/google_photos_comment_raw.surql",
+      "hash": "0ff4bf11dfb55aaf7191c954f4704f70593e5cf415da76adac8d69c3bc61654d"
+    },
+    {
       "path": "schema/tables/google_voice_raw.surql",
       "hash": "23d9546c6f81964403a862fa45a639e3267c294e610b654652575f774cee1cc6"
     },
