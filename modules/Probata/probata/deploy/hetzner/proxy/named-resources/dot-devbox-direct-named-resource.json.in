@@ -1,0 +1,6 @@
+{
+  "authorization_servers": ["https://${LOGIN_HOST}/oidc"],
+  "resource": "https://dot-devbox-direct.${MCP_HOST}/mcp",
+  "scopes_supported": ["openid", "profile", "email", "offline_access", "mcp:access"],
+  "bearer_methods_supported": ["header"]
+}

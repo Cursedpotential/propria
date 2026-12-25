@@ -1,5 +1,25 @@
 http:
   routers:
+    code-dot-devbox-direct:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`dot-devbox-direct.${MCP_HOST}`) && PathRegexp(`^/mcp/?$`)
+      priority: 515
+      service: hetzner-contextforge@file
+      middlewares:
+      - code-dot-devbox-direct-path
+      - code-dot-devbox-direct-identity
+    code-dot-devbox-direct-metadata:
+      entryPoints:
+      - https
+      tls: {}
+      rule: Host(`dot-devbox-direct.${MCP_HOST}`) && PathRegexp(`^/\\.well-known/oauth-protected-resource(/mcp)?/?$`)
+      priority: 533
+      service: named-metadata@file
+      middlewares:
+      - code-dot-devbox-direct-file
+      - named-metadata-type@file
     code-custom-runtime:
       entryPoints:
       - https
@@ -121,6 +141,19 @@ http:
       - code-people-discovery-file
       - named-metadata-type@file
   middlewares:
+    code-dot-devbox-direct-path:
+      replacePath:
+        path: /servers/aeafa043baab49cc88818d91c92dddbd/mcp
+    code-dot-devbox-direct-identity:
+      headers:
+        customRequestHeaders:
+          X-MCP-Resource: https://dot-devbox-direct.${MCP_HOST}/mcp
+          X-Context-Forge-Gateway-Id: ""
+        customResponseHeaders:
+          WWW-Authenticate: Bearer resource_metadata="https://dot-devbox-direct.${MCP_HOST}/.well-known/oauth-protected-resource/mcp"
+    code-dot-devbox-direct-file:
+      replacePath:
+        path: /dot-devbox-direct-named-resource.json
     code-custom-runtime-path:
       replacePath:
         path: /servers/c67acc8362244ef8b3f9f8c8a381af87/mcp
