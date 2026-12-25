@@ -198,7 +198,7 @@ def validate_pending_file(vault, event, root, plan):
     validate_file(vault, event, root, pending=plan)
 
 
-def append(workspace, cell, package, event, revision, folder, associations, *, pending=None):
+def append(workspace, cell, package, event, revision, folder, associations, *, pending=None, revalidation_plan=None):
     """Serialize check and append. A retry of a recorded event does not advance the journal."""
     ledger = Path(os.environ["PROPRIA_CELL_RECEIPTS"])
     fd = os.open(ledger, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -209,6 +209,14 @@ def append(workspace, cell, package, event, revision, folder, associations, *, p
         else:
             vault, associations, _ = pending_snapshot(workspace, pending)
             check(event.get("actor") == pending["actor"], "Placement actor changed")
+        if revalidation_plan is not None:
+            from server.studio.vault_revalidation import guard_append
+
+            check(pending is None and event.get("revalidation"), "Invalid revalidation operation")
+            if guard_append(vault, event, revalidation_plan):
+                return {"operation": event["operation"], "event": event["event"], "recorded": True, "replayed": True}
+        else:
+            check("revalidation" not in event, "Use the verified revalidation operation")
         op = validate_metadata(vault, cell, package, event, revision)
         root = "/" + vault.home["folder"] + "/" + folder + "/"
         if package is None:

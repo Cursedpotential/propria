@@ -215,6 +215,64 @@ def register_vault_worker(app: FastAPI) -> None:
         return await run_in_threadpool(append, service.workspace, cell_id, None, body,
                                        current["membership_revision"], CELL_METADATA, {})
 
+    revalidation_route = "/v1/studio/cells/{cell_id}/packages/{package_id}/revalidation"
+
+    @app.get(revalidation_route, tags=["studio"], summary="Preview exact Package receipt revalidation")
+    async def preview_revalidation(cell_id: str, package_id: str, previous_operation: str, request: Request,
+                                   response: Response) -> dict:
+        from propria_containerkit.preview import PinnedPreviewUnavailable
+        from server.studio.cell_vault import CellVault
+        from server.studio.vault_revalidation import preview
+
+        require_worker(request)
+        response.headers["Cache-Control"] = "private, no-store"
+        ws = placement(request).workspace
+
+        def prepare():
+            vault = CellVault(ws, cell_id)
+            latest = vault.moves.get(package_id) or {}
+            saved = latest.get("revalidation") or {}
+            if saved.get("previous_operation") == previous_operation:
+                move = vault.require_completed(package_id)
+                return {"already_completed": True, "membership_revision": move["membership_revision"],
+                        "operation": move["operation"], "inventory_digest": saved["inventory_digest"]}
+            return preview(vault, package_id, previous_operation)
+
+        try:
+            return await run_in_threadpool(prepare)
+        except (ValueError, KeyError, TypeError, AttributeError, PinnedPreviewUnavailable) as exc:
+            raise HTTPException(409, "Package cannot be revalidated from the recorded inventory") from exc
+
+    @app.post(revalidation_route, tags=["studio"], summary="Record independently verified current Package revalidation")
+    async def record_revalidation(cell_id: str, package_id: str, request: Request, body: dict) -> dict:
+        from server.studio.cell_vault import CellVault
+        from server.studio.move_journal import append
+        from server.studio.vault_revalidation import event_for, preview
+
+        require_worker(request)
+        ws = placement(request).workspace
+
+        def apply():
+            submitted, proof, actor = body["plan"], body["proof"], body["actor"]
+            if submitted["cell"] != cell_id or submitted["package"] != package_id:
+                raise ValueError("Revalidation target changed")
+            vault = CellVault(ws, cell_id)
+            latest = vault.moves.get(package_id) or {}
+            if latest.get("operation") != submitted["operation"]:
+                plan = preview(vault, package_id, submitted["previous_operation"])
+                if submitted != plan:
+                    raise ValueError("Revalidation plan changed")
+            else:
+                plan = submitted
+            event = event_for(plan, proof, actor)
+            return append(ws, cell_id, package_id, event, plan["membership_revision"], plan["folder"],
+                          plan["associations"], revalidation_plan=plan)
+
+        try:
+            return await run_in_threadpool(apply)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            raise HTTPException(409, "Package revalidation proof differs from current inventory") from exc
+
     @app.get(route, tags=["studio"], summary="Read current Package membership and transfer receipts")
     async def receipts(cell_id: str, package_id: str, request: Request, response: Response,
                        inventory: bool = False, retained_sms: bool = False) -> dict:
