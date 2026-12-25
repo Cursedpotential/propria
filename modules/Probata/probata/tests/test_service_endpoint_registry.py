@@ -1,4 +1,5 @@
 """Static allocation validation, observed snapshot merge and API contract."""
+
 import importlib.util
 import json
 from pathlib import Path
@@ -45,24 +46,61 @@ class EndpointRegistryTest(unittest.TestCase):
         fixture = {
             "as_of": AS_OF,
             "sources": {
-                "tailscale": snapshot([
-                    {"id": "fixture1", "name": "svc:fixture", "ports": ["tcp:443", "tcp:8000"],
-                     "https_ports": [443], "hosts": [{"host": "fixture-host", "approval": "approved:auto",
-                     "configured": "ready", "online": True}]},
-                    {"id": "fixture2", "name": "svc:unhosted", "ports": ["tcp:443"], "hosts": []},
-                ]),
-                "coolify": snapshot([
-                    {"uuid": "fixture-app", "name": "Fixture", "status": "running:healthy",
-                     "fqdn": "https://fixture.example/path?token=secret,https://fixture.example/path", "env": "password"},
-                    {"uuid": "no-ingress", "name": "Private job", "status": "running:unknown"},
-                ]),
-                "contextforge": snapshot([
-                    {"id": "fixture-connector", "name": "Fixture connector", "enabled": False,
-                     "visibility": "team", "reachable": False, "transport": "SSE", "secret": "credential"},
-                ]),
-                "listeners": snapshot([
-                    {"id": "fixture-bind", "host": "fixture-host", "name": "Listener", "bind": "127.0.0.1", "port": 8080},
-                ]),
+                "tailscale": snapshot(
+                    [
+                        {
+                            "id": "fixture1",
+                            "name": "svc:fixture",
+                            "ports": ["tcp:443", "tcp:8000"],
+                            "https_ports": [443],
+                            "hosts": [
+                                {
+                                    "host": "fixture-host",
+                                    "approval": "approved:auto",
+                                    "configured": "ready",
+                                    "online": True,
+                                }
+                            ],
+                        },
+                        {"id": "fixture2", "name": "svc:unhosted", "ports": ["tcp:443"], "hosts": []},
+                    ]
+                ),
+                "coolify": snapshot(
+                    [
+                        {
+                            "uuid": "fixture-app",
+                            "name": "Fixture",
+                            "status": "running:healthy",
+                            "fqdn": "https://fixture.example/path?token=secret,https://fixture.example/path",
+                            "env": "password",
+                        },
+                        {"uuid": "no-ingress", "name": "Private job", "status": "running:unknown"},
+                    ]
+                ),
+                "contextforge": snapshot(
+                    [
+                        {
+                            "id": "fixture-connector",
+                            "name": "Fixture connector",
+                            "enabled": False,
+                            "visibility": "team",
+                            "reachable": False,
+                            "transport": "SSE",
+                            "secret": "credential",
+                        },
+                    ]
+                ),
+                "listeners": snapshot(
+                    [
+                        {
+                            "id": "fixture-bind",
+                            "host": "fixture-host",
+                            "name": "Listener",
+                            "bind": "127.0.0.1",
+                            "port": 8080,
+                        },
+                    ]
+                ),
             },
         }
         merged = merge(base, fixture)
@@ -83,7 +121,9 @@ class EndpointRegistryTest(unittest.TestCase):
         self.assertNotIn("token=secret", json.dumps(view))
         self.assertNotIn("password", json.dumps(view))
         self.assertNotIn("credential", json.dumps(view))
-        self.assertEqual(next(s for s in view["observed"]["sources"] if s["source"] == "proxy")["status"], "unavailable")
+        self.assertEqual(
+            next(s for s in view["observed"]["sources"] if s["source"] == "proxy")["status"], "unavailable"
+        )
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "registry.json"
             path.write_text(json.dumps(merged))
@@ -98,7 +138,10 @@ class EndpointRegistryTest(unittest.TestCase):
         registry = json.loads(REGISTRY.read_text(encoding="utf-8"))
         self.assertNotIn("observed", api.registry_view(registry))
         with self.assertRaises(ValueError):
-            merge(registry, {"as_of": AS_OF, "sources": {"tailscale": {"status": "unavailable", "as_of": AS_OF, "items": [{}]}}})
+            merge(
+                registry,
+                {"as_of": AS_OF, "sources": {"tailscale": {"status": "unavailable", "as_of": AS_OF, "items": [{}]}}},
+            )
 
 
 if __name__ == "__main__":
