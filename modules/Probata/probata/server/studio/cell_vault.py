@@ -223,7 +223,16 @@ class CellVault:
                 raise ValueError("Duplicate or misplaced association")
             seen.update(ids)
             if verified.get("source"):
+                source = verified["source"]
                 removal = self.latest[op]
+                if receipt.get("placement_mode") == "in_place":
+                    if (source["storage_scheme"] != "seafile" or source["bucket"] != receipt["library"]
+                            or "/" + source["key"] != path or source["version"] != item["commit"]
+                            or verified.get("source_state") != "present" or removal != verified):
+                        raise ValueError("In-place original is not verified at its exact source")
+                    continue
+                if source.get("storage_scheme") == "seafile":
+                    raise ValueError("Native source requires an in-place receipt")
                 if (removal["event"] != "source removal verified" or removal["source_state"] != "absent"
                         or not removal["actor"] or not removal["time"]
                         or any(removal[k] != verified[k] for k in

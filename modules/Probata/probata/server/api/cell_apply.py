@@ -30,6 +30,7 @@ class PackageApplySelection(BaseModel):
     name: str = Field(min_length=1)
     description: str | None = None
     package_format: str | None = None
+    extract_archive: bool = False
     request_key: str = Field(min_length=1, pattern=r"\S")
     members: list[ApplyMember] = Field(min_length=1)
 
@@ -150,7 +151,11 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         if source["source_version_id"] != member.shown_version_id:
             raise HTTPException(409, "Selected source version changed. Review the current source before applying")
         location = urlsplit(source["source_locator"])
-        if (location.scheme, location.netloc) not in stores:
+        native_id = (row.get("payload") or {}).get("metadata", {}).get("native_file_id")
+        if location.scheme == "seafile":
+            if not native_id:
+                raise HTTPException(409, "Native file must be prepared through the managed library")
+        elif (location.scheme, location.netloc) not in stores:
             raise HTTPException(409, "Recover this source to its active storage before placing it")
         key = b2_key(source)
         if not key or location.fragment or location.query:
@@ -161,7 +166,8 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
             "version_id": source["source_version_id"],
             "bucket": location.netloc, "key": key, "provider_version": source["provider_version"],
             "size": source["size"],
-            **({"storage_scheme": location.scheme} if location.scheme in ("gdrive", "linode") else {}),
+            **({"storage_scheme": location.scheme} if location.scheme in ("gdrive", "linode", "seafile") else {}),
+            **({"native_file_id": native_id} if location.scheme == "seafile" else {}),
             **({"source_id": source_id} if source_id else {}),
         })
     ids = [member["observation_id"] for member in saved]
@@ -209,6 +215,19 @@ class ApplyPlacement(PlacementService):
         return resolved
 
 
+def _apply_storage(sources):
+    """The native Cell path uses the shared member planner, not an object-store move."""
+    from propria_containerkit.placement import placement_storage
+
+    rows = list(sources)
+    if any(row.get("storage_scheme") == "seafile" for row in rows):
+        buckets = {row["bucket"] for row in rows}
+        if len(buckets) != 1 or any(row.get("storage_scheme") != "seafile" for row in rows):
+            raise MembershipError("destination_changed", "Select files in one managed Cell library", 409)
+        return {"storage_scheme": "seafile", "bucket": next(iter(buckets))}
+    return placement_storage(rows)
+
+
 class ApplyMembership(MembershipStore):
     """Keep exact saved pins and validate the displayed paths before writing membership."""
 
@@ -253,7 +272,7 @@ class ApplyMembership(MembershipStore):
 
     def destination(self, package_id: str, entries, packages: dict) -> dict:
         from propria_containerkit.metadata_paths import package_metadata_prefix
-        from propria_containerkit.placement import package_folder_of, placement_members, placement_storage
+        from propria_containerkit.placement import package_folder_of, placement_members
 
         definition = packages[package_id]["definition"]
         folder = package_folder_of(definition)
@@ -262,7 +281,12 @@ class ApplyMembership(MembershipStore):
         resolved = {oid: member | {"object_version_id": member["provider_version"]}
                     for oid, member in self.selected.items()}
         planned = placement_members(self.home, associations, {package_id: definition}, resolved,
-                                   storage=placement_storage(resolved.values()))
+                                   storage=_apply_storage(resolved.values()))
+        if resolved and all(row.get("storage_scheme") == "seafile" for row in resolved.values()):
+            cell_folder = self.home.rstrip("/").rsplit("/", 1)[-1]
+            for row in planned:
+                if row["key"] != cell_folder + "/" + row["destination"].removeprefix(self.home):
+                    raise HTTPException(409, "In-place adoption must retain the exact existing Cell and Package path")
         paths = {"package_path": prefix, "metadata_path": self.home + package_metadata_prefix(package_id, folder),
                  "members": [{"relative_path": row["destination"][len(prefix):], "path": row["destination"]}
                              for row in planned]}
@@ -313,7 +337,9 @@ def _apply_digest(body: PackageApplyRequest) -> str:
     data = body.model_dump()
     for field in ("package_format", "placement_digest"):
         if data[field] is None:
-            data.pop(field)  # Preserve the fingerprint of existing Apply requests.
+            data.pop(field)
+    if not data["extract_archive"]:
+        data.pop("extract_archive")  # Preserve the fingerprint of existing Apply requests.
     return fingerprint(data)
 
 
@@ -341,6 +367,9 @@ def _preview_packages(ws, cell_id, selections, actor, prefix, revision, decision
     folders: dict[str, str] = {}
     for item in selections:
         members = _saved_members(ws, item.members)
+        if item.extract_archive and (len(members) != 1 or members[0].get("storage_scheme") != "seafile"
+                                     or not members[0]["key"].lower().endswith(".zip")):
+            raise HTTPException(422, "Extract one ZIP already present in the selected Cell")
         store = ApplyMembership(ws, members, home=home)
         command = _apply_command(cell_id, item, members, revision)
         rid, _, replay = store._receipt("edit", cell_id, command, actor)
@@ -369,7 +398,7 @@ def _save_once(ws: Any, key: str, record: dict) -> None:
 
 def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor: str) -> dict:
     """Freeze the preview as an exact transfer plan while the Package remains unregistered."""
-    from propria_containerkit.placement import placement_members, placement_storage
+    from propria_containerkit.placement import placement_members
     from server.api.cell_routes import _head, _location
 
     request_digest = _apply_digest(body)
@@ -401,7 +430,7 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
         raise HTTPException(409, "Destination changed. Review placement again")
     resolved = {oid: member | {"object_version_id": member["provider_version"]}
                 for oid, member in store.selected.items()}
-    storage = placement_storage(resolved.values())
+    storage = _apply_storage(resolved.values())
     if storage is None:
         raise HTTPException(409, "Select exact files in an active storage account")
     associations = [row for row in decisions.values() if row["package_id"] == package]
@@ -409,6 +438,9 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
                               resolved, storage=storage)
     if not files:
         raise HTTPException(409, "Placement has no files")
+    if body.extract_archive and (storage["storage_scheme"] != "seafile" or len(files) != 1
+                                 or not files[0]["key"].lower().endswith(".zip")):
+        raise HTTPException(422, "Extract one ZIP already present in the selected Cell")
     plan = {
         "operation": operation, "cell": cell_id, "package": package,
         "cell_folder": folder, "home": home, "actor": actor,
@@ -422,6 +454,7 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
         "definition": packages[package]["definition"], "associations": associations,
         "members": members, "files": files, "destination": destination,
         "source_storage": storage,
+        **({"extract_archive": True} if body.extract_archive else {}),
     }
     plan["plan_digest"] = fingerprint(plan)
     _save_once(ws, key, {"kind": "cell_apply_vault_pending", "unit_id": key,
@@ -584,7 +617,9 @@ def pending_package_receipt(ws: Any, plan: dict) -> dict | None:
     return {"package_id": package, "cell_id": cell, "pack_path": plan["destination"]["metadata_path"],
             "membership_revision": str(move["membership_revision"]), "plan_digest": plan["plan_digest"],
             "receipt_id": move["operation"], "members": members, "placed_at": move["time"],
-            "source_count": len(plan["files"]), "sources_removed": len(plan["files"])}
+            "source_count": len(plan["files"]),
+            **({"placement_mode": "in_place"} if move.get("placement_mode") == "in_place" else {}),
+            "sources_removed": 0 if move.get("placement_mode") == "in_place" else len(plan["files"])}
 
 
 def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) -> dict | None:

@@ -93,6 +93,7 @@ export type CellPackageRequest = {
   name: string;
   description?: string | null;
   package_format?: string;
+  extract_archive?: boolean;
   request_key: string;
   expected_membership_revision: string;
   placement_digest?: string;
@@ -114,6 +115,7 @@ export type CellPackageReceipt = {
   receipt_id: string;
   source_count?: number;
   sources_removed?: number;
+  placement_mode?: "in_place";
   members: {
     source_id: string | null;
     version_id: string;

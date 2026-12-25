@@ -37,6 +37,16 @@ def members_for(data, library):
     if data.get("operation_id"):
         if paths or baseline or not members or any(m["role"] != "original" for m in members):
             raise ValueError("Pending Package inventory differs from reviewed originals")
+        if data.get("extract_archive"):
+            extracted = [row for row in data["verified"].values() if row.get("archive_operation")]
+            originals = {item["operation"] for item in members}
+            if not extracted or any(row["archive_operation"] not in originals or row != data["latest"][row["operation"]]
+                                    for row in extracted):
+                raise ValueError("Archive extraction receipts are incomplete")
+            for row in sorted(extracted, key=lambda row: row["path"]):
+                members.append({k: row[k] for k in ("path", "operation", "commit", "size", "sha256",
+                                                    "archive_operation", "archive_member")}
+                               | {"association_ids": [], "role": "derivative"})
         return None, members
     if paths or not baseline or not members:
         raise ValueError("Missing associations or Package manifest")

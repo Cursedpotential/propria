@@ -136,6 +136,7 @@ def register_vault_worker(app: FastAPI) -> None:
                       latest={k: v for k, v in vault.latest.items() if v.get("package") == plan["package"]},
                       verified={k: v for k, v in vault.verified.items() if v.get("package") == plan["package"]},
                       activated=activated,
+                      extract_archive=bool(plan.get("extract_archive")),
                       package_metadata={Path(key).name: payload.decode() for key, (payload, _) in metadata.items()})
         return plan, result
 
@@ -171,6 +172,19 @@ def register_vault_worker(app: FastAPI) -> None:
             if job:
                 result["sms_index"] = job
         return result
+
+    @app.post(pending_route + "/batch", tags=["studio"], include_in_schema=False,
+              summary="Record pending archive extraction receipts")
+    async def record_pending_archive_parts(operation_id: str, request: Request, body: RetainedEvents) -> dict:
+        from server.api.cell_apply import read_pending_vault_apply
+        from server.studio.move_journal import append_archive_batch
+
+        require_worker(request)
+        ws = placement(request).workspace
+        plan = await run_in_threadpool(read_pending_vault_apply, ws, operation_id)
+        if plan is None:
+            raise HTTPException(404, "Unknown pending vault placement")
+        return await run_in_threadpool(append_archive_batch, ws, plan, body.events)
 
     async def current_files(request, cell_id, package_id):
         service = placement(request)

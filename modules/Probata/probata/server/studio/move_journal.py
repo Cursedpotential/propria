@@ -129,6 +129,8 @@ def validate_file(vault, event, root, pending=None):
               and (not expected.get("sha256") or expected["sha256"] == event["sha256"]),
               "Destination size or digest mismatch")
         return
+    if source is not None and source["storage_scheme"] == "seafile":
+        raise ValueError("In-place source must never be removed")
     verified = vault.verified.get(op)
     check(source and verified and all(event[k] == verified[k] for k in ("commit", "size", "sha256")),
           "Removal needs a verified copy")
@@ -179,7 +181,9 @@ def pending_items(plan):
         row["destination"]: {"storage_scheme": plan["source_storage"]["storage_scheme"],
                              "bucket": row["bucket"], "key": row["key"],
                              "version": row["b2_version"], "size": row["size"],
-                             "sha256": row.get("indexed_source", {}).get("sha256")}
+                             "sha256": row.get("indexed_source", {}).get("sha256"),
+                             **({"native_file_id": row["indexed_source"]["native_file_id"]}
+                                if plan["source_storage"]["storage_scheme"] == "seafile" else {})}
         for row in plan["files"] if row["destination"].startswith(prefix)
     }
 
@@ -190,6 +194,15 @@ def validate_pending_file(vault, event, root, plan):
     if src is not None:
         key = plan["home"] + path.split("/", 2)[2]
         check(pending_items(plan).get(key) == src, "Source and destination differ from approved plan")
+    elif event.get("archive_operation"):
+        from server.studio.vault_archive import archive_member_fields
+
+        check(plan.get("extract_archive") is True, "Archive extraction was not approved")
+        original = vault.verified[event["archive_operation"]]
+        check(original["package"] == plan["package"] and original["source"] in pending_items(plan).values()
+              and original["source"]["storage_scheme"] == "seafile", "Archive source is not the approved original")
+        fields = archive_member_fields(original, event["archive_member"], event["size"], event["sha256"])
+        check(all(event.get(k) == v for k, v in fields.items()), "Archive derivative differs from original")
     else:
         check(path in {f"{root}{PACKAGE_METADATA}/package.yaml", f"{root}{PACKAGE_METADATA}/manifest.json"}
               and event["operation"] == digest_id(
@@ -254,5 +267,36 @@ def append(workspace, cell, package, event, revision, folder, associations, *, p
         return {"operation": op, "event": event["event"], "recorded": True, "replayed": False}
     except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
         raise HTTPException(409, "Incomplete or inconsistent vault receipt") from exc
+    finally:
+        os.close(fd)
+
+
+def append_archive_batch(workspace, plan, events):
+    """Validate and persist one group against one pending membership snapshot."""
+    from server.studio.retained_journal import persist, replayed
+
+    fd = os.open(os.environ["PROPRIA_CELL_RECEIPTS"], os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        fcntl.flock(fd, fcntl.LOCK_EX)
+        vault, _, activated = pending_snapshot(workspace, plan)
+        check(not activated and plan.get("extract_archive") is True and 0 < len(events) <= 128,
+              "Not an active approved archive extraction")
+        root = "/" + vault.home["folder"] + "/" + plan["definition"]["folder"] + "/"
+        results = []
+        seen = set()
+        for event in events:
+            op = validate_metadata(vault, plan["cell"], plan["package"], event, plan["membership_revision"])
+            check(op not in seen and event["actor"] == plan["actor"]
+                  and event["source"] is None and event.get("archive_operation")
+                  and event["event"] in ("transfer intent", "verified copy"), "Invalid archive receipt group")
+            seen.add(op)
+            prior = replayed(fd, event)
+            if not prior:
+                validate_pending_file(vault, event, root, plan)
+            results.append(dict(operation=op, event=event["event"], recorded=True, replayed=prior))
+        persist(fd, events, results)
+        return {"recorded": True, "results": results}
+    except (KeyError, TypeError, ValueError, AttributeError, IndexError) as exc:
+        raise HTTPException(409, "Incomplete or inconsistent archive receipt group") from exc
     finally:
         os.close(fd)

@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from pathlib import PurePosixPath
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from .membership import (
     MembershipError,
@@ -179,11 +179,42 @@ def _candidate(store: MembershipStore, enumeration_id: str, candidate_id: str, r
             "package_format": sniffed_format(definition), "members": members}, entries
 
 
-def prepare_apply(ws, request: dict, *, actor: str, roots, resolver, hide, gate, expected=None) -> dict:
+def _native(enumeration_id, expected, pins):
+    """Freeze verified, same-folder Seafile original occurrences without changing their paths."""
+    if not pins or len(pins) != len(expected):
+        raise MembershipError("source_pin_unavailable", "Native selection is not version pinned", 409)
+    entries = []
+    folders = set()
+    for shown, size in expected.items():
+        parts = shown.split("/")
+        if len(parts) < 4:
+            raise MembershipError("invalid_selection", "Select files inside an existing Package folder", 422)
+        path = "/" + "/".join(parts[1:])
+        pin = pins.get(path)
+        folder = parts[2]
+        relative = relative_path("/".join(parts[3:]))
+        if (pin is None or pin["size"] != size or not pin["commit"] or not pin["file_id"] or not relative):
+            raise MembershipError("source_pin_unavailable", "Native selection has changed", 409)
+        folders.add((pin["library"], parts[1], folder))
+        metadata = {"native_file_id": pin["file_id"], "apply_relative_path": relative}
+        uri = f"seafile://{pin['library']}{quote(path, safe='/')}"
+        entries.append(MembershipEnumeration.entry(enumeration_id, relative, uri, "file", size,
+                                                   version=pin["commit"], metadata=metadata))
+    if len(folders) != 1:
+        raise MembershipError("invalid_selection", "Select one existing Cell Package folder", 422)
+    _, _, folder = next(iter(folders))
+    members = sorted((_member(row) for _, row in entries), key=lambda item: item["path"])
+    return {"name": folder, "package_format": None, "members": members}, entries
+
+
+def prepare_apply(ws, request: dict, *, actor: str, roots, resolver, hide, gate, expected=None,
+                  native_pins=None) -> dict:
     store = MembershipEnumeration(ws)
 
     def prepare(enumeration_id: str):
         if "items" in request:
+            if native_pins is not None:
+                return _native(enumeration_id, expected, native_pins)
             return _manual(enumeration_id, request["items"], roots, resolver, hide, expected)
         return _candidate(store, enumeration_id, request["candidate_id"], request["proposal_revision"], resolver, gate)
 

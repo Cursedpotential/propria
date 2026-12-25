@@ -2160,6 +2160,7 @@ export const zPackageApplyRequest = z.object({
   name: z.string().min(1),
   description: z.string().nullish(),
   package_format: z.string().nullish(),
+  extract_archive: z.boolean().optional().default(false),
   request_key: z.string().min(1).regex(/\S/),
   members: z.array(zApplyMember).min(1),
   expected_membership_revision: z.string().regex(/^[1-9][0-9]*$/),
@@ -2176,6 +2177,7 @@ export const zPackageApplySelection = z.object({
   name: z.string().min(1),
   description: z.string().nullish(),
   package_format: z.string().nullish(),
+  extract_archive: z.boolean().optional().default(false),
   request_key: z.string().min(1).regex(/\S/),
   members: z.array(zApplyMember).min(1),
 });

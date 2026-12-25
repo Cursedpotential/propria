@@ -156,6 +156,16 @@ def register_file_browser(app: FastAPI, env) -> None:
         if not files:
             raise HTTPException(422, "The selection contains no files.")
         if apply:
+            if linked == "seafile":
+                from server.studio.revision_reader import RevisionReader
+
+                libraries = {path.split("/", 1)[0] for path in files}
+                if len(libraries) != 1 or any("/" not in path for path in files):
+                    raise HTTPException(422, "Select files from one Cell library")
+                library_name = next(iter(libraries))
+                native_paths = {"/" + path.split("/", 1)[1]: size for path, size in files.items()}
+                pins = await RevisionReader().native_selection(library_name, native_paths)
+                return items, files, pins
             return ([dict(item, root_id=linked) for item in items], files)
         shown = [{"path": path.removeprefix(folder + "/"), "size": size, "dependent": False}
                  for path, size in list(files.items())[:LIST_LIMIT]]

@@ -28,6 +28,33 @@ class RevisionReader:
         except (KeyError, OSError, ValueError, TimeoutError) as exc:
             raise HTTPException(503, "The Vault reader is unavailable") from exc
 
+    async def native_selection(self, library_name, files):
+        result = {}
+        identity = None
+        entries = list(files.items())
+        try:
+            for start in range(0, len(entries), 32):
+                batch = entries[start:start + 32]
+                payload = {"operation": "native_selection", "library_name": library_name,
+                           "files": [{"path": path, "size": size} for path, size in batch]}
+                async with asyncio.timeout(35):
+                    reply = await self._exchange(json.dumps(payload).encode() + b"\n")
+                if reply.get("error") == 409:
+                    raise HTTPException(409, "Native selection changed or is outside the managed library.")
+                current = (reply["library"], reply["commit"])
+                if identity is not None and current != identity:
+                    raise HTTPException(409, "Vault changed while preparing selection; select again.")
+                identity = current
+                if {row["path"]: row["size"] for row in reply["files"]} != dict(batch):
+                    raise HTTPException(409, "Native selection differs from the provider listing.")
+                for row in reply["files"]:
+                    result[row["path"]] = dict(row, library=current[0], commit=current[1])
+            return result
+        except (KeyError, OSError, ValueError, TimeoutError, AttributeError) as exc:
+            raise HTTPException(503, "The Vault selection reader is unavailable") from exc
+        finally:
+            self.close()
+
     async def _exchange(self, line):
         host, port = self.address.rsplit(":", 1)
         for attempt in range(2):

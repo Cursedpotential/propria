@@ -15222,6 +15222,11 @@ export interface components {
       description?: string | null;
       /** Package Format */
       package_format?: string | null;
+      /**
+       * Extract Archive
+       * @default false
+       */
+      extract_archive: boolean;
       /** Request Key */
       request_key: string;
       /** Members */
@@ -15239,6 +15244,11 @@ export interface components {
       description?: string | null;
       /** Package Format */
       package_format?: string | null;
+      /**
+       * Extract Archive
+       * @default false
+       */
+      extract_archive: boolean;
       /** Request Key */
       request_key: string;
       /** Members */

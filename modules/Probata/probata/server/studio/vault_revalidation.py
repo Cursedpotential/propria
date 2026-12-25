@@ -220,6 +220,7 @@ def preview(vault, package, previous_operation):
         "library": move["library"],
         "previous_operation": previous_operation,
         "previous_revision": move["membership_revision"],
+        **({"placement_mode": "in_place"} if move.get("placement_mode") == "in_place" else {}),
         **manifest_pins,
         "membership_revision": vault.revision,
         "membership_revision_id": header["unit_id"],
@@ -336,6 +337,7 @@ def event_for(plan, proof, actor):
         "commit": proof["head"],
         "members": plan["members"],
         "manifest": plan["manifest"],
+        **({"placement_mode": "in_place"} if plan.get("placement_mode") == "in_place" else {}),
         "revalidation": {
             key: plan[key]
             for key in (

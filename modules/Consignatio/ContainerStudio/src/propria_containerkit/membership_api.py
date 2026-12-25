@@ -549,12 +549,15 @@ gets it, so adoption pins members to their real B2 key and version and the locat
         data = body.model_dump()
         browser = getattr(request.app.state, "browser_selection", None)
         expected = None
+        native_pins = None
         if browser and "items" in data:
             mapped = await browser(request, data["items"], apply=True)
             if mapped is not None:
-                data["items"], expected = mapped
+                data["items"], expected = mapped[:2]
+                native_pins = mapped[2] if len(mapped) == 3 else None
         return await run_in_threadpool(invoke, prepare_apply, available(), data, actor=subject, roots=roots,
-                                       resolver=source_resolver, hide=root_hide(), gate=gate, expected=expected)
+                                       resolver=source_resolver, hide=root_hide(), gate=gate, expected=expected,
+                                       native_pins=native_pins)
 
     def expand_blocks(request: dict, subject: str) -> dict:
         """Turn each selection block of a block proposal into its stored shape before it is recorded.

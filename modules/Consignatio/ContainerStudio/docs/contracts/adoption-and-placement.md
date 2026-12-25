@@ -52,3 +52,10 @@ The [recorded workspace acceptance](../../../../../docs/handoffs/HANDOFF-2026-11
 - Platform mounts the kit at /api/studio and registers worker listing/input/document, approval and placement adapters. Use current API registration, not a second application. **Owner, 2026-11-29:** the tailnet is the boundary for worker calls; keep blockers to the fewest possible. Avoid same-process HTTP relays.
 
 Acceptance (TASK-20 with TASK-19/27): adopted representative native dependency package; deterministic identity/revision; exact preview versus persisted approved membership; checked/unchecked selection; no split bytes; dependency closure; collision and failure handling; one verified placement and idempotent retry; preserved original occurrence, attachment and source pointers; actual process starts only when requested and results trace to exact package/source version. Test on VPS. Exact schema fields and live ownership are still to be verified, not silently changed.
+
+
+### In-place adoption of managed Cell files
+
+Files that already reside in the configured Seafile Cell library are not moved out and back. The existing Studio selection/Prepare Apply workflow resolves the native library, immutable commit, file identity and size; the reviewed Package path must match the existing Cell-relative path. The authenticated file worker verifies the source bytes and publishes the ordinary .PACK definition and manifest. The same pending placement journal activates membership only after verified completion, with placement_mode=in_place and zero retired source locations. Existing external provider placement retains its normal move semantics.
+
+An explicit extract_archive request on one native ZIP preserves the archive and streams its validated members into the matching sibling folder. The manifest and journal bind each derived file to its archive operation and exact member path; no message imports are initiated merely by extraction. Existing outputs are verified, never overwritten, on retry. A registered native root is identified through the existing Filestash selection_roots mapping (seafile), not a separate catalog.

@@ -348,7 +348,7 @@ export function CreateBlocks({
         <div className="src-placement-review">
           {!placement.submitted && (
             <p className="studio-muted">
-              Apply verifies the Package in the Cell before removing files from their original locations.
+              Apply verifies the Package in the Cell. Files already in the Cell stay in place; external originals are retired only after verification.
             </p>
           )}
           {reviewed.selections.map((selection, index) => {
@@ -361,9 +361,11 @@ export function CreateBlocks({
                 {receipt ? (
                   <>
                     <p role="status">
-                      {moved
-                        ? `Package and .PACK/ verified in the Cell. Moved ${sourceCount} of ${sourceCount} source ${sourceCount === 1 ? "file" : "files"}.`
-                        : "Package and .PACK/ verified in the Cell. Source removal is unconfirmed."}
+                      {receipt.placement_mode === "in_place"
+                        ? "Package and .PACK/ verified in place. Original files were not moved or removed."
+                        : moved
+                          ? `Package and .PACK/ verified in the Cell. Moved ${sourceCount} of ${sourceCount} source ${sourceCount === 1 ? "file" : "files"}.`
+                          : "Package and .PACK/ verified in the Cell. Source removal is unconfirmed."}
                     </p>
                     {receipt.receipt_id && (
                       <p className="src-receipt-path">

@@ -176,7 +176,13 @@ async def stage(args, vault, client):
             raise ValueError("Mismatched prior intent")
         if op in data["verified"]:
             continue
-        tasks.append((op, src, target, previous, store_for(src)))
+        if src["storage_scheme"] == "seafile":
+            if (not operation or src["bucket"] != vault.library or "/" + src["key"] != path
+                    or not src.get("native_file_id")):
+                raise ValueError("Native selection is not in place")
+            tasks.append((op, src, target, previous, None))
+        else:
+            tasks.append((op, src, target, previous, store_for(src)))
     print(len(items), "inventory", len(tasks), "pending", flush=True)
     async def committed_checksum(path, revision, *, size):
         async with block_readback:
@@ -187,7 +193,7 @@ async def stage(args, vault, client):
         async def log(event, **fields):
             await record(event, operation=op, source=src, path=str(target), **fields)
 
-        if not await current(store, src):
+        if store is not None and not await current(store, src):
             raise ValueError("Source no longer current")
         if not previous or previous["event"] == "failed":
             await log("transfer intent")
@@ -198,10 +204,26 @@ async def stage(args, vault, client):
             if src["size"] > block_limit:
                 verify = partial(committed_checksum, size=src["size"])
             started = monotonic()
-            result = await copy_verified(vault, store, src, target, checksum_reader=verify)
-            print(op, 'copy and readback seconds', round(monotonic() - started, 3), flush=True)
-            if not await current(store, src):
-                raise ValueError("Source changed during transfer")
+            if store is None:
+                pin = {"path": str(target), "commit": src["version"], "size": src["size"]}
+                head = (await vault.api())["head_commit_id"]
+                await asyncio.to_thread(check_tree, vault.library, head, [pin])
+                info = await vault.client.get(vault.base + vault.repo + "file/revision/",
+                                              headers=vault.headers,
+                                              params={"p": str(target), "commit_id": src["version"]})
+                info.raise_for_status()
+                if info.headers.get("oid") != src["native_file_id"]:
+                    raise ValueError("Native file identity changed")
+                checksum, size = await (verify or vault.checksum)(target, src["version"])
+                if size != src["size"]:
+                    raise ValueError("Native file size changed")
+                await asyncio.to_thread(check_tree, vault.library, (await vault.api())["head_commit_id"], [pin])
+                result = {"commit": src["version"], "sha256": checksum, "size": size}
+            else:
+                result = await copy_verified(vault, store, src, target, checksum_reader=verify)
+                if not await current(store, src):
+                    raise ValueError("Source changed during transfer")
+            print(op, 'verification seconds', round(monotonic() - started, 3), flush=True)
         except Exception as exc:
             await log("failed", error=type(exc).__name__, source_state="unconfirmed")
             raise
@@ -229,6 +251,17 @@ async def stage(args, vault, client):
     final = await inventory()
     if any(data[k] != final[k] for k in ("home", "membership_revision", "items")):
         raise ValueError("Package changed during transfer")
+    if final.get("extract_archive"):
+        from server.studio.vault_archive import extract
+
+        expected = await extract(vault, final, record_parts, args.concurrency)
+        checked = await inventory()
+        if any(checked[k] != final[k] for k in ("home", "membership_revision", "items")):
+            raise ValueError("Package changed during extraction")
+        actual = {op for op, row in checked["verified"].items() if row.get("archive_operation")}
+        if actual != expected:
+            raise ValueError("Archive extraction receipt inventory differs")
+        final = checked
     if args.retained_sms:
         if final["retained_sms"] != data["retained_sms"]:
             raise ValueError("Retained selection changed during transfer")

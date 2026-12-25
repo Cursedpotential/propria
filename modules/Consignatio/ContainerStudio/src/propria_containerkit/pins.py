@@ -56,14 +56,14 @@ def is_pinned(source: dict) -> bool:
     """True when a membership source names an exact pinned object version under an accepted storage scheme. Pure."""
     parsed = urlsplit(source.get("source_locator") or "")
     version = source.get("provider_version") or source.get("source_version_id")
-    return (parsed.scheme in accepted_storage_schemes() and bool(parsed.netloc) and bool(version) and version != "null"
+    return (parsed.scheme in (*accepted_storage_schemes(), "seafile") and bool(parsed.netloc) and bool(version) and version != "null"
             and source.get("version_state") == PINNED)
 
 
 def b2_key(source: dict) -> str | None:
     """The object key of a configured/``b2://``/``s3://`` source locator, decoded; None for any other locator. Pure."""
     parsed = urlsplit(source.get("source_locator") or "")
-    return unquote(parsed.path).lstrip("/") if parsed.scheme in accepted_storage_schemes() else None
+    return unquote(parsed.path).lstrip("/") if parsed.scheme in (*accepted_storage_schemes(), "seafile") else None
 
 
 def placed_pins(publications: list[dict], removals: list[dict] | None = None) -> dict[str, dict]:

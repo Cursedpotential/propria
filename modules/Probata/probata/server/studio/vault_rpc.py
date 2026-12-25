@@ -22,6 +22,34 @@ async def revision(vault, item):
     return transfer_path(vault.transfer(link))
 
 
+async def selection(vault, request):
+    # The Platform has expanded this owner selection through the configured provider.
+    # Pin only the managed library; never treat an arbitrary WebDAV path as a version.
+    info = await vault.api()
+    if request["library_name"] != info["name"]:
+        raise ValueError("Selection is not in the managed Cell library")
+    head = info["head_commit_id"]
+    entries = request["files"]
+    if not entries or len(entries) > 64:
+        raise ValueError("Invalid native selection batch")
+    listings = {}
+    pins = []
+    for entry in entries:
+        path = vault._path(entry["path"])
+        if len(path.parts) < 4 or any(part.startswith(".") for part in path.parts[1:]):
+            raise ValueError("Select whole files under an existing Cell Package folder")
+        parent = str(path.parent)
+        if parent not in listings:
+            listings[parent] = {row["name"]: row for row in await vault.api("dir/", p=parent)}
+        row = listings[parent].get(path.name)
+        if not row or row["type"] != "file" or row["size"] != entry["size"]:
+            raise ValueError("Selected file changed")
+        pins.append({"path": str(path), "size": row["size"], "file_id": row["id"]})
+    if (await vault.api())["head_commit_id"] != head:
+        raise ValueError("Vault changed while pinning selection")
+    return {"library": vault.library, "commit": head, "files": pins}
+
+
 async def main():
     token = Path(os.environ["PROPRIA_VAULT_WORKER_TOKEN_FILE"]).read_bytes().strip()
     slots = asyncio.Semaphore(int(os.environ["PROPRIA_VAULT_ACTIVITY_SLOTS"]))
@@ -38,8 +66,11 @@ async def main():
             while line := await asyncio.wait_for(reader.readline(), 90):
                 try:
                     async with slots, asyncio.timeout(30):
-                        path = await revision(vault, json.loads(line))
-                    reply = {"path": path}
+                        request = json.loads(line)
+                        if request.get("operation") == "native_selection":
+                            reply = await selection(vault, request)
+                        else:
+                            reply = {"path": await revision(vault, request)}
                 except (KeyError, ValueError, TypeError):
                     reply = {"error": 409}
                 except Exception:

@@ -50,6 +50,11 @@ async def finish(vault, data, operation_id, record, store_for):
     checked_buckets = set()
     for row in sources:
         src = row["source"]
+        if src["storage_scheme"] == "seafile":
+            if (src["bucket"] != vault.library or "/" + src["key"] != row["path"]
+                    or src["version"] != row["commit"] or data["latest"][row["operation"]] != row):
+                raise ValueError("In-place original differs from its verified source")
+            continue
         if src["storage_scheme"] == "linode" and src["bucket"] not in checked_buckets:
             status = await store_for(src).request("GET", "", params={"versioning": ""})
             status.raise_for_status()
@@ -68,6 +73,8 @@ async def finish(vault, data, operation_id, record, store_for):
     for row in sources:
         op = row["operation"]
         src = row["source"]
+        if src["storage_scheme"] == "seafile":
+            continue
         store = store_for(src)
         latest = data["latest"][op]["event"]
         if latest == "source removal verified":
@@ -88,6 +95,8 @@ async def finish(vault, data, operation_id, record, store_for):
         print(op, "source removal verified", flush=True)
     operation = digest_id("move", data["cell"], data["package"], manifest["operation"], data["membership_revision"])
     receipt = {k: manifest[k] for k in ("operation", "commit", "path", "sha256", "size", "inventory_operations")}
+    native = bool(sources) and all(row["source"]["storage_scheme"] == "seafile" for row in sources)
     await record("completed move", contract="studio.vault-move/v1", operation=operation,
-                 members=members, manifest=receipt, commit=head)
+                 members=members, manifest=receipt, commit=head,
+                 **({"placement_mode": "in_place"} if native else {}))
     return operation
