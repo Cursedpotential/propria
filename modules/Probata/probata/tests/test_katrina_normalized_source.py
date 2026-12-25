@@ -44,16 +44,7 @@ def test_registered_source_routes_keep_unified_and_raw_distinct(monkeypatch):
         if statements == ("INFO FOR DB;",):
             return [{"tables": {"message": "", TABLE: "", "katrina_sms_raw": ""}}]
         if statements[0].startswith("SELECT VALUE count()"):
-            return [
-                [
-                    28152
-                    if f"FROM {TABLE} " in s
-                    else 162980
-                    if "FROM message " in s
-                    else 28152
-                ]
-                for s in statements
-            ]
+            return [[28152 if f"FROM {TABLE} " in s else 162980 if "FROM message " in s else 28152] for s in statements]
         if "GROUP BY thread" in statements[0]:
             assert f"FROM {TABLE} " in statements[0]
             assert "FROM katrina_thread" in statements[1]
@@ -79,9 +70,7 @@ def test_registered_source_routes_keep_unified_and_raw_distinct(monkeypatch):
     app = FastAPI()
     sms_routes.register_sms_routes(app)
     with TestClient(app) as client:
-        tables = {
-            row["id"]: row for row in client.get("/v1/sms/tables").json()["items"]
-        }
+        tables = {row["id"]: row for row in client.get("/v1/sms/tables").json()["items"]}
         assert tables[TABLE] == {
             "id": TABLE,
             "label": "Katrina Device (Normalized)",
@@ -89,54 +78,23 @@ def test_registered_source_routes_keep_unified_and_raw_distinct(monkeypatch):
             "total": 28152,
         }
         assert tables["message"]["total"] == 162980
-        assert (
-            client.get(f"/v1/sms/tables/{TABLE}/conversations").json()["items"][0][
-                "address"
-            ]
-            == THREAD
-        )
+        assert client.get(f"/v1/sms/tables/{TABLE}/conversations").json()["items"][0]["address"] == THREAD
         page = client.get(f"/v1/sms/tables/{TABLE}/window", params={"offset": 0}).json()
         assert page["total"] == 1
         item = page["items"][0]
         assert item["source"]["record"] == NATIVE and item["source"]["version"] == "v1"
-        assert item["source"]["raw_href"].startswith(
-            "/v1/sms/tables/katrina_sms_raw/raw-records/"
-        )
-        assert item["attachments"][0]["href"].startswith(
-            f"/v1/sms/tables/{TABLE}/attachments/"
-        )
+        assert item["source"]["raw_href"].startswith("/v1/sms/tables/katrina_sms_raw/raw-records/")
+        assert item["attachments"][0]["href"].startswith(f"/v1/sms/tables/{TABLE}/attachments/")
         assert item["holder_direction_uncertain"] is True
-        assert (
-            client.get(
-                f"/v1/sms/tables/{TABLE}/messages", params={"address": THREAD}
-            ).status_code
-            == 200
-        )
-        assert (
-            client.get(
-                f"/v1/sms/tables/{TABLE}/messages", params={"address": "thread:fixture"}
-            ).status_code
-            == 404
-        )
+        assert client.get(f"/v1/sms/tables/{TABLE}/messages", params={"address": THREAD}).status_code == 200
+        assert client.get(f"/v1/sms/tables/{TABLE}/messages", params={"address": "thread:fixture"}).status_code == 404
         key = base64.urlsafe_b64encode(ROW["id"].encode()).decode().rstrip("=")
-        assert (
-            client.get(f"/v1/sms/tables/{TABLE}/records/{key}").json()["id"]
-            == ROW["id"]
-        )
+        assert client.get(f"/v1/sms/tables/{TABLE}/records/{key}").json()["id"] == ROW["id"]
         assert client.get(f"/v1/sms/tables/message/records/{key}").status_code == 404
         old_cursor = (
-            base64.urlsafe_b64encode(
-                json.dumps([ROW["date"], "message:fixture"]).encode()
-            )
-            .decode()
-            .rstrip("=")
+            base64.urlsafe_b64encode(json.dumps([ROW["date"], "message:fixture"]).encode()).decode().rstrip("=")
         )
-        assert (
-            client.get(
-                f"/v1/sms/tables/{TABLE}/window", params={"cursor": old_cursor}
-            ).status_code
-            == 422
-        )
+        assert client.get(f"/v1/sms/tables/{TABLE}/window", params={"cursor": old_cursor}).status_code == 422
 
 
 def test_separate_export_identity_evidence_and_ocr_guard(monkeypatch):
@@ -149,11 +107,7 @@ def test_separate_export_identity_evidence_and_ocr_guard(monkeypatch):
 
     monkeypatch.setattr(sms_export, "_message_sql", page_sql)
     monkeypatch.setattr(sms_export, "_message_notes", no_notes)
-    items = asyncio.run(
-        sms_export._selected_items(
-            sms_export.ExportRequest(table=TABLE, ids=[ROW["id"]])
-        )
-    )
+    items = asyncio.run(sms_export._selected_items(sms_export.ExportRequest(table=TABLE, ids=[ROW["id"]])))
     assert items[0]["source"]["record"] == NATIVE
     assert sms_export._source_identity(items[0]) == NATIVE
     with pytest.raises(HTTPException) as error:
@@ -165,11 +119,7 @@ def test_separate_export_identity_evidence_and_ocr_guard(monkeypatch):
         )
     assert error.value.status_code == 409
     with pytest.raises(HTTPException):
-        asyncio.run(
-            sms_export._selected_items(
-                sms_export.ExportRequest(table=TABLE, ids=["message:fixture"])
-            )
-        )
+        asyncio.run(sms_export._selected_items(sms_export.ExportRequest(table=TABLE, ids=["message:fixture"])))
 
 
 def test_index_and_datetime_scope(monkeypatch):
@@ -180,10 +130,7 @@ def test_index_and_datetime_scope(monkeypatch):
         return [{"building": {"status": "ready"}}]
 
     monkeypatch.setattr(sms_routes, "_sql", sql)
-    assert (
-        asyncio.run(sms_routes._search_backend(TABLE, "fictional", "standard"))
-        == "bm25"
-    )
+    assert asyncio.run(sms_routes._search_backend(TABLE, "fictional", "standard")) == "bm25"
     assert "date" in sms_routes._single_scan_page(TABLE, "id,date", "", "date,id", 0, 5)
     assert "source_version" in sms_routes._normalized_columns(TABLE)
 
@@ -233,10 +180,7 @@ def test_exact_separate_projection_real_415():
     assert len(matches) == 1, result.stdout[-4000:]
     items = sms_routes._timeline_items(matches[0], TABLE)
     assert items[0]["source"]["record"] == "katrina_sms_raw:a"
-    assert (
-        items[0]["source"]["version"] == "v1"
-        and items[0]["holder_direction_uncertain"] is True
-    )
+    assert items[0]["source"]["version"] == "v1" and items[0]["holder_direction_uncertain"] is True
     assert items[1]["source"]["kind"] == "screenshot_ocr"
     assert items[1]["date"] is None and items[1]["sender"] is None
     assert "raw_href" not in items[1]["source"]
