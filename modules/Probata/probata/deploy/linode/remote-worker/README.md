@@ -43,11 +43,27 @@ The OpenCode supervisor starts the restored `/home/kasm-user/.local/share/openco
 
 The source native worker was stopped with zero queued or running tasks. Its 36 task-history records and existing A2A and LiteLLM-hop bearer material were copied after that freeze. Source native Codex, OpenCode supervisor, and private OpenCode socket units are stopped and disabled; they must not become writers against the retained source state.
 
-The target passed native MCP initialize, list of nine tools, and a health call identifying the restored devbox. A2A rejects an unauthenticated request with HTTP 401 and accepts the original bearer credential. OpenCode rejects unauthenticated health with HTTP 401 and returns HTTP 200 with its original Basic credential through both the loopback listener and private host socket. No model inference was run for these migration checks.
+The target passed native MCP initialize, list of nine tools, and a health call identifying the restored devbox. A2A rejects an unauthenticated request with HTTP 401 and accepts the original bearer credential. OpenCode rejects unauthenticated `/api/info` with HTTP 401 JSON and returns HTTP 200 JSON with its original Basic credential through the private portal. No model inference was run for these migration checks.
 
 Both restored devbox worker isolation modes passed their existing selftests. Historical workspace identity markers were preserved. Only the byte-verified default workspace was rebound to the target filesystem identity; unrelated old desktop/worktree identities were not mapped onto the canonical checkout.
 
 See the [Holdings and workers restoration receipt](../../../../../../docs/receipts/2026-12-09-linode-holdings-workers.md) for database, registry, transfer, and validation evidence.
+
+## Restore the existing private OpenCode Service
+
+The restored portal uses the existing Tailscale Service `svc:opencode` at `https://opencode.tilapia-skilift.ts.net/`, with HTTPS on port 443. Do not create a second Service, enable Funnel, or change the tailnet grants. Verify the old host no longer advertises this Service and its portal socket is inactive before restoring the mapping on Linode. The existing authenticated Linode portal socket already listens on the device's Tailscale IP; it does not need a loopback binding or an OpenCode worker restart.
+
+On the existing Linode host, after confirming the configured portal socket is listening on the current Tailscale address:
+
+```sh
+portal_address=$(tailscale ip -4)
+tailscale serve --service=svc:opencode --https=443 --yes "http://${portal_address}:4096"
+tailscale serve status --json
+```
+
+The initial CLI result can indicate host approval is pending. Allow the existing policy/control plane to settle, then recheck HTTPS. If it remains pending, an administrator must approve the exact Linode host under the [existing Service](https://console.tailscale.com/admin/services), not broaden its grants or add a new Service.
+
+2026-12-24 restoration validation: the old OVH-Files Service configuration was absent and its portal socket inactive. Linode restored the existing private Service; no socket or OpenCode worker restart occurred, and Funnel remained disabled. The initial approval-pending indication resolved without a policy or administrator change. Both Windows and Linode reached HTTPS `/api/info` and received HTTP 401 JSON without credentials. The retained Basic credential, used only in process on the server, returned HTTP 200 JSON reporting OpenCode 2.4.5 over both the native private portal and the HTTPS Service. A generic SPA route returning HTML is not authentication evidence.
 
 ## Package installation during migration
 
