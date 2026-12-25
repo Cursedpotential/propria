@@ -256,6 +256,7 @@ class VaultClient(Library):
 async def copy_verified(library, store, src, target, *, checksum_reader=None):
     """Reconcile an existing file or stream its pinned original and verify the revision."""
     digest = hashlib.sha256()
+    md5 = hashlib.md5(usedforsecurity=False) if src.get("provider_md5") else None
     count = 0
 
     async def chunks():
@@ -263,6 +264,8 @@ async def copy_verified(library, store, src, target, *, checksum_reader=None):
         async for part in store.stream(src["key"], version_id=src["version"]):
             count += len(part)
             digest.update(part)
+            if md5 is not None:
+                md5.update(part)
             yield part
 
     if await library.prepare(target):
@@ -274,6 +277,8 @@ async def copy_verified(library, store, src, target, *, checksum_reader=None):
     verify = checksum_reader or library.checksum
     checksum, length = await verify(target, commit)
     if (count != src["size"] or length != count or checksum != digest.hexdigest()
-            or src.get("sha256") and checksum != src["sha256"]):
+            or src.get("sha256") and checksum != src["sha256"]
+            or md5 is not None and md5.hexdigest() != src["provider_md5"]):
         raise ValueError("Source and destination verification failed")
-    return dict(commit=commit, sha256=checksum, size=length)
+    return dict(commit=commit, sha256=checksum, size=length,
+                **({"source_md5": md5.hexdigest()} if md5 is not None else {}))

@@ -512,7 +512,7 @@ class GoogleDriveStore:
             "metadata": metadata,
         }
 
-    async def head_optional(self, key: str, version: str = "") -> dict[str, object] | None:
+    async def head_optional(self, key: str, version: str = "", *, include_provider_md5=False) -> dict[str, object] | None:
         """Return ``{version, size, copy_metadata}`` for ``key``, or None when absent."""
         meta = await self._resolve_file(key)
         if meta is None:
@@ -534,6 +534,7 @@ class GoogleDriveStore:
             "can_trash": (meta.get("capabilities") or {}).get("canTrash") is True,
             "size": int(meta.get("size") or 0),  # type: ignore[call-overload]
             "sha256": str(meta.get("sha256Checksum") or ""),
+            **({"provider_md5": str(meta.get("md5Checksum") or "")} if include_provider_md5 else {}),
             "copy_metadata": copy_metadata,
         }
 
@@ -960,6 +961,20 @@ class GoogleDriveStore:
             head = await self.head_optional(pack_path + name)
             if not head or not head["size"]:
                 raise ObjectStoreError("The committed package metadata is missing from Google Drive")
+
+    async def require_archive_source(self, key: str, version: str, size: int) -> dict:
+        """Retained ZIP custody requires a pinned revision and provider digest, not Trash permission."""
+        import re
+        from .investigation.container_move import MoveFailed
+
+        pin = await self.head_optional(key, version, include_provider_md5=True)
+        if not pin or ":" not in version or pin["size"] != size:
+            raise MoveFailed("Archive source revision or size changed")
+        sha = pin.get("sha256") or ""
+        md5 = pin.get("provider_md5") or ""
+        if not re.fullmatch("[0-9a-f]{64}", sha) and not re.fullmatch("[0-9a-f]{32}", md5):
+            raise MoveFailed("Archive has no provider checksum")
+        return {"sha256": sha, "provider_md5": md5, "retain_source": True}
 
     async def require_move_source(self, key: str, version: str, size: int) -> str:
         """Return the verified digest of the movable revision before copying any bytes."""

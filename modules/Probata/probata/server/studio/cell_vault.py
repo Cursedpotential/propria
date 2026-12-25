@@ -231,6 +231,14 @@ class CellVault:
                             or verified.get("source_state") != "present" or removal != verified):
                         raise ValueError("In-place original is not verified at its exact source")
                     continue
+                if receipt.get("placement_mode") == "copy_retained":
+                    if (not source.get("retain_source") or source["storage_scheme"] != "gdrive"
+                            or verified.get("source_state") != "present" or removal != verified
+                            or source.get("provider_md5") and verified.get("source_md5") != source["provider_md5"]):
+                        raise ValueError("Retained source requires verified copy without removal")
+                    continue
+                if source.get("retain_source"):
+                    raise ValueError("Retained original cannot be moved")
                 if source.get("storage_scheme") == "seafile":
                     raise ValueError("Native source requires an in-place receipt")
                 if (removal["event"] != "source removal verified" or removal["source_state"] != "absent"

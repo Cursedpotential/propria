@@ -128,8 +128,11 @@ def validate_file(vault, event, root, pending=None):
         check(type(event["size"]) is int and expected["size"] == event["size"]
               and (not expected.get("sha256") or expected["sha256"] == event["sha256"]),
               "Destination size or digest mismatch")
+        check(not source or not source.get("provider_md5") or
+              (event.get("source_md5") == source["provider_md5"] and event.get("source_state") == "present"),
+              "Provider checksum verification missing")
         return
-    if source is not None and source["storage_scheme"] == "seafile":
+    if source is not None and (source["storage_scheme"] == "seafile" or source.get("retain_source")):
         raise ValueError("In-place source must never be removed")
     verified = vault.verified.get(op)
     check(source and verified and all(event[k] == verified[k] for k in ("commit", "size", "sha256")),
@@ -182,6 +185,8 @@ def pending_items(plan):
                              "bucket": row["bucket"], "key": row["key"],
                              "version": row["b2_version"], "size": row["size"],
                              "sha256": row.get("indexed_source", {}).get("sha256"),
+                             **({"retain_source": True, "provider_md5": row["indexed_source"]["provider_md5"]}
+                                if row.get("indexed_source", {}).get("retain_source") else {}),
                              **({"native_file_id": row["indexed_source"]["native_file_id"]}
                                 if plan["source_storage"]["storage_scheme"] == "seafile" else {})}
         for row in plan["files"] if row["destination"].startswith(prefix)
@@ -199,8 +204,15 @@ def validate_pending_file(vault, event, root, plan):
 
         check(plan.get("extract_archive") is True, "Archive extraction was not approved")
         original = vault.verified[event["archive_operation"]]
+        scope = plan.get("archive_members")
         check(original["package"] == plan["package"] and original["source"] in pending_items(plan).values()
-              and original["source"]["storage_scheme"] == "seafile", "Archive source is not the approved original")
+              and (original["source"]["storage_scheme"] == "seafile" or
+                   scope and original["source"].get("retain_source") is True),
+              "Archive source is not the approved original")
+        if scope:
+            selected = [item for item in scope if item["member"] == event["archive_member"]]
+            check(len(selected) == 1 and all(event.get(k) == selected[0][k] for k in ("size", "sha256"))
+                  and event.get("archive_crc32") == selected[0]["crc32"], "Derivative outside selected archive scope")
         fields = archive_member_fields(original, event["archive_member"], event["size"], event["sha256"])
         check(all(event.get(k) == v for k, v in fields.items()), "Archive derivative differs from original")
     else:
@@ -253,6 +265,21 @@ def append(workspace, cell, package, event, revision, folder, associations, *, p
                 check(event["manifest"]["path"] == f"{root}{PACKAGE_METADATA}/manifest.json", "Wrong Package manifest")
                 expected = {a for a, pid in vault.members.items() if pid == package}
                 check(set(associations) == expected, "Membership changed")
+                if pending and pending.get("archive_members"):
+                    from server.studio.vault_archive import archive_member_fields
+
+                    original, = [row for row in vault.verified.values()
+                                 if row.get("package") == package and row.get("source") in pending_items(pending).values()]
+                    wanted = {archive_member_fields(original, item["member"], item["size"], item["sha256"])["operation"]
+                              for item in pending["archive_members"]}
+                    derived = [row for row in event["members"] if row.get("archive_operation")]
+                    check(all(all(row.get(k) == vault.verified[row["operation"]].get(k)
+                                  for k in ("archive_operation", "archive_member", "archive_crc32"))
+                              for row in derived), "Archive lineage differs from verified receipt")
+                    actual = {row["operation"] for row in derived}
+                    failed = {op for op, row in vault.latest.items() if row.get("package") == package
+                              and row.get("archive_operation") and row["event"] == "failed"}
+                    check(not actual & failed and actual | failed == wanted, "Selected archive receipt inventory differs")
                 vault._check_move(event, expected)
                 for item in event["members"]:
                     for aid in item.get("association_ids", []):

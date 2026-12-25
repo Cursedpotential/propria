@@ -33,6 +33,10 @@ def members_for(data, library):
             continue
         ids = paths.pop(path, [])
         role = "metadata" if PACKAGE_METADATA in PurePosixPath(path).parts else "derivative"
+        if src.get("retain_source"):
+            item["source_retained"] = True
+            item["provider_md5"] = src.get("provider_md5")
+            item["provider_version"] = src["version"]
         members.append(dict(item, association_ids=ids, role="original" if ids else role))
     if data.get("operation_id"):
         if paths or baseline or not members or any(m["role"] != "original" for m in members):
@@ -49,6 +53,7 @@ def members_for(data, library):
             for row in sorted(extracted, key=lambda row: row["path"]):
                 members.append({k: row[k] for k in ("path", "operation", "commit", "size", "sha256",
                                                     "archive_operation", "archive_member")}
+                               | ({"archive_crc32": row["archive_crc32"]} if row.get("archive_crc32") else {})
                                | {"association_ids": [], "role": "derivative"})
         return None, members
     if paths or not baseline or not members:
@@ -99,6 +104,9 @@ async def manifest_bytes(vault, data, baseline, members):
         entry["provenance"] = {k: entry.pop(k) for k in ("uri", "b2", "version_state", "unpinned_reason")
                                if k in entry}
         entry.update({k: item[k] for k in ("path", "operation", "commit", "sha256", "size")})
+        if item.get("source_retained"):
+            entry["provenance"].update(source_retained=True, provider_md5=item.get("provider_md5"),
+                                       provider_version=item["provider_version"])
         entry.update(library=vault.library, uri="seafile://" + vault.library + quote(item["path"]),
                      version_state="pinned", unpinned_reason=None)
     derived = [m for m in members if m["role"] != "original"]
@@ -110,6 +118,7 @@ async def manifest_bytes(vault, data, baseline, members):
                     if row.get("archive_operation") and row["event"] == "failed"]
         doc["archive_extraction"] = {
             "status": "partial" if failures else "complete",
+            **({"selected_members": data["archive_members"]} if data.get("archive_members") else {}),
             "verified_count": sum(bool(m.get("archive_operation")) for m in derived),
             "failed": [{k: row[k] for k in ("operation", "path", "archive_operation", "archive_member",
                                              "size", "sha256", "error", "observed")}

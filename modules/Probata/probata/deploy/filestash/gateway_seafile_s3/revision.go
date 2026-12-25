@@ -20,6 +20,16 @@ func (d *driveRoot) revision(w http.ResponseWriter, r *http.Request, key string)
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
+	retain := r.Header.Get("X-Propria-Retain-Source") == "true"
+	sha, md5 := r.Header.Get("X-Propria-SHA256"), r.Header.Get("X-Propria-MD5")
+	if retain && r.Method != http.MethodHead && r.Method != http.MethodGet {
+		w.WriteHeader(http.StatusForbidden)
+		return
+	}
+	if !validSourceDigests(retain, sha, md5) {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
 	ctx := r.Context()
 	src := driveRoot{GDrive: d.GDrive, root: d.source}
 	parent, name := path.Split(key)
@@ -33,12 +43,12 @@ func (d *driveRoot) revision(w http.ResponseWriter, r *http.Request, key string)
 	}
 	get := func() (*drive.File, error) {
 		return d.Client.Files.Get(id).Context(ctx).SupportsAllDrives(true).
-			Fields("id,name,parents,trashed,headRevisionId,size,sha256Checksum,capabilities(canTrash)").Do()
+			Fields("id,name,parents,trashed,headRevisionId,size,sha256Checksum,md5Checksum,capabilities(canTrash)").Do()
 	}
 	matches := func(f *drive.File) bool {
 		return f != nil && f.Id == id && f.Name == name && len(f.Parents) == 1 &&
-			f.Parents[0] == dir.Id && f.HeadRevisionId == rev && len(f.Sha256Checksum) == 64 &&
-			f.Sha256Checksum == r.Header.Get("X-Propria-SHA256")
+			f.Parents[0] == dir.Id && f.HeadRevisionId == rev &&
+			(sha == "" || f.Sha256Checksum == sha) && (md5 == "" || f.Md5Checksum == md5)
 	}
 	f, err := get()
 	if err != nil {
@@ -70,6 +80,9 @@ func (d *driveRoot) revision(w http.ResponseWriter, r *http.Request, key string)
 	}
 	w.Header().Set(sourceVersion, id+":"+rev)
 	w.Header().Set("X-Propria-SHA256", f.Sha256Checksum)
+	if retain {
+		w.Header().Set("X-Propria-MD5", f.Md5Checksum)
+	}
 	w.Header().Set("X-Propria-Can-Trash", strconv.FormatBool(f.Capabilities != nil && f.Capabilities.CanTrash))
 	if f.Trashed {
 		others, err := src.children(dir.Id, name)
@@ -110,4 +123,15 @@ func (d *driveRoot) revision(w http.ResponseWriter, r *http.Request, key string)
 	default:
 		w.WriteHeader(http.StatusMethodNotAllowed)
 	}
+}
+
+func validSourceDigests(retain bool, sha, md5 string) bool {
+	hex := func(value string, size int) bool {
+		return len(value) == size && strings.Trim(value, "0123456789abcdef") == ""
+	}
+	if !retain {
+		return hex(sha, 64) && md5 == ""
+	}
+	return (sha == "" || hex(sha, 64)) && (md5 == "" || hex(md5, 32)) &&
+		(sha != "" || md5 != "")
 }

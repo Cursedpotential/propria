@@ -66,14 +66,15 @@ async def finish(vault, data, operation_id, record, store_for):
         store = store_for(src)
         pin = await store.head_optional(src["key"])
         if (not pin or pin["version"] != src["version"] or pin["size"] != row["size"]
-                or pin.get("can_trash") is False):
+                or (src.get("provider_md5") and pin.get("provider_md5") != src["provider_md5"])
+                or (not src.get("retain_source") and pin.get("can_trash") is False)):
             raise ValueError("Source changed or unavailable for removal")
     if (await vault.api())["head_commit_id"] != head:
         raise ValueError("Vault revision changed during preflight")
     for row in sources:
         op = row["operation"]
         src = row["source"]
-        if src["storage_scheme"] == "seafile":
+        if src["storage_scheme"] == "seafile" or src.get("retain_source"):
             continue
         store = store_for(src)
         latest = data["latest"][op]["event"]
@@ -96,7 +97,8 @@ async def finish(vault, data, operation_id, record, store_for):
     operation = digest_id("move", data["cell"], data["package"], manifest["operation"], data["membership_revision"])
     receipt = {k: manifest[k] for k in ("operation", "commit", "path", "sha256", "size", "inventory_operations")}
     native = bool(sources) and all(row["source"]["storage_scheme"] == "seafile" for row in sources)
+    retained = bool(sources) and all(row["source"].get("retain_source") for row in sources)
     await record("completed move", contract="studio.vault-move/v1", operation=operation,
                  members=members, manifest=receipt, commit=head,
-                 **({"placement_mode": "in_place"} if native else {}))
+                 **({"placement_mode": "in_place"} if native else {"placement_mode": "copy_retained"} if retained else {}))
     return operation

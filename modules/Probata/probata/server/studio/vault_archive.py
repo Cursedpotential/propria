@@ -1,6 +1,7 @@
 """Stream an explicitly approved ZIP to its sibling directory, with native readback."""
 import asyncio
 import hashlib
+import re
 import stat
 import tempfile
 import zipfile
@@ -76,6 +77,8 @@ async def trailing_cr(vault, fields, commit):
 
 async def extract(vault, data, record_parts, concurrency, *, record_failure):
     original, = [row for row in data["verified"].values() if row.get("source")]
+    if data.get("archive_members"):
+        return await extract_selected(vault, data, original, record_parts, record_failure)
     with tempfile.TemporaryFile() as temporary:
         digest = hashlib.sha256()
         size = 0
@@ -158,3 +161,139 @@ async def extract(vault, data, record_parts, concurrency, *, record_failure):
                     if verified:
                         await record_parts("verified copy", verified)
             return expected
+
+
+def validate_selection(scope):
+    """Canonical exact member selection, independently validated at preview and extraction."""
+    if not scope:
+        raise ValueError("Select at least one archive member")
+    paths = set()
+    for row in scope:
+        name = row["member"]
+        if (type(row["size"]) is not int or row["size"] < 0
+                or not re.fullmatch("[0-9a-f]{64}", row["sha256"])
+                or not re.fullmatch("[0-9a-f]{8}", row["crc32"])):
+            raise ValueError("Archive selection needs exact size, CRC and SHA256")
+        archive_member_fields({"path": "/archive.zip", "operation": ""}, name, row["size"], row["sha256"])
+        key = name.casefold()
+        if key in paths:
+            raise ValueError("Archive selection contains duplicate or colliding members")
+        paths.add(key)
+    if any(str(parent) in paths for p in paths for parent in PurePosixPath(p).parents):
+        raise ValueError("Archive selection contains a file-directory collision")
+    return sorted(scope, key=lambda row: row["member"])
+
+
+def selected_members(archive, scope):
+    """Resolve only explicit entries; reject ambiguous names, symlinks and conflicting ancestors."""
+    result = {}
+    entries = archive.infolist()
+    for row in scope:
+        name = row["member"]
+        key = name.casefold()
+        matched = [info for info in entries if info.filename.rstrip("/").casefold() == key]
+        if len(matched) != 1:
+            raise ValueError("Selected archive member is missing or ambiguous")
+        info = matched[0]
+        if (info.filename != name or info.is_dir() or stat.S_ISLNK(info.external_attr >> 16)
+                or info.file_size != row["size"] or f"{info.CRC:08x}" != row["crc32"]):
+            raise ValueError("Selected archive member metadata differs")
+        ancestors = {str(parent) for parent in PurePosixPath(key).parents}
+        if any(not item.is_dir() and (item.filename.casefold() in ancestors
+                                     or item.filename.casefold().startswith(key + "/"))
+               for item in entries):
+            raise ValueError("Selected archive path conflicts with another entry")
+        result[name] = info
+    return result
+
+
+async def extract_selected(vault, data, original, record_parts, record_failure):
+    """Read the verified ZIP central directory and selected members by bounded pinned ranges."""
+    from casebible_index.archive_members import RangedFile
+
+    loop = asyncio.get_running_loop()
+    scope = validate_selection(data["archive_members"])
+    expected = set()
+
+    async def range_read(start, length):
+        result = bytearray()
+        end = start + length
+        for offset in range(start, end, 1024 * 1024):
+            last = min(end, offset + 1024 * 1024) - 1
+            async with vault.read(original["path"], original["commit"],
+                                  byte_range=f"bytes={offset}-{last}") as response:
+                if response.headers.get("content-range") != f"bytes {offset}-{last}/{original['size']}":
+                    raise ValueError("Archive range identity differs")
+                piece = await response.aread()
+            if len(piece) != last - offset + 1:
+                raise ValueError("Archive range length differs")
+            result.extend(piece)
+        return bytes(result)
+
+    class PinnedArchive(RangedFile):
+        def _get_range(self, start, length):
+            return asyncio.run_coroutine_threadsafe(range_read(start, length), loop).result()
+
+    def open_archive():
+        stream = PinnedArchive(original["size"])
+        try:
+            archive = zipfile.ZipFile(stream)
+        except BaseException:
+            stream.close()
+            raise
+        return stream, archive
+
+    # Reuse one central-directory reader; only member payload is temporarily spooled.
+    stream, archive = await asyncio.to_thread(open_archive)
+    try:
+        for row in scope:
+            fields = archive_member_fields(original, row["member"], row["size"], row["sha256"])
+            fields["archive_crc32"] = row["crc32"]
+            op = fields["operation"]
+            expected.add(op)
+            prior = data["latest"].get(op)
+            if prior and any(prior.get(k) != v for k, v in fields.items()):
+                raise ValueError("Archive member differs from earlier intent")
+            if op in data["verified"] or (prior and prior["event"] == "failed"):
+                continue
+            if not prior:
+                await record_parts("transfer intent", [fields])
+            observed = {}
+            with tempfile.SpooledTemporaryFile(max_size=1024 * 1024) as selected:
+                def spool():
+                    info = selected_members(archive, [row])[row["member"]]
+                    digest = hashlib.sha256()
+                    size = 0
+                    with archive.open(info) as part:
+                        while chunk := part.read(1024 * 1024):
+                            size += len(chunk)
+                            if size > fields["size"]:
+                                raise ValueError("Selected member exceeds approved size")
+                            digest.update(chunk)
+                            selected.write(chunk)
+                    if (digest.hexdigest(), size) != (fields["sha256"], fields["size"]):
+                        raise ValueError("Selected member bytes differ from approved checksum")
+
+                async def chunks():
+                    selected.seek(0)
+                    while chunk := selected.read(1024 * 1024):
+                        yield chunk
+
+                try:
+                    await asyncio.to_thread(spool)
+                    target = vault._path(fields["path"])
+                    if not await vault.prepare(target):
+                        await vault.upload(target, chunks(), fields["size"])
+                    head = (await vault.api())["head_commit_id"]
+                    actual = await vault.checksum(fields["path"], head)
+                    observed = dict(commit=head, sha256=actual[0], size=actual[1])
+                    if actual != (fields["sha256"], fields["size"]):
+                        raise ValueError("Extracted member readback differs")
+                except (ValueError, zipfile.BadZipFile, RuntimeError) as exc:
+                    await record_failure("failed", **fields, error=str(exc), observed=observed)
+                    continue
+                await record_parts("verified copy", [fields | {"commit": head}])
+    finally:
+        archive.close()
+        stream.close()
+    return expected

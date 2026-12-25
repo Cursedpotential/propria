@@ -24,6 +24,14 @@ class ApplyMember(BaseModel):
     shown_version_id: str = Field(min_length=1)
 
 
+class ArchiveSelection(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    member: str = Field(min_length=1)
+    size: int = Field(ge=0, strict=True)
+    sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
+    crc32: str = Field(pattern=r"^[0-9a-f]{8}$")
+
+
 class PackageApplySelection(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -31,6 +39,7 @@ class PackageApplySelection(BaseModel):
     description: str | None = None
     package_format: str | None = None
     extract_archive: bool = False
+    archive_members: list[ArchiveSelection] | None = Field(default=None, min_length=1)
     request_key: str = Field(min_length=1, pattern=r"\S")
     members: list[ApplyMember] = Field(min_length=1)
 
@@ -134,7 +143,7 @@ def _source_detail(ws: Any, occurrence_id: str) -> dict:
     }
 
 
-def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
+def _saved_members(ws: Any, members: list[ApplyMember], *, retain_archive=False) -> list[dict]:
     """Resolve the selected public IDs to existing, exact, whole-file Studio observations."""
     from propria_containerkit.pins import b2_key, is_pinned
     from server.studio.placement_locations import active_source_stores
@@ -187,7 +196,10 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
                 async with service.object_store("gdrive", bucket) as drive:
                     for m in saved:
                         if m.get("storage_scheme") == "gdrive" and m["bucket"] == bucket:
-                            m["sha256"] = await drive.require_move_source(m["key"], m["provider_version"], m["size"])
+                            if retain_archive:
+                                m.update(await drive.require_archive_source(m["key"], m["provider_version"], m["size"]))
+                            else:
+                                m["sha256"] = await drive.require_move_source(m["key"], m["provider_version"], m["size"])
         except MoveFailed as exc:
             raise HTTPException(409, str(exc)) from exc
         except (ObjectStoreError, httpx.HTTPError) as exc:
@@ -246,11 +258,12 @@ def _apply_storage(sources):
 class ApplyMembership(MembershipStore):
     """Keep exact saved pins and validate the displayed paths before writing membership."""
 
-    def __init__(self, ws: Any, members: list[dict], *, home: str, expected: str | None = None):
+    def __init__(self, ws: Any, members: list[dict], *, home: str, expected: str | None = None, archive_members=None):
         super().__init__(ws)
         self.selected = {member["observation_id"]: member for member in members}
         self.home = home
         self.expected = expected
+        self.archive_members = archive_members
         self.pending = None
 
     def _decision(self, row, *args, **kwargs):
@@ -305,7 +318,16 @@ class ApplyMembership(MembershipStore):
         paths = {"package_path": prefix, "metadata_path": self.home + package_metadata_prefix(package_id, folder),
                  "members": [{"relative_path": row["destination"][len(prefix):], "path": row["destination"]}
                              for row in planned]}
+        if self.archive_members:
+            from server.studio.vault_archive import archive_member_fields
+
+            original, = planned
+            for selection in self.archive_members:
+                path = archive_member_fields({"path": original["destination"], "operation": ""},
+                                             selection["member"], selection["size"], selection["sha256"])["path"]
+                paths["members"].append({"relative_path": path[len(prefix):], "path": path})
         return paths | {"placement_digest": fingerprint({"package_id": package_id, "paths": paths,
+                                                           **({"archive_members": self.archive_members} if self.archive_members else {}),
                                                            "members": sorted(self.selected.values(),
                                                                              key=lambda row: row["occurrence_id"])})}
 
@@ -350,7 +372,7 @@ def _apply_command(cell_id: str, body: PackageApplySelection, members: list[dict
 
 def _apply_digest(body: PackageApplyRequest) -> str:
     data = body.model_dump()
-    for field in ("package_format", "placement_digest"):
+    for field in ("package_format", "placement_digest", "archive_members"):
         if data[field] is None:
             data.pop(field)
     if not data["extract_archive"]:
@@ -371,6 +393,26 @@ def _review_destinations(ws: Any, cell_id: str, review: ReviewPlacementRequest, 
                              {entry["association_id"]: entry for entry in entries}, packages)
 
 
+def _archive_scope(body):
+    from server.studio.vault_archive import validate_selection
+
+    if body.archive_members is None:
+        return None
+    if not body.extract_archive or len(body.members) != 1:
+        raise HTTPException(422, "Select one ZIP and explicitly approve extraction")
+    try:
+        return validate_selection([item.model_dump() for item in body.archive_members])
+    except ValueError as exc:
+        raise HTTPException(422, str(exc)) from exc
+
+
+def _check_archive_source(body, members, scope):
+    if body.extract_archive and (len(members) != 1 or
+            members[0].get("storage_scheme") not in (("seafile", "gdrive") if scope else ("seafile",))
+            or not members[0]["key"].lower().endswith(".zip")):
+        raise HTTPException(422, "Extract one pinned ZIP in the selected Cell or retain a selected Drive archive")
+
+
 def _preview_packages(ws, cell_id, selections, actor, prefix, revision, decisions, packages) -> dict:
     from propria_containerkit.membership import package_folder
 
@@ -381,11 +423,10 @@ def _preview_packages(ws, cell_id, selections, actor, prefix, revision, decision
     destinations = []
     folders: dict[str, str] = {}
     for item in selections:
-        members = _saved_members(ws, item.members)
-        if item.extract_archive and (len(members) != 1 or members[0].get("storage_scheme") != "seafile"
-                                     or not members[0]["key"].lower().endswith(".zip")):
-            raise HTTPException(422, "Extract one ZIP already present in the selected Cell")
-        store = ApplyMembership(ws, members, home=home)
+        scope = _archive_scope(item)
+        members = _saved_members(ws, item.members, retain_archive=bool(scope)) if scope else _saved_members(ws, item.members)
+        _check_archive_source(item, members, scope)
+        store = ApplyMembership(ws, members, home=home, archive_members=scope)
         command = _apply_command(cell_id, item, members, revision)
         rid, _, replay = store._receipt("edit", cell_id, command, actor)
         if replay:
@@ -429,8 +470,10 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
     head = _head(ws, cell_id)
     folder, location = _location(head)
     home = location["prefix"].rstrip("/") + "/"
-    members = _saved_members(ws, body.members)
-    store = ApplyMembership(ws, members, home=home)
+    scope = _archive_scope(body)
+    members = _saved_members(ws, body.members, retain_archive=bool(scope)) if scope else _saved_members(ws, body.members)
+    _check_archive_source(body, members, scope)
+    store = ApplyMembership(ws, members, home=home, archive_members=scope)
     store._check_expected(head, revision)
     header, entries, packages = store.snapshot(cell_id, revision)
     decisions = {row["association_id"]: row for row in entries}
@@ -453,9 +496,8 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
                               resolved, storage=storage)
     if not files:
         raise HTTPException(409, "Placement has no files")
-    if body.extract_archive and (storage["storage_scheme"] != "seafile" or len(files) != 1
-                                 or not files[0]["key"].lower().endswith(".zip")):
-        raise HTTPException(422, "Extract one ZIP already present in the selected Cell")
+    if body.extract_archive and len(files) != 1:
+        raise HTTPException(422, "Extract one ZIP")
     plan = {
         "operation": operation, "cell": cell_id, "package": package,
         "cell_folder": folder, "home": home, "actor": actor,
@@ -470,6 +512,7 @@ def pending_vault_apply(ws: Any, cell_id: str, body: PackageApplyRequest, actor:
         "members": members, "files": files, "destination": destination,
         "source_storage": storage,
         **({"extract_archive": True} if body.extract_archive else {}),
+        **({"archive_members": scope} if scope else {}),
     }
     plan["plan_digest"] = fingerprint(plan)
     _save_once(ws, key, {"kind": "cell_apply_vault_pending", "unit_id": key,
@@ -513,7 +556,7 @@ def activate_pending_vault_apply(ws: Any, plan: dict) -> dict:
     if activated:
         return receipt
     store = ApplyMembership(ws, plan["members"], home=plan["home"],
-                            expected=plan["destination"]["placement_digest"])
+                            expected=plan["destination"]["placement_digest"], archive_members=plan.get("archive_members"))
     store.pending = plan
     result = store.edit(plan["cell"], plan["request"], actor=plan["actor"], approved_by=APPROVER)
     if result["membership_revision"] != plan["membership_revision"]:
@@ -629,12 +672,23 @@ def pending_package_receipt(ws: Any, plan: dict) -> dict | None:
                         "storage_scheme": "seafile", "bucket": move["library"], "key": key,
                         "version": row["commit"], "destination_version": row["commit"],
                         "sha256": row["sha256"], "size": row["size"]})
-    return {"package_id": package, "cell_id": cell, "pack_path": plan["destination"]["metadata_path"],
+    archive = {}
+    if plan.get("archive_members"):
+        derived = [row for row in move["members"] if row.get("archive_operation")]
+        failed = [row for row in vault.latest.values() if row.get("package") == package
+                  and row.get("archive_operation") and row["event"] == "failed"]
+        archive = {"archive_extraction": {"status": "partial" if failed else "complete",
+                                          "selected_members": plan["archive_members"],
+                                          "verified": derived,
+                                          "failed": [{key: row.get(key) for key in
+                                                      ("operation", "archive_member", "size", "sha256", "error", "observed")}
+                                                     for row in failed]}}
+    return {**archive, "package_id": package, "cell_id": cell, "pack_path": plan["destination"]["metadata_path"],
             "membership_revision": str(move["membership_revision"]), "plan_digest": plan["plan_digest"],
             "receipt_id": move["operation"], "members": members, "placed_at": move["time"],
             "source_count": len(plan["files"]),
-            **({"placement_mode": "in_place"} if move.get("placement_mode") == "in_place" else {}),
-            "sources_removed": 0 if move.get("placement_mode") == "in_place" else len(plan["files"])}
+            **({"placement_mode": move["placement_mode"]} if move.get("placement_mode") in ("in_place", "copy_retained") else {}),
+            "sources_removed": 0 if move.get("placement_mode") in ("in_place", "copy_retained") else len(plan["files"])}
 
 
 def operation_receipt(ws: Any, operation_id: str, *, completed: bool = False) -> dict | None:

@@ -129,7 +129,7 @@ async def stage(args, vault, client):
     def store_for(src):
         key = (src["storage_scheme"], src["bucket"])
         if src["storage_scheme"] == "gdrive":
-            key += (src["key"], src["version"], src["size"], src["sha256"])
+            key += (src["key"], src["version"], src["size"], src["sha256"], src.get("provider_md5"), src.get("retain_source"))
         if key not in stores:
             stores[key] = source_store(client, src, args.profile[src["storage_scheme"]])
         return stores[key]
@@ -255,7 +255,7 @@ async def stage(args, vault, client):
 
         expected = await extract(vault, final, record_parts, args.concurrency, record_failure=record)
         checked = await inventory()
-        if any(checked[k] != final[k] for k in ("home", "membership_revision", "items")):
+        if any(checked.get(k) != final.get(k) for k in ("home", "membership_revision", "items", "archive_members")):
             raise ValueError("Package changed during extraction")
         actual = {op for op, row in checked["verified"].items() if row.get("archive_operation")}
         failed = {op for op, row in checked["latest"].items()

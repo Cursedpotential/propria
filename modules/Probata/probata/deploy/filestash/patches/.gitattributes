@@ -1,0 +1,2 @@
+# git apply containers consume the exact LF patch, even from Windows archives.
+*.patch text eol=lf

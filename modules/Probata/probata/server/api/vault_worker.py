@@ -137,6 +137,7 @@ def register_vault_worker(app: FastAPI) -> None:
                       verified={k: v for k, v in vault.verified.items() if v.get("package") == plan["package"]},
                       activated=activated,
                       extract_archive=bool(plan.get("extract_archive")),
+                      **({"archive_members": plan["archive_members"]} if plan.get("archive_members") else {}),
                       package_metadata={Path(key).name: payload.decode() for key, (payload, _) in metadata.items()})
         return plan, result
 
