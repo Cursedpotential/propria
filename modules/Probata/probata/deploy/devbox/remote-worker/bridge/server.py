@@ -254,6 +254,8 @@ def worker_reply(task_id: str, answer: str) -> dict:
 
 from worker_protocol import install_routes
 install_routes(mcp, submit, conn, ROOT)
+from direct_relay import install_direct_relay
+install_direct_relay(mcp, ROOT)
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")

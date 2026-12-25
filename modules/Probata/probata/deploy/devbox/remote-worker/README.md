@@ -62,3 +62,37 @@ The foreground Windows launcher can submit and resume tasks independently of a p
 ```
 
 When rotating the OpenCode native server password, regenerate the Traefik `opencode-native-auth` header middleware on the proxy host from the current OpenCode username and server-password file. Read the credential into a local privileged process, write the generated file atomically with mode 0600, and reference the middleware after the existing Authentik forward-auth middleware. Keep the generated header outside Git and process output. Verify portal sign-in and native OpenCode access after rotation.
+
+## Owner-private direct Dot command relay
+
+The direct relay is not a model-backed worker and is not a tool on the shared
+Agent Workers MCP server. The existing bridge registers a dedicated authenticated
+REST operation, `POST /devbox/direct/exec`, for the owner-private ContextForge
+tool only. It accepts a command and optional integer timeout (1–30 seconds),
+returns bounded stdout and stderr, exit code, truncation and timeout indicators,
+and allows one active command at a time. It does not accept a caller-specified
+host, container, user, working directory, or SSH options.
+
+Provision the dedicated relay SSH key and bearer in the existing bridge's
+service-private state directory. Keep the private key and bearer mode 0600 and
+outside source control. Pin the existing Linode ED25519 host key in
+`dot-relay-known-hosts` with the alias `propria-dot-devbox-relay`. The
+`dot-relay-ssh` public key is admitted only from the bridge's own Tailnet address
+in the restricted `dot-devbox` user's root-owned authorized-keys file.
+The existing `dot-devbox` SSH match uses public-key-only authentication,
+disables forwarding/PTY/user rc, and forces the root-owned fixed helper through
+a command-specific no-argument sudo rule. The helper resolves the existing
+running `propria-devbox-linode`/ `devbox` Compose container, verifies the vault
+is read-only, and executes as `kasm-user` in `/home/kasm-user/agent-sandbox`.
+No host shell, direct Docker access by the restricted user, inference provider,
+or new network listener is involved.
+
+Register the REST operation in ContextForge using its existing authenticated
+administrator interface. Use a private owner-owned tool and virtual server with
+no team association and the existing OAuth configuration pattern. The upstream
+bearer is a dedicated server-side credential, never a caller argument. Preserve
+the existing 12-tool team Agent Workers server. Verify wrong/missing upstream
+bearer rejection and unauthorized gateway denial before accepting the new
+connector. Test the native route with a harmless command that returns uid 1000,
+the expected workspace, and read-only vault status; test output cap and timeout.
+The synthetic route contract tests are in `bridge/test_direct_relay.py`.
