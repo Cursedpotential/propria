@@ -23,12 +23,12 @@ SELECTED_SOURCE = "selected_source"
 
 async def _heads(keys: dict[str, str], env: dict[str, str] | None = None, *,
                  scheme: str | None = None, bucket: str | None = None) -> dict[str, dict | None]:
-    """One HEAD per distinct key with the configured primary storage client: ``{key: {version, size} | None}``."""
+    """One HEAD per distinct key with the selected account client: ``{key: {version, size} | None}``."""
     from casebible_index.object_store import configured_credentials, open_object_store
     from propria_containerkit.locations import primary_storage_bucket
 
-    credentials = configured_credentials(scheme) if scheme else configured_credentials()
     bucket = bucket or primary_storage_bucket(env)
+    credentials = configured_credentials(scheme, bucket) if scheme else configured_credentials()
     async with httpx.AsyncClient(timeout=httpx.Timeout(60, connect=20)) as client:
         store = open_object_store(credentials, bucket, client, vault=True)
         return {key: await store.head_optional(key) for key in sorted(set(keys.values()))}
@@ -39,13 +39,13 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
     from propria_containerkit.locations import (
         SourceLocations,
         accepted_storage_schemes,
-        drive_mount,
         primary_storage_bucket,
         upload_storage_bucket,
         upload_storage_scheme,
     )
 
     from propria_containerkit.locations import primary_storage_scheme
+    from propria_containerkit.storage_config import authorized_drive_source, drive_source_roots
 
     bucket = primary_storage_bucket(env)
     primary_scheme = primary_storage_scheme(env)
@@ -56,6 +56,8 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
     upload_root = locations.roots.get("linode") if upload_scheme == "linode" else None
     keys: dict[str, str] = {}
     uploads: dict[str, str] = {}
+    drive_keys: dict[str, dict[str, str]] = {}
+    drive_roots = drive_source_roots(env)
     result: dict[str, dict] = {}
     for source in sources:
         oid = source["observation_id"]
@@ -74,17 +76,36 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
             if local != root and local.is_relative_to(root):
                 uploads[oid] = local.relative_to(root).as_posix()
                 continue
+        if parsed.scheme == "gdrive":
+            key = unquote(parsed.path).lstrip("/")
+            if parsed.query or parsed.fragment or not authorized_drive_source(parsed.netloc, key, env=env):
+                result[oid] = {"error": "Selected file is outside the configured Google Drive source roots"}
+            else:
+                drive_keys.setdefault(parsed.netloc, {})[oid] = key
+            continue
         if parsed.scheme in schemes and parsed.netloc != bucket:
             result[oid] = {"error": f"Selected file is outside bucket {bucket}: {uri}"}
             continue
         if primary_scheme == "gdrive" and parsed.scheme == "file":
-            drive_root = drive_mount(locations.roots)
             local = Path(url2pathname(parsed.path)).resolve()
-            if not local.is_relative_to(drive_root.resolve()):
-                result[oid] = {"error": "Selected file does not belong to the configured Google Drive root"}
+            candidates = []
+            for rid, root in drive_roots.items():
+                if rid in locations.roots:
+                    mount = locations.roots[rid].resolve()
+                    if local != mount and local.is_relative_to(mount):
+                        candidates.append((len(mount.parts), root, root.key_prefix + local.relative_to(mount).as_posix()))
+            if not candidates:
+                result[oid] = {"error": "Selected file does not belong to a configured Google Drive root"}
                 continue
-            key = local.relative_to(drive_root.resolve()).as_posix()
-        elif primary_scheme == "gdrive" and parsed.scheme != "gdrive":
+            depth = max(row[0] for row in candidates)
+            matches = [(root, key) for size, root, key in candidates if size == depth]
+            if len(matches) != 1:
+                result[oid] = {"error": "Selected file belongs to ambiguous Google Drive roots"}
+                continue
+            root, key = matches[0]
+            drive_keys.setdefault(root.bucket, {})[oid] = key
+            continue
+        if primary_scheme == "gdrive" and parsed.scheme != "gdrive":
             result[oid] = {"error": "Selected file has no exact Google Drive locator"}
             continue
         else:
@@ -93,6 +114,13 @@ def resolve_selected(sources: list[dict], env: dict[str, str]) -> dict[str, dict
             keys[oid] = key
         else:
             result[oid] = {"error": f"Selected file's saved path names no storage key: {uri}"}
+    for account, account_keys in drive_keys.items():
+        heads = asyncio.run(_heads(account_keys, env, scheme="gdrive", bucket=account))
+        for oid, key in account_keys.items():
+            head = heads.get(key)
+            result[oid] = ({"error": f"Selected file is unavailable at {key}"} if head is None else
+                           {"bucket": account, "key": key, "object_version_id": head["version"], "size": head["size"],
+                            "resolution_basis": SELECTED_SOURCE, "storage_scheme": "gdrive", "sha256": head["sha256"]})
     heads = asyncio.run(_heads(keys, env)) if keys else {}
     for oid, key in keys.items():
         head = heads.get(key)

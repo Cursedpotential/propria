@@ -25,14 +25,13 @@ def source_store(client, source, profile):
     config = Path(os.environ["PROPRIA_FILESTASH_PROFILES"])
     entries = json.loads(config.read_text())
     bucket = source["bucket"]
-    # Use an explicitly linked Drive bucket before the legacy scheme default.
-    if source["storage_scheme"] == "gdrive" and any(
-        e["Bucket"] == bucket and e["Backend"] == "gdrive" for e in entries
-    ):
-        profile = bucket
+    if source["storage_scheme"] == "gdrive":
+        # The native source pin names the exact account. Never fall back to another Drive's profile.
+        matches = [e for e in entries if e["Bucket"] == bucket and e["Backend"] == "gdrive"]
+        if len(matches) != 1:
+            raise ValueError("Drive source account has no unique native profile")
+        return DriveSource(client, bucket, source)
     entry, = [e for e in entries if e["Bucket"] == profile]
-    if source["storage_scheme"] == "gdrive" and entry["Backend"] == "gdrive":
-        return DriveSource(client, profile, source)
     if source["storage_scheme"] == "linode" and entry["Root"] == bucket:
         credentials = config.parent / Path(entry["Credentials"]).name
         return CaseVaultStore(StoreCredentials.from_document(json.loads(credentials.read_text())), bucket, client)

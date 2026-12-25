@@ -23,6 +23,13 @@ def active_stores(env=None):
     }
 
 
+def active_source_stores(env=None):
+    """Native input accounts, not additional canonical destination stores."""
+    from propria_containerkit.storage_config import drive_source_roots
+
+    return active_stores(env) | {(root.scheme, root.bucket) for root in drive_source_roots(env).values()}
+
+
 def recovery_key(association_id: str, key: str, version: str) -> tuple[str, str, str]:
     return association_id, key, version
 

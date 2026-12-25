@@ -109,7 +109,7 @@ def _source_reader(root: SourceRoot):
         from casebible_index.gdrive_reader import DriveReader
         from casebible_index.object_store import configured_credentials
 
-        return DriveReader(configured_credentials(root.scheme))
+        return DriveReader(configured_credentials(root.scheme, root.bucket))
     return get_store_client(root.scheme)
 
 

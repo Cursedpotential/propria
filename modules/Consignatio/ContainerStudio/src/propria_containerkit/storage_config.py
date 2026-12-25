@@ -77,7 +77,7 @@ def parse_object_stores(raw: str, *, legacy_r2_path: str = "") -> dict[str, str]
     """Parse explicit credential paths and refuse the retired R2 fallback.
 
     Inputs: raw OBJECT_STORES_JSON and an optional legacy R2 path from older callers.
-    Outputs: configured schemes mapped to absolute credential paths.
+    Outputs: scheme defaults and qualified Drive accounts mapped to absolute credential paths.
     Side effects: none; legacy fallback use or malformed config raises ValueError.
     When to choose it: use for credential config; choose ``parse_source_roots`` for locator roots.
     """
@@ -88,24 +88,29 @@ def parse_object_stores(raw: str, *, legacy_r2_path: str = "") -> dict[str, str]
     stores = json.loads(raw)
     if not isinstance(stores, dict) or not stores:
         raise ValueError(f"{STORES_ENV} must be a non-empty JSON object")
-    for scheme, path in stores.items():
-        if not _SCHEME.fullmatch(str(scheme)) or scheme in _RESERVED_SCHEMES:
+    for store_id, path in stores.items():
+        scheme, separator, bucket = store_id.partition("://")
+        if separator and (scheme != "gdrive" or not bucket or any(c in bucket for c in "/?#@")
+                          or bucket != bucket.strip() or any(c.isspace() for c in bucket)):
+            raise ValueError(f"{STORES_ENV} invalid account-qualified store {store_id!r}")
+        if not _SCHEME.fullmatch(scheme) or scheme in _RESERVED_SCHEMES:
             raise ValueError(f"{STORES_ENV} scheme {scheme!r} must be lower-case letters and digits and not reserved")
         if not isinstance(path, str) or not path.startswith("/") or path != path.strip():
             raise ValueError(f"{STORES_ENV} credential path for {scheme!r} must be absolute")
     return stores
 
 
-def configured_source_roots() -> dict[str, SourceRoot]:
+def configured_source_roots(env=None) -> dict[str, SourceRoot]:
     """Load the same authorized roots for Workbench and Intake."""
+    env = os.environ if env is None else env
     return {
         root_id: root
-        for root_id, root in parse_source_roots(os.environ.get(ROOTS_ENV, "")).items()
+        for root_id, root in parse_source_roots(env.get(ROOTS_ENV, "")).items()
         if root.scheme in ACTIVE_STORAGE_SCHEMES
     }
 
 
-def configured_object_stores(*, legacy_r2_path: str = "") -> dict[str, str]:
+def configured_object_stores(*, legacy_r2_path: str = "", env=None) -> dict[str, str]:
     """Read explicit object-store credentials from the process environment.
 
     Inputs: OBJECT_STORES_JSON environment value and an optional legacy R2 path.
@@ -113,5 +118,47 @@ def configured_object_stores(*, legacy_r2_path: str = "") -> dict[str, str]:
     Side effects: reads process environment only; requesting the retired fallback raises ValueError.
     When to choose it: use for environment config; choose ``parse_object_stores`` for supplied JSON.
     """
-    stores = parse_object_stores(os.environ.get(STORES_ENV, ""), legacy_r2_path=legacy_r2_path)
-    return {scheme: path for scheme, path in stores.items() if scheme in ACTIVE_STORAGE_SCHEMES}
+    env = os.environ if env is None else env
+    stores = parse_object_stores(env.get(STORES_ENV, ""), legacy_r2_path=legacy_r2_path)
+    return {store_id: path for store_id, path in stores.items()
+            if store_id.partition("://")[0] in ACTIVE_STORAGE_SCHEMES}
+
+
+def source_credential_path(scheme: str, bucket: str | None = None, *, env=None) -> str:
+    """Resolve exact Drive accounts; legacy scheme-only credentials bind only to the primary account."""
+    env = os.environ if env is None else env
+    stores = configured_object_stores(env=env)
+    if scheme == "gdrive":
+        primary = (env.get("PROPRIA_PRIMARY_STORAGE_SCHEME", "").strip().lower() == scheme
+                   and env.get("PROPRIA_PRIMARY_STORAGE_BUCKET", "").strip())
+        selected = bucket or primary
+        if selected and (account := stores.get(f"{scheme}://{selected}")):
+            return account
+        if bucket is not None and bucket != primary:
+            raise ValueError("No explicit credential registration for this Drive account")
+    return stores[scheme]
+
+
+def drive_source_roots(env=None) -> dict[str, SourceRoot]:
+    """Only configured Drive roots with their own account binding are eligible for native source reads."""
+    env = os.environ if env is None else env
+    if not env.get(ROOTS_ENV, "").strip():
+        return {}
+    roots = configured_source_roots(env)
+    eligible = {}
+    for root_id, root in roots.items():
+        if root.scheme != "gdrive":
+            continue
+        try:
+            source_credential_path(root.scheme, root.bucket, env=env)
+        except (ValueError, KeyError):
+            continue
+        eligible[root_id] = root
+    return eligible
+
+
+def authorized_drive_source(bucket: str, key: str, *, env=None) -> bool:
+    """Require a whole key inside a registered source prefix, never an arbitrary Drive account."""
+    return (bool(key) and all(part not in ("", ".", "..") for part in key.split("/"))
+            and any(root.bucket == bucket and key.startswith(root.key_prefix)
+                    for root in drive_source_roots(env).values()))

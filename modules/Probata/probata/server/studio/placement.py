@@ -158,11 +158,11 @@ class PlacementService:
         from casebible_index.object_store import configured_credentials, open_object_store
         from propria_containerkit.locations import primary_storage_bucket
 
-        from server.studio.placement_locations import active_stores
+        from server.studio.placement_locations import active_source_stores
 
-        if scheme is not None and (scheme, bucket) not in active_stores(self.env):
+        if scheme is not None and (scheme, bucket) not in active_source_stores(self.env):
             raise HTTPException(409, "This placement uses retired storage and needs a verified active copy.")
-        credentials = configured_credentials(scheme) if scheme else configured_credentials()
+        credentials = configured_credentials(scheme, bucket) if scheme else configured_credentials()
         async with httpx.AsyncClient(timeout=httpx.Timeout(300, connect=20)) as client:
             yield open_object_store(credentials, bucket or primary_storage_bucket(self.env), client, vault=True)
 

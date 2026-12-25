@@ -39,19 +39,15 @@ def source_folder_readers():
     """Read active Drive listings directly so a move is visible without waiting for mount caches."""
     import httpx
     from casebible_index.object_store import ObjectStoreError, configured_credentials, open_object_store
-    from propria_containerkit.locations import primary_source_root, primary_storage_scheme
+    from propria_containerkit.storage_config import drive_source_roots
 
-    if primary_storage_scheme() != "gdrive":
-        return {}
-    root = primary_source_root()
-
-    async def listing(sub: str, limit: int) -> list[dict]:
+    async def listing(root, sub: str, limit: int) -> list[dict]:
         path = sub + "/" if sub else ""
         prefix = root.key_prefix + path
         entries = []
         marker = None
         async with httpx.AsyncClient(timeout=60) as client:
-            drive = open_object_store(configured_credentials(root.scheme), root.bucket, client)
+            drive = open_object_store(configured_credentials(root.scheme, root.bucket), root.bucket, client)
             while True:
                 page = await drive.list_versions(prefix, key_marker=marker, max_keys=limit)
                 for key, size in [(p.rstrip("/"), None) for p in page.prefixes] + [
@@ -67,13 +63,15 @@ def source_folder_readers():
                     break
         return sorted(entries, key=lambda e: (e["kind"] != "dir", e["name"].lower()))
 
-    def read(sub: str, limit: int) -> list[dict]:
-        try:
-            return asyncio.run(listing(sub, limit))
-        except (ObjectStoreError, httpx.HTTPError) as exc:
-            raise OSError("Cannot list the selected Drive folder") from exc
+    def reader(root):
+        def read(sub: str, limit: int) -> list[dict]:
+            try:
+                return asyncio.run(listing(root, sub, limit))
+            except (ObjectStoreError, httpx.HTTPError) as exc:
+                raise OSError("Cannot list the selected Drive folder") from exc
+        return read
 
-    return {root.root_id: read}
+    return {rid: reader(root) for rid, root in drive_source_roots().items()}
 
 
 def unavailable_app(error: str) -> FastAPI:

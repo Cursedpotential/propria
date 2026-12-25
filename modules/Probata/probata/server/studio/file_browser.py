@@ -66,6 +66,18 @@ def _items(raw: bytes, requested_url: str) -> list[dict]:
     return sorted(items, key=lambda entry: (entry["kind"] != "dir", entry["name"].casefold()))
 
 
+def _validate_linked_source(name: str, linked: str, env) -> None:
+    """Refuse a browser profile that would be pinned as a different Drive account."""
+    from propria_containerkit.storage_config import configured_source_roots, drive_source_roots
+
+    source_root = configured_source_roots(env).get(linked)
+    if source_root is None:
+        raise HTTPException(409, "Browser profile has no registered source root")
+    if source_root.scheme == "gdrive" and (
+            source_root.bucket != name or linked not in drive_source_roots(env)):
+        raise HTTPException(409, "Drive browser profile does not match its registered source account")
+
+
 def register_file_browser(app: FastAPI, env) -> None:
     config_file = env.get("STUDIO_FILESTASH_CONNECTION_FILE")
     if not config_file:
@@ -125,6 +137,8 @@ def register_file_browser(app: FastAPI, env) -> None:
         linked = settings.get("selection_roots", {}).get(name)
         if apply and not linked:
             raise HTTPException(409, f"{name} is available for selection. Connect its versioned source before moving this Package.")
+        if apply and linked != "seafile":
+            _validate_linked_source(name, linked, env)
 
         from propria_containerkit.selection import LIST_LIMIT, _common_folder
 

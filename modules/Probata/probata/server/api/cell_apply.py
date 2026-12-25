@@ -137,10 +137,11 @@ def _source_detail(ws: Any, occurrence_id: str) -> dict:
 def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
     """Resolve the selected public IDs to existing, exact, whole-file Studio observations."""
     from propria_containerkit.pins import b2_key, is_pinned
-    from server.studio.placement_locations import active_stores
+    from server.studio.placement_locations import active_source_stores
+    from propria_containerkit.storage_config import authorized_drive_source
 
     saved: list[dict] = []
-    stores = active_stores()
+    stores = active_source_stores()
     for member in members:
         occurrence_id = member.occurrence_id
         row, source = _saved_occurrence(ws, occurrence_id)
@@ -160,6 +161,8 @@ def _saved_members(ws: Any, members: list[ApplyMember]) -> list[dict]:
         key = b2_key(source)
         if not key or location.fragment or location.query:
             raise HTTPException(409, "Selected source occurrence has no exact saved provider key")
+        if location.scheme == "gdrive" and not authorized_drive_source(location.netloc, key):
+            raise HTTPException(409, "Selected file is outside the registered Drive source roots")
         source_id = _stored_source_id(row)
         saved.append({
             "observation_id": source["observation_id"], "occurrence_id": occurrence_id,
@@ -225,6 +228,18 @@ def _apply_storage(sources):
         if len(buckets) != 1 or any(row.get("storage_scheme") != "seafile" for row in rows):
             raise MembershipError("destination_changed", "Select files in one managed Cell library", 409)
         return {"storage_scheme": "seafile", "bucket": next(iter(buckets))}
+    if any(row.get("storage_scheme") == "gdrive" for row in rows):
+        from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
+        from propria_containerkit.storage_config import authorized_drive_source
+
+        buckets = {row["bucket"] for row in rows}
+        if (len(buckets) != 1 or any(row.get("storage_scheme") != "gdrive"
+                or not authorized_drive_source(row["bucket"], row["key"]) for row in rows)):
+            raise MembershipError("destination_changed", "Select one registered Google Drive source account", 409)
+        bucket = next(iter(buckets))
+        if (primary_storage_scheme(), primary_storage_bucket()) != ("gdrive", bucket):
+            # This is a source account for the native vault worker, not a new same-store destination.
+            return {"storage_scheme": "gdrive", "bucket": bucket}
     return placement_storage(rows)
 
 

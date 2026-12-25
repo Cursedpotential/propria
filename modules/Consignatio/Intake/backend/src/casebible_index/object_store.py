@@ -105,24 +105,24 @@ def _load_credentials(path: str, scheme: str | None = None):
     return StoreCredentials.from_document(document)
 
 
-def credential_path(scheme: str) -> str:
+def credential_path(scheme: str, bucket: str | None = None) -> str:
     """Look up the exact scheme through the shared Platform registry."""
-    from propria_containerkit.storage_config import configured_object_stores
+    from propria_containerkit.storage_config import source_credential_path
 
     try:
-        return configured_object_stores()[scheme]
+        return source_credential_path(scheme, bucket)
     except (KeyError, ValueError) as exc:
         raise ObjectStoreError(f"Invalid or missing store registration for {scheme!r}") from exc
 
 
-def configured_credentials(scheme: str | None = None):
+def configured_credentials(scheme: str | None = None, bucket: str | None = None):
     """Resolve the selected store without allowing a global credential to override a pin."""
     selected = scheme if scheme is not None else primary_storage_scheme()
     if scheme is None and not os.getenv("OBJECT_STORES_JSON"):
         direct = os.getenv("INTAKE_OBJECT_STORE_CREDENTIALS", "").strip()
         if direct:
             return _load_credentials(direct, selected)
-    return _load_credentials(credential_path(selected), selected)
+    return _load_credentials(credential_path(selected, bucket), selected)
 
 
 def open_object_store(
