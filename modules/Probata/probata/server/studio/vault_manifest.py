@@ -40,8 +40,11 @@ def members_for(data, library):
         if data.get("extract_archive"):
             extracted = [row for row in data["verified"].values() if row.get("archive_operation")]
             originals = {item["operation"] for item in members}
-            if not extracted or any(row["archive_operation"] not in originals or row != data["latest"][row["operation"]]
-                                    for row in extracted):
+            failures = [row for row in data["latest"].values()
+                        if row.get("archive_operation") and row["event"] == "failed"]
+            if not (extracted or failures) or any(row["archive_operation"] not in originals
+                    for row in [*extracted, *failures]) or any(
+                        row != data["latest"][row["operation"]] for row in extracted):
                 raise ValueError("Archive extraction receipts are incomplete")
             for row in sorted(extracted, key=lambda row: row["path"]):
                 members.append({k: row[k] for k in ("path", "operation", "commit", "size", "sha256",
@@ -102,6 +105,16 @@ async def manifest_bytes(vault, data, baseline, members):
     if doc.get("derivatives") and doc["derivatives"] != derived:
         raise ValueError("Existing derivative inventory needs reconciliation")
     doc["derivatives"] = derived
+    if data.get("extract_archive"):
+        failures = [row for row in data["latest"].values()
+                    if row.get("archive_operation") and row["event"] == "failed"]
+        doc["archive_extraction"] = {
+            "status": "partial" if failures else "complete",
+            "verified_count": sum(bool(m.get("archive_operation")) for m in derived),
+            "failed": [{k: row[k] for k in ("operation", "path", "archive_operation", "archive_member",
+                                             "size", "sha256", "error", "observed")}
+                       for row in sorted(failures, key=lambda row: row["path"])],
+        }
     return (json.dumps(doc, ensure_ascii=False, sort_keys=True, indent=2) + "\n").encode()
 
 

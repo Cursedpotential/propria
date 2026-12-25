@@ -58,7 +58,23 @@ def member_digest(archive, item):
     return digest.hexdigest()
 
 
-async def extract(vault, data, record_parts, concurrency):
+async def trailing_cr(vault, fields, commit):
+    """Prove the staged object is exactly the expected bytes plus one multipart CR."""
+    digest = hashlib.sha256()
+    length = 0
+    suffix = b""
+    async with vault.read(fields["path"], commit) as response:
+        async for chunk in response.aiter_bytes():
+            prefix = chunk[:max(0, fields["size"] - length)]
+            digest.update(prefix)
+            suffix += chunk[len(prefix):]
+            length += len(chunk)
+            if length > fields["size"] + 1:
+                return False
+    return length == fields["size"] + 1 and suffix == b"\r" and digest.hexdigest() == fields["sha256"]
+
+
+async def extract(vault, data, record_parts, concurrency, *, record_failure):
     original, = [row for row in data["verified"].values() if row.get("source")]
     with tempfile.TemporaryFile() as temporary:
         digest = hashlib.sha256()
@@ -91,7 +107,7 @@ async def extract(vault, data, record_parts, concurrency):
                         prior = data["latest"].get(op)
                         if prior and any(prior.get(k) != v for k, v in fields.items()):
                             raise ValueError("Archive member differs from earlier intent")
-                        if op in data["verified"]:
+                        if op in data["verified"] or (prior and prior["event"] == "failed"):
                             continue
                         if not prior:
                             intents.append(fields)
@@ -111,11 +127,34 @@ async def extract(vault, data, record_parts, concurrency):
                     if uploads:
                         await vault.upload_many(uploads)
                     head = (await vault.api())["head_commit_id"]
-                    async def verify(fields):
+                    async def verify(item, fields):
                         async with slots:
-                            if await vault.checksum(fields["path"], head) != (fields["sha256"], fields["size"]):
-                                raise ValueError("Extracted member readback differs")
-                            return fields | {"commit": head}
-                    verified = await asyncio.gather(*(verify(fields) for _, fields in work))
-                    await record_parts("verified copy", verified)
+                            actual = await vault.checksum(fields["path"], head)
+                            return item, fields, actual
+
+                    results = await asyncio.gather(*(verify(item, fields) for item, fields in work))
+                    verified = []
+                    for item, fields, actual in results:
+                        expected_pin = (fields["sha256"], fields["size"])
+                        if actual == expected_pin:
+                            verified.append(fields | {"commit": head})
+                            continue
+                        # Only an exact trailing multipart CR is safe to repair automatically.
+                        # Do not overwrite a verified member or an unrelated staged payload.
+                        observed = dict(commit=head, sha256=actual[0], size=actual[1])
+                        if actual[1] == fields["size"] + 1 and await trailing_cr(vault, fields, head):
+                            current = (await vault.api())["head_commit_id"]
+                            if await vault.checksum(fields["path"], current) == actual:
+                                await vault.upload(vault._path(fields["path"]), chunks(item), fields["size"], replace=True)
+                                repaired = (await vault.api())["head_commit_id"]
+                                actual = await vault.checksum(fields["path"], repaired)
+                                if actual == expected_pin:
+                                    verified.append(fields | {"commit": repaired, "repair_from": observed})
+                                    continue
+                                observed = dict(commit=repaired, sha256=actual[0], size=actual[1])
+                        await record_failure("failed", **fields, error="Extracted member readback differs",
+                                             observed=observed)
+                        print(fields["operation"], "archive member skipped: readback mismatch", flush=True)
+                    if verified:
+                        await record_parts("verified copy", verified)
             return expected

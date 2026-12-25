@@ -254,13 +254,16 @@ async def stage(args, vault, client):
     if final.get("extract_archive"):
         from server.studio.vault_archive import extract
 
-        expected = await extract(vault, final, record_parts, args.concurrency)
+        expected = await extract(vault, final, record_parts, args.concurrency, record_failure=record)
         checked = await inventory()
         if any(checked[k] != final[k] for k in ("home", "membership_revision", "items")):
             raise ValueError("Package changed during extraction")
         actual = {op for op, row in checked["verified"].items() if row.get("archive_operation")}
-        if actual != expected:
+        failed = {op for op, row in checked["latest"].items()
+                  if row.get("archive_operation") and row["event"] == "failed"}
+        if actual & failed or actual | failed != expected:
             raise ValueError("Archive extraction receipt inventory differs")
+        print("Archive extraction verified", len(actual), "skipped", len(failed), flush=True)
         final = checked
     if args.retained_sms:
         if final["retained_sms"] != data["retained_sms"]:
