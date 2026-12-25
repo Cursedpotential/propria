@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Cursedpotential/probata/engine/acquisition"
+	"github.com/Cursedpotential/probata/engine/dedicatedelt"
 	"github.com/Cursedpotential/probata/engine/humancontext"
 	"github.com/lowcarbdev/sbv/pkg/parseonly"
 	"github.com/lowcarbdev/sbv/pkg/rawcopy"
@@ -41,13 +42,14 @@ type NativeReceipt struct {
 	AlreadyPresent int    `json:"already_present"`
 	Normalized     int    `json:"normalized"`
 	RunID          string `json:"run_id"`
+	TemplateSHA256 string `json:"template_sha256,omitempty"`
 }
 
 var nativeDirectThread = regexp.MustCompile(`^\+[1-9][0-9]{1,14}$`)
 
 func wholeNativeSource(format string) bool {
 	switch format {
-	case formatGoogleFiHistory, formatGoogleFiTakeout, parseonly.FormatGooglePhotosComments:
+	case formatGoogleFiHistory, formatGoogleFiTakeout, formatGooglePhotos:
 		return true
 	default:
 		return false
@@ -60,7 +62,7 @@ func nativeExtension(format, ext string) bool {
 		return ext == ".csv"
 	case formatGoogleFiTakeout:
 		return ext == ".txt" || ext == ".tsv"
-	case parseonly.FormatGooglePhotosComments:
+	case formatGooglePhotos:
 		return ext == ".json"
 	default:
 		return ext == ".html" || ext == ".zip" || (format == parseonly.FormatTextNowHTML && ext == "")
@@ -79,12 +81,20 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		table = "textnow_raw"
 	case formatGoogleFiHistory, formatGoogleFiTakeout:
 		table = "google_fi_usage_raw"
-	case parseonly.FormatGooglePhotosComments:
+	case formatGooglePhotos:
 		table = "google_photos_comment_raw"
 	default:
 		return nil, errors.New("unsupported native SMS source format")
 	}
 	whole := wholeNativeSource(n.Format)
+	templateSHA := ""
+	if whole {
+		sql, ok := dedicatedelt.NativeRawTemplate(n.Format)
+		if !ok {
+			return nil, errors.New("native raw source has no retained template")
+		}
+		templateSHA = dedicatedelt.TemplateHash(sql)
+	}
 	scopeValid := (!whole && nativeDirectThread.MatchString(n.ThreadKey)) ||
 		(whole && n.ThreadKey == "" && n.Zone == "")
 	digest, err := hex.DecodeString(n.SHA256)
@@ -121,7 +131,7 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	}
 	defer lock.Release(1)
 	processed := &Processed{SourceID: r.SourceID, CellID: r.CellID, Package: path.Base(path.Dir(key)), Threads: 1, VersionID: r.VersionID}
-	statement := fmt.Sprintf("SELECT status, native_input, native_receipt FROM ONLY type::record('run', %s);", lit(runID))
+	statement := fmt.Sprintf("SELECT status, native_input, native_receipt, native_template_sha256 FROM ONLY type::record('run', %s);", lit(runID))
 	if !whole {
 		statement += fmt.Sprintf(" SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s;", lit(n.ThreadKey))
 	} else {
@@ -135,14 +145,18 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		return nil, errors.New("native import requires the saved Keep decision for this exact thread")
 	}
 	var saved *struct {
-		Status  string         `json:"status"`
-		Input   NativeInput    `json:"native_input"`
-		Receipt *NativeReceipt `json:"native_receipt"`
+		Status      string         `json:"status"`
+		Input       NativeInput    `json:"native_input"`
+		Receipt     *NativeReceipt `json:"native_receipt"`
+		TemplateSHA string         `json:"native_template_sha256"`
 	}
 	if err := json.Unmarshal(result[0], &saved); err != nil {
 		return nil, err
 	}
 	if saved != nil {
+		if whole && saved.TemplateSHA != templateSHA {
+			return nil, errors.New("native source version is already bound to a different retained template; preserve the existing result")
+		}
 		if saved.Input.Format != n.Format || saved.Input.ThreadKey != n.ThreadKey ||
 			saved.Input.ExpectedCount != n.ExpectedCount || saved.Input.SHA256 != n.SHA256 {
 			return nil, errors.New("native source version already bound to different import inputs")
@@ -196,6 +210,9 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		"source_b2_address": source, "source_b2_version_id": r.VersionID, "source_file_name": path.Base(key),
 		"cell_id": r.CellID, "backup_holder": r.BackupHolder, "tables": []string{table}, "selected_threads": selected,
 	}
+	if whole {
+		start["native_template_sha256"] = templateSHA
+	}
 	if _, err := s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE %s RETURN NONE;", lit(runID), lit(start))); err != nil {
 		return nil, err
 	}
@@ -219,7 +236,7 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 			return nil, err
 		}
 	}
-	receipt := &NativeReceipt{Table: table, Parsed: n.ExpectedCount, Added: added, AlreadyPresent: n.ExpectedCount - added, Normalized: normalized, RunID: runID}
+	receipt := &NativeReceipt{Table: table, Parsed: n.ExpectedCount, Added: added, AlreadyPresent: n.ExpectedCount - added, Normalized: normalized, RunID: runID, TemplateSHA256: templateSHA}
 	complete := map[string]any{
 		"status": "completed", "native_receipt": receipt, "selected_count": receipt.Parsed,
 		"rows_added": receipt.Added, "rows_already_present": receipt.AlreadyPresent,
@@ -279,35 +296,25 @@ func (s *Service) stageNative(ctx context.Context, r ProcessRequest, n NativeInp
 		content, memberName = member, selected.Name
 	}
 	ordinal := 0
-	encoder := json.NewEncoder(rows)
-	emit := func(_ context.Context, record parseonly.Record) error {
-		ordinal++
-		if ordinal > n.ExpectedCount || record.Status != parseonly.StatusParsed {
-			return fmt.Errorf("native parser produced unexpected record at ordinal %d", ordinal)
-		}
-		var row map[string]any
-		var err error
-		switch n.Format {
-		case formatGoogleFiHistory, formatGoogleFiTakeout:
-			row, err = nativeFiRow(n, r, source, ordinal, record)
-		case parseonly.FormatGooglePhotosComments:
-			row, err = nativePhotosRow(n, r, source, memberName, zone, ordinal, record)
-		default:
-			row, err = nativeRow(n, r, source, memberName, zone, ordinal, record)
-		}
-		if err != nil {
-			return fmt.Errorf("native record %d: %w", ordinal, err)
-		}
-		return encoder.Encode(row)
-	}
-	if n.Format == formatGoogleFiHistory || n.Format == formatGoogleFiTakeout {
-		err = parseFi(ctx, n.Format, content, emit)
+	if wholeNativeSource(n.Format) {
+		ordinal, err = stageStructuredNative(ctx, n, r, source, content, rows)
 	} else {
 		importer, newErr := parseonly.New(n.Format)
 		if newErr != nil {
 			return newErr
 		}
-		err = importer.Parse(ctx, content, emit)
+		encoder := json.NewEncoder(rows)
+		err = importer.Parse(ctx, content, func(_ context.Context, record parseonly.Record) error {
+			ordinal++
+			if ordinal > n.ExpectedCount || record.Status != parseonly.StatusParsed {
+				return fmt.Errorf("native parser produced unexpected record at ordinal %d", ordinal)
+			}
+			row, err := nativeRow(n, r, source, memberName, zone, ordinal, record)
+			if err != nil {
+				return fmt.Errorf("native record %d: %w", ordinal, err)
+			}
+			return encoder.Encode(row)
+		})
 	}
 	if err != nil {
 		return err
@@ -412,6 +419,43 @@ func nativeTime(rec parseonly.Record, zone *time.Location) (stamp, wall time.Tim
 	return local, wall, "local_zone_confirmed"
 }
 
+// nativeBatchSQL rejects any source-ordinal collision before attaching another
+// run. Exact source duplicates may share rows only when the source position
+// and derived payload are identical. The first row's source/version is kept;
+// subsequent source pins remain in their own run record.
+func nativeBatchSQL(batch []json.RawMessage, table, runID, thread string) string {
+	keepCheck := ""
+	collisionCheck := `IF $existing.source_sha256 != $row.source_sha256 OR
+		$existing.ordinal != $row.ordinal OR $existing.source_position != $row.source_position OR
+		$existing.derived_row_sha256 = NONE OR $existing.derived_row_sha256 != $row.derived_row_sha256 OR
+		$existing.native_projection_sha256 = NONE OR $existing.native_projection_sha256 != $row.native_projection_sha256 OR
+		$existing.template_sha256 != $row.template_sha256 OR
+		$existing.native_record != $row.native_record OR $existing.metadata != $row.metadata
+		{ THROW 'Native raw source ordinal already contains a different payload'; };`
+	if thread != "" {
+		keepCheck = fmt.Sprintf("LET $keep = SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s; IF $keep != ['keep'] { THROW 'Native thread no longer has a saved Keep decision'; };", lit(thread))
+		collisionCheck = fmt.Sprintf(`IF $existing.thread_key != %s OR
+			$existing.record_hash = NONE OR $existing.record_hash != $row.record_hash OR
+			$existing.source_sha256 != $row.source_sha256 OR $existing.ordinal != $row.ordinal OR
+			$existing.source_position != $row.source_position
+			{ THROW 'Native direct source ordinal already contains a different payload'; };`, lit(thread))
+	}
+	return fmt.Sprintf(`
+BEGIN TRANSACTION;
+%[1]s
+FOR $row IN %[2]s {
+	LET $id = type::record(%[3]s, $row.record_id);
+	LET $existing = SELECT * FROM ONLY $id;
+	IF $existing = NONE {
+		CREATE ONLY $id CONTENT object::extend($row, {run: %[4]s, runs: [%[4]s]}) RETURN NONE;
+	} ELSE {
+		%[5]s
+		UPDATE ONLY $id SET runs = array::union(runs ?? [], [%[4]s]) RETURN NONE;
+	};
+};
+COMMIT TRANSACTION;`, keepCheck, lit(batch), lit(table), lit(runID), collisionCheck)
+}
+
 // writeNative scopes batches by count and serialized size. DB transactions keep
 // each batch idempotent and preserve the first-run identity on existing rows.
 func (s *Service) writeNative(ctx context.Context, rows *json.Decoder, table, runID, thread string) (int, error) {
@@ -421,24 +465,7 @@ func (s *Service) writeNative(ctx context.Context, rows *json.Decoder, table, ru
 		if len(batch) == 0 {
 			return nil
 		}
-		keepCheck := ""
-		if thread != "" {
-			keepCheck = fmt.Sprintf("LET $keep = SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s; IF $keep != ['keep'] { THROW 'Native thread no longer has a saved Keep decision'; };", lit(thread))
-		}
-		_, err := s.query(ctx, fmt.Sprintf(`
-BEGIN TRANSACTION;
-%[5]s
-FOR $row IN %[2]s {
-	LET $id = type::record(%[3]s, $row.record_id);
-	LET $existing = SELECT thread_key FROM ONLY $id;
-	IF $existing = NONE {
-		CREATE ONLY $id CONTENT object::extend($row, {run: %[4]s, runs: [%[4]s]}) RETURN NONE;
-	} ELSE {
-		IF %[1]s != "" AND $existing.thread_key != %[1]s { THROW 'Native record already belongs to a different thread'; };
-		UPDATE ONLY $id SET runs = array::union(runs ?? [], [%[4]s]) RETURN NONE;
-	};
-};
-COMMIT TRANSACTION;`, lit(thread), lit(batch), lit(table), lit(runID), keepCheck))
+		_, err := s.query(ctx, nativeBatchSQL(batch, table, runID, thread))
 		batch = batch[:0]
 		size = 0
 		return err

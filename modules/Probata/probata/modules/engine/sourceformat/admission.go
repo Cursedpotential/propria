@@ -57,6 +57,9 @@ func Admit(path string, detection Detection, size int64) Decision {
 	case format == ChatGPTMarkdown || format == ClaudeMarkdown:
 		decision.Status = "index_document"
 		decision.Reason = "ai_markdown_parser_route_not_validated_index_only"
+	case format == GoogleFiRecords || format == GoogleFiHistory || format == GooglePhotosComments:
+		decision.Status = "unsupported"
+		decision.Reason = "structured_native_raw_requires_owner_approved_cell_processing"
 	case messageFormat(format):
 		decision.Status = "proffer_message"
 		decision.Reason = "recognized_message_export_signature"

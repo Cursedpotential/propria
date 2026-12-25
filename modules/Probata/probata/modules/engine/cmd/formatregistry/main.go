@@ -66,11 +66,12 @@ func generate(data []byte) ([]byte, error) {
 		return nil, fmt.Errorf("format registry has no canonical formats")
 	}
 	routes := map[string]string{
-		"sbv":            "RouteSBV",
-		"duckdb":         "RouteDuckDB",
-		"photo_metadata": "RoutePhotoMetadata",
-		"deferred":       "RouteDeferred",
-		"needs_parser":   "RouteNeedsParser",
+		"sbv":               "RouteSBV",
+		"duckdb":            "RouteDuckDB",
+		"duckdb_native_raw": "RouteDuckDBNativeRaw",
+		"photo_metadata":    "RoutePhotoMetadata",
+		"deferred":          "RouteDeferred",
+		"needs_parser":      "RouteNeedsParser",
 	}
 	seen := make(map[string]bool, len(catalog.Formats))
 	var source bytes.Buffer
@@ -85,7 +86,7 @@ func generate(data []byte) ([]byte, error) {
 		if !ok {
 			return nil, fmt.Errorf("%s: unsupported route %q", row.ID, row.Route)
 		}
-		if row.Route == "duckdb" {
+		if row.Route == "duckdb" || row.Route == "duckdb_native_raw" {
 			if !identifier.MatchString(row.Template) {
 				return nil, fmt.Errorf("%s: DuckDB route requires a template ID", row.ID)
 			}

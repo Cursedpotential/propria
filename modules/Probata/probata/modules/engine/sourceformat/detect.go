@@ -46,6 +46,9 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 	if len(trimmed) == 0 {
 		return "", "", errors.New("retained source is empty")
 	}
+	if format, signature := structuredNativeSignature(trimmed); format != "" {
+		return format, signature, nil
+	}
 	if bytes.HasPrefix(trimmed, []byte("%PDF-")) {
 		return DocumentPDF, "pdf_header_v1", nil
 	}
@@ -153,6 +156,51 @@ func Detect(head []byte) (format, signatureKind string, err error) {
 	}
 	return "binary", "opaque_binary_v1", nil
 }
+
+// structuredNativeSignature checks only source envelope/header bytes. It is not
+// an extractor: the retained DuckDB template validates and reads all records.
+func structuredNativeSignature(head []byte) (string, string) {
+	if len(head) == 0 {
+		return "", ""
+	}
+	if head[0] == '{' {
+		dec := json.NewDecoder(bytes.NewReader(head))
+		if opening, err := dec.Token(); err == nil && opening == json.Delim('{') {
+			if key, err := dec.Token(); err == nil && key == "sharedAlbumComments" {
+				if value, err := dec.Token(); err == nil && value == json.Delim('[') {
+					return GooglePhotosComments, "google_photos_shared_album_comments_v1"
+				}
+			}
+		}
+		return "", ""
+	}
+	first := head
+	if cut := bytes.IndexByte(head, '\n'); cut >= 0 {
+		first = head[:cut]
+	}
+	first = bytes.TrimSuffix(first, []byte("\r"))
+	const fiTSV = "User phone number\tUsage Type\tStart Date/Time\tEnd Date/Time\tDirection\tDirectional Usage\tUser country\tRemote Country\tRemote phone number\tEquipment ID\tCarrier\tNetwork Carrier\tNetwork Carrier Start Date/Time\tIs WiFi\tIs Hosted Voice\tIs Hangouts\tIs Voicemail"
+	if bytes.Equal(first, []byte(fiTSV)) {
+		return GoogleFiRecords, "google_fi_takeout_tsv_header_v1"
+	}
+	// Only the bounded first header line, never message rows.
+	if !bytes.Contains(first, []byte("Date (")) || len(first) > 512 {
+		return "", ""
+	}
+	reader := csv.NewReader(bytes.NewReader(first))
+	header, err := reader.Read()
+	if err != nil || len(header) != 7 ||
+		strings.Join(header[2:], ",") != "Phone #,Type,Duration,Rate,Cost" {
+		return "", ""
+	}
+	m := googleFiDateHeader.FindStringSubmatch(header[0])
+	if len(m) == 2 && header[1] == "Time ("+m[1]+")" {
+		return GoogleFiHistory, "google_fi_portal_csv_header_v1"
+	}
+	return "", ""
+}
+
+var googleFiDateHeader = regexp.MustCompile(`^Date \(([+-][0-9]{2}:[0-9]{2})\)$`)
 
 // isZIPContent checks the retained content signature for its named format.
 // Inputs: bounded bytes or decoded JSON fields. Output: true for a matching structure.

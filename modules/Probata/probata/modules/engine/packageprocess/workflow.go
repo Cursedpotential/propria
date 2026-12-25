@@ -295,6 +295,14 @@ func MemberExtractWorkflow(ctx workflow.Context, in MemberRequest) (MemberUpdate
 	}
 	update.DetectedFormat, update.Route, update.NativeCount = detection.DetectedFormat, detection.Route, detection.NativeCount
 	update.SourceType, update.Template = detection.SourceType, detection.Template
+	// Native raw formats have their own explicit source-wide owner approval.
+	// A generic package detection/extraction request is not that approval,
+	// and must not publish this source into the duplicate context pipeline.
+	if detection.Route == RouteDuckDBNativeRaw {
+		update.Error = "Owner-approved native raw processing required: POST /v1/sms/packages/{package_id}/process with this format and the exact completed source pin, reviewed count and SHA-256"
+		report(StepDeferred)
+		return update, nil
+	}
 	if in.Member.OccurrenceID == "" {
 		// A container member is not a registered source yet. Its kind comes from what was detected in its bytes,
 		// the guards are re-applied with that kind, and only then is the source registered (a deferred or

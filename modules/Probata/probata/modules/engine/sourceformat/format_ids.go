@@ -7,6 +7,12 @@ import "strings"
 // 2026-11-22 18:02): an export is <platform>_<export>_<format>, a standalone document is document_<type>. The AI
 // Markdown IDs (ChatGPTMarkdown, ClaudeMarkdown, GeminiMarkdown) are in ai.go.
 const (
+	GoogleFiRecords      = "google_fi_records_tsv"
+	GoogleFiHistory      = "google_fi_history_csv"
+	GooglePhotosComments = "google_photos_comments_json"
+)
+
+const (
 	SMSBackupRestoreSMSXML   = "smsbackuprestore_sms_xml"
 	SMSBackupRestoreCallsXML = "smsbackuprestore_calls_xml"
 	DocumentPDF              = "document_pdf"

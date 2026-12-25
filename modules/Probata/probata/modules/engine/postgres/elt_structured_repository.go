@@ -688,6 +688,9 @@ func DedicatedELTTemplates() (map[string]string, error) {
 		}
 		result[string(format)] = strings.ReplaceAll(sql, "\r\n", "\n")
 	}
+	for name, sql := range dedicatedelt.NativeRawTemplates() {
+		result[name] = sql
+	}
 	return result, nil
 }
 

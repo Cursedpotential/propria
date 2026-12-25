@@ -21,11 +21,12 @@ const FormatRegistryEnv = "FORMAT_REGISTRY_FILE"
 // Registry route values as the data file spells them (E1 §2g). The progress contract keeps the engine constants;
 // registry "deferred" is the engine's deferred_embedded_material.
 const (
-	registryRouteSBV         = "sbv"
-	registryRouteDuckDB      = "duckdb"
-	registryRoutePhoto       = "photo_metadata"
-	registryRouteDeferred    = "deferred"
-	registryRouteNeedsParser = "needs_parser"
+	registryRouteSBV             = "sbv"
+	registryRouteDuckDB          = "duckdb"
+	registryRouteDuckDBNativeRaw = "duckdb_native_raw"
+	registryRoutePhoto           = "photo_metadata"
+	registryRouteDeferred        = "deferred"
+	registryRouteNeedsParser     = "needs_parser"
 )
 
 // RegistryFormat is one entry of the format registry.
@@ -51,6 +52,8 @@ func (f RegistryFormat) EngineRoute() string {
 		return RouteSBV
 	case registryRouteDuckDB:
 		return RouteDuckDB
+	case registryRouteDuckDBNativeRaw:
+		return RouteDuckDBNativeRaw
 	case registryRoutePhoto:
 		return RoutePhotoMetadata
 	case registryRouteDeferred:
@@ -111,11 +114,11 @@ func ParseFormatRegistry(raw []byte) (*FormatRegistry, error) {
 			return nil, errors.New("format registry has an entry without an id")
 		}
 		switch entry.Route {
-		case registryRouteSBV, registryRouteDuckDB, registryRoutePhoto, registryRouteDeferred, registryRouteNeedsParser:
+		case registryRouteSBV, registryRouteDuckDB, registryRouteDuckDBNativeRaw, registryRoutePhoto, registryRouteDeferred, registryRouteNeedsParser:
 		default:
 			return nil, fmt.Errorf("format registry entry %q has unknown route %q (allowed: sbv, duckdb, deferred, needs_parser)", id, entry.Route)
 		}
-		if entry.Route == registryRouteDuckDB && strings.TrimSpace(entry.Template) == "" {
+		if (entry.Route == registryRouteDuckDB || entry.Route == registryRouteDuckDBNativeRaw) && strings.TrimSpace(entry.Template) == "" {
 			return nil, fmt.Errorf("format registry entry %q routes to duckdb without a template", id)
 		}
 		if seen[id] {

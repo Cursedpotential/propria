@@ -23,21 +23,20 @@ import (
 // Canonical platform format identifiers. The values deliberately use the
 // platform's snake_case convention instead of SBV's legacy hyphenated names.
 const (
-	FormatSMSBackupXML         = "smsbackuprestore_sms_xml"
-	FormatNDJSON               = "ndjson"
-	FormatCSV                  = "csv"
-	FormatTranscript           = "messages_transcript"
-	FormatIMessageTXT          = "imessage_txt"
-	FormatIMessageHTML         = "imessage_html"
-	FormatFacebookHTML         = "facebook_messenger_html"
-	FormatGoogleVoice          = "google_voice_html"
-	FormatTextNowHTML          = "textnow_html"
-	FormatGooglePhotosComments = "google_photos_comments_json"
-	FormatEML                  = "email_eml"
-	FormatMBOX                 = "email_mbox"
-	FormatGoogleChat           = "google_chat_json"
-	FormatFacebookJSON         = "facebook_messenger_json"
-	FormatChatGPTJSON          = "chatgpt_official_json"
+	FormatSMSBackupXML = "smsbackuprestore_sms_xml"
+	FormatNDJSON       = "ndjson"
+	FormatCSV          = "csv"
+	FormatTranscript   = "messages_transcript"
+	FormatIMessageTXT  = "imessage_txt"
+	FormatIMessageHTML = "imessage_html"
+	FormatFacebookHTML = "facebook_messenger_html"
+	FormatGoogleVoice  = "google_voice_html"
+	FormatTextNowHTML  = "textnow_html"
+	FormatEML          = "email_eml"
+	FormatMBOX         = "email_mbox"
+	FormatGoogleChat   = "google_chat_json"
+	FormatFacebookJSON = "facebook_messenger_json"
+	FormatChatGPTJSON  = "chatgpt_official_json"
 )
 
 type formatMapping struct {
@@ -55,7 +54,6 @@ var formatMappings = []formatMapping{
 	{FormatFacebookHTML, internal.FormatFacebookHTML},
 	{FormatGoogleVoice, internal.FormatGoogleVoice},
 	{FormatTextNowHTML, internal.FormatTextNowHTML},
-	{FormatGooglePhotosComments, internal.FormatGooglePhotosComments},
 	{FormatEML, internal.FormatEML},
 	{FormatMBOX, internal.FormatMBOX},
 	{FormatGoogleChat, internal.FormatGoogleChat},
@@ -148,7 +146,7 @@ type ArtifactRegistration struct {
 // H1/H2/H3 custody assertion. RelativePath (relative to the source file's own
 // folder) and VersionID (the object-store version the sink wrote) are optional:
 // a sink that stores beside the source fills them; others leave them empty.
-// Byline: Claude Code Â· Opus 5.5 Â· 2026-11-16 (S1b).
+// Byline: Claude Code · Opus 5.5 · 2026-11-16 (S1b).
 type ArtifactLocator struct {
 	StorageClass string
 	URI          string
@@ -291,7 +289,7 @@ func (i *Importer) Parse(ctx context.Context, source io.Reader, emit func(contex
 // each spool is removed as soon as its record is read, so disk use stays at one
 // record. Choose it for detection summaries and previews that never retain a
 // record; use ParseWithArtifacts to keep attachments.
-// Byline: Claude Code Â· Opus 5.5 Â· 2026-11-23 (task sbvsummary).
+// Byline: Claude Code · Opus 5.5 · 2026-11-23 (task sbvsummary).
 func (i *Importer) ParseMetadata(ctx context.Context, source io.Reader, scratch string, emit func(context.Context, Record) error) error {
 	dir, err := os.MkdirTemp(strings.TrimSpace(scratch), "sbv-metadata-*")
 	if err != nil {

@@ -390,27 +390,29 @@ class Handler(BaseHTTPRequestHandler):
             return
         started = False
         conn = None
-        source_path = None
+        source_file = None
         try:
             digest = hashlib.sha256()
             remaining = size
-            # Stream directly to a temp file that auto-deletes on close (no persistent staging)
-            with tempfile.NamedTemporaryFile(
+            # Keep the temporary source open through the complete query and
+            # fetch; closing it earlier would unlink the file before DuckDB
+            # opens or scans it. The finally block always removes it.
+            source_file = tempfile.NamedTemporaryFile(
                 mode="wb", delete=True, dir=str(ROOT), prefix="duckdb-source-"
-            ) as source_file:
-                while remaining:
-                    chunk = self.rfile.read(min(1024 * 1024, remaining))
-                    if not chunk:
-                        raise ValueError("incomplete original transfer")
-                    source_file.write(chunk)
-                    digest.update(chunk)
-                    remaining -= len(chunk)
-                source_file.flush()
-                source_path = source_file.name
-                sql = templates[name].replace("__PROPRIA_SOURCE_URL__", source_path.replace("'", "''"))
-                sql = sql.replace(
-                    "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
-                )
+            )
+            while remaining:
+                chunk = self.rfile.read(min(1024 * 1024, remaining))
+                if not chunk:
+                    raise ValueError("incomplete original transfer")
+                source_file.write(chunk)
+                digest.update(chunk)
+                remaining -= len(chunk)
+            source_file.flush()
+            source_path = source_file.name
+            sql = templates[name].replace("__PROPRIA_SOURCE_URL__", source_path.replace("'", "''"))
+            sql = sql.replace(
+                "b2://__PROPRIA_BUCKET__/__PROPRIA_FOLDER__/", (locator.rsplit("/", 1)[0] + "/").replace("'", "''")
+            )
             conn = connect()
             if name in {"sms_xml", "facebook_messenger_html", "generic_html_document", "human-lexical"}:
                 conn.execute("LOAD webbed")
@@ -464,9 +466,15 @@ class Handler(BaseHTTPRequestHandler):
             else:
                 self.send_error(422, "Selected extraction template execution failed")
         finally:
-            if conn is not None:
-                conn.close()
-            SLOTS.release()
+            try:
+                if conn is not None:
+                    conn.close()
+            finally:
+                try:
+                    if source_file is not None:
+                        source_file.close()
+                finally:
+                    SLOTS.release()
 
     def run_locator(self, name, source_url, locator, pinned_sha256, source_version=None):
         """Execute one retained template against an object-store locator and stream its rows.

@@ -70,6 +70,14 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 			if err != nil || string(legacy) != row.Template {
 				t.Errorf("legacy mapping of %q = %q (%v), table says %q", row.Format, legacy, err, row.Template)
 			}
+		case RouteDuckDBNativeRaw:
+			if row.Template != row.Format || engine[row.Template] == "" {
+				t.Errorf("native raw route %q lacks its exact retained template", row.Format)
+			}
+			if row.Note == "" {
+				t.Errorf("native raw route %q lacks owner approval handoff", row.Format)
+			}
+			routed[row.Template] = true
 		case RouteSBV, RoutePhotoMetadata, RouteDeferred, RouteNeedsParser:
 			if row.Template != "" {
 				t.Errorf("%s row %q must not name a DuckDB template", row.Route, row.Format)
@@ -105,7 +113,7 @@ func TestRouteTableCoversEveryRetainedTemplateAndEveryRoute(t *testing.T) {
 			t.Errorf("table names %q, which is not a retained DuckDB template", name)
 		}
 	}
-	for _, route := range []string{RouteSBV, RouteDuckDB, RoutePhotoMetadata, RouteDeferred, RouteNeedsParser} {
+	for _, route := range []string{RouteSBV, RouteDuckDB, RouteDuckDBNativeRaw, RoutePhotoMetadata, RouteDeferred, RouteNeedsParser} {
 		if !routes[route] {
 			t.Errorf("route %q is not used by any table row", route)
 		}
@@ -128,36 +136,40 @@ func TestRouteTableCoversEverySBVFormat(t *testing.T) {
 // expectedSourceKinds is the checked mapping from every routed format to the source kind it registers with. A new
 // route-table format fails the coverage test below until it is listed here.
 var expectedSourceKinds = map[string]string{
-	"smsbackuprestore_sms_xml":   "human_messaging",
-	"facebook_messenger_json":    "human_messaging",
-	"facebook_messenger_html":    "human_messaging",
-	"messages_transcript":        "human_messaging",
-	"chatgpt_official_json":      "ai_conversation",
-	"claude_ai_export_json":      "ai_conversation",
-	"media_image":                "image",
-	"media_video":                "document",
-	"media_audio":                "document",
-	"csv":                        "document",
-	"ndjson":                     "document",
-	"generic_html_document":      "document",
-	"document_txt":               "document",
-	"smsbackuprestore_calls_xml": "human_messaging",
-	"imessage_html":              "human_messaging",
-	"imessage_txt":               "human_messaging",
-	"google_voice_html":          "human_messaging",
-	"google_chat_json":           "human_messaging",
-	"chat_chatgpt_md":            "ai_conversation",
-	"chat_claude_md":             "ai_conversation",
-	"chat_gemini_md":             "ai_conversation",
-	"json":                       "document",
-	"xml":                        "document",
-	"document_pdf":               "document",
-	"document_docx":              "document",
-	"archive":                    "document",
-	"binary":                     "document",
-	"email_eml":                  "human_messaging",
-	"email_mbox":                 "human_messaging",
-	"empty":                      "document",
+	"smsbackuprestore_sms_xml":    "human_messaging",
+	"facebook_messenger_json":     "human_messaging",
+	"facebook_messenger_html":     "human_messaging",
+	"messages_transcript":         "human_messaging",
+	"chatgpt_official_json":       "ai_conversation",
+	"claude_ai_export_json":       "ai_conversation",
+	"media_image":                 "image",
+	"media_video":                 "document",
+	"media_audio":                 "document",
+	"csv":                         "document",
+	"ndjson":                      "document",
+	"generic_html_document":       "document",
+	"document_txt":                "document",
+	"smsbackuprestore_calls_xml":  "human_messaging",
+	"imessage_html":               "human_messaging",
+	"imessage_txt":                "human_messaging",
+	"google_voice_html":           "human_messaging",
+	"google_chat_json":            "human_messaging",
+	"google_fi_records_tsv":       "document",
+	"google_fi_history_csv":       "document",
+	"google_photos_comments_json": "document",
+	"textnow_html":                "human_messaging",
+	"chat_chatgpt_md":             "ai_conversation",
+	"chat_claude_md":              "ai_conversation",
+	"chat_gemini_md":              "ai_conversation",
+	"json":                        "document",
+	"xml":                         "document",
+	"document_pdf":                "document",
+	"document_docx":               "document",
+	"archive":                     "document",
+	"binary":                      "document",
+	"email_eml":                   "human_messaging",
+	"email_mbox":                  "human_messaging",
+	"empty":                       "document",
 }
 
 // TestSourceKindForCoversEveryDetectedFormat checks the mapping for each row of the route table, that only Intake

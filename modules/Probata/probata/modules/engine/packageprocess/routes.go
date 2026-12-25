@@ -19,6 +19,9 @@ const (
 	RouteSBV = "sbv"
 	// RouteDuckDB extracts text with a retained DuckDB template on the dedicated duckdb-elt service.
 	RouteDuckDB = "duckdb"
+	// RouteDuckDBNativeRaw uses the same retained DuckDB service but a
+	// source-wide owner-approved native raw destination (not context_record).
+	RouteDuckDBNativeRaw = "duckdb_native_raw"
 	// RoutePhotoMetadata reads the pinned image and a companion from the same Package.
 	RoutePhotoMetadata = "photo_metadata"
 	// RouteDeferred marks media and embedded material that the separate, not yet built, embedded-material Activity owns.
@@ -54,6 +57,7 @@ var sourceKinds = map[string]string{
 	"imessage_txt":               "human_messaging",
 	"google_voice_html":          "human_messaging",
 	"google_chat_json":           "human_messaging",
+	"textnow_html":               "human_messaging",
 	"email_eml":                  "human_messaging",
 	"email_mbox":                 "human_messaging",
 	// AI conversation exports: the two official chat exports with a retained AI-chat template, and the AI

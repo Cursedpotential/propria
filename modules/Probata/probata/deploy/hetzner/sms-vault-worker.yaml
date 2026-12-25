@@ -32,6 +32,8 @@ services:
       PROPRIA_SEAFILE_CONNECTION_FILE: /run/sms-vault/seafile/connection.json
       PROPRIA_VAULT_WORKER_TOKEN_FILE: /run/sms-vault/worker/token
       SMSRAW_SURREAL_PASSWORD_FILE: /run/sms-vault/worker/analysis-password
+      PROPRIA_DUCKDB_ELT_URL: "${DUCKDB_ELT_URL:?Set existing dedicated DuckDB endpoint}"
+      PROPRIA_DUCKDB_ELT_TOKEN_FILE: /run/sms-vault/worker/duckdb-elt-token
       PROPRIA_FILESTASH_ORIGIN: "${PROPRIA_FILESTASH_ORIGIN:?Set the private Filestash origin in Coolify}"
     env_file:
       - "${SMS_VAULT_CONFIG:?Set the file host configuration file}"
