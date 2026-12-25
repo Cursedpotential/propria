@@ -27,20 +27,48 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+type RetainedArchiveProvider struct {
+	StorageScheme string `json:"storage_scheme"`
+	Bucket        string `json:"bucket"`
+	Key           string `json:"key"`
+	Version       string `json:"version"`
+	Size          int64  `json:"size"`
+	SHA256        string `json:"sha256"`
+	MD5           string `json:"provider_md5"`
+	RetainSource  bool   `json:"retain_source"`
+}
+
+type RetainedArchiveOriginal struct {
+	Operation      string                  `json:"operation"`
+	Path           string                  `json:"path"`
+	Commit         string                  `json:"commit"`
+	Size           int64                   `json:"size"`
+	SHA256         string                  `json:"sha256"`
+	ProviderSource RetainedArchiveProvider `json:"provider_source"`
+}
+
+type VaultArchiveLineage struct {
+	MemberOperation string                  `json:"archive_member_operation"`
+	Member          string                  `json:"archive_member"`
+	CRC32           string                  `json:"archive_crc32"`
+	Original        RetainedArchiveOriginal `json:"original"`
+}
+
 type VaultPin struct {
-	Cell      string `json:"cell"`
-	Package   string `json:"package"`
-	Revision  int64  `json:"membership_revision"`
-	Operation string `json:"operation"`
-	Member    string `json:"member_operation"`
-	Manifest  string `json:"manifest_sha256"`
-	Library   string `json:"library"`
-	Commit    string `json:"commit"`
-	Key       string `json:"key"`
-	Path      string `json:"path"`
-	Size      int64  `json:"size"`
-	Digest    string `json:"sha256"`
-	Holder    string `json:"holder"`
+	Cell      string               `json:"cell"`
+	Package   string               `json:"package"`
+	Revision  int64                `json:"membership_revision"`
+	Operation string               `json:"operation"`
+	Member    string               `json:"member_operation"`
+	Manifest  string               `json:"manifest_sha256"`
+	Library   string               `json:"library"`
+	Commit    string               `json:"commit"`
+	Key       string               `json:"key"`
+	Path      string               `json:"path"`
+	Size      int64                `json:"size"`
+	Digest    string               `json:"sha256"`
+	Holder    string               `json:"holder"`
+	Archive   *VaultArchiveLineage `json:"archive_lineage,omitempty"`
 }
 
 type vaultRequest struct {
@@ -215,6 +243,9 @@ func (a Activities) checked(ctx context.Context, store *SourceStore, cell, sourc
 }
 
 func (a Activities) checkedCopy(ctx context.Context, p Prepared) (*Service, error) {
+	if archiveSource(p.SourceStore) != nil {
+		return nil, errors.New("Archive derivative requires an approved whole-source native template")
+	}
 	holder, _ := p.Options.Extra["backup_holder"].(string)
 	table := Names.RawTable
 	if holder == "katrina" {

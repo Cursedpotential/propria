@@ -37,6 +37,7 @@ def members_for(data, library):
             item["source_retained"] = True
             item["provider_md5"] = src.get("provider_md5")
             item["provider_version"] = src["version"]
+            item["provider_source"] = dict(src)
         members.append(dict(item, association_ids=ids, role="original" if ids else role))
     if data.get("operation_id"):
         if paths or baseline or not members or any(m["role"] != "original" for m in members):
@@ -106,7 +107,7 @@ async def manifest_bytes(vault, data, baseline, members):
         entry.update({k: item[k] for k in ("path", "operation", "commit", "sha256", "size")})
         if item.get("source_retained"):
             entry["provenance"].update(source_retained=True, provider_md5=item.get("provider_md5"),
-                                       provider_version=item["provider_version"])
+                                       provider_version=item["provider_version"], provider_source=item["provider_source"])
         entry.update(library=vault.library, uri="seafile://" + vault.library + quote(item["path"]),
                      version_state="pinned", unpinned_reason=None)
     derived = [m for m in members if m["role"] != "original"]

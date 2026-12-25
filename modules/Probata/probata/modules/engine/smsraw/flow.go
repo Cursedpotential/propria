@@ -119,6 +119,9 @@ func wrap(err error) error {
 
 // Prepare mints the run and its copy options.
 func (a Activities) Prepare(ctx context.Context, r StartRequest) (*Prepared, error) {
+	if archiveSource(r.SourceStore) != nil {
+		return nil, errors.New("Archive derivative requires an approved whole-source native template")
+	}
 	svc, err := a.checked(ctx, r.SourceStore, r.CellID, r.SourceID, r.ReadKey, r.VersionID, r.BackupHolder, r.SourceSize)
 	if err != nil {
 		return nil, err
@@ -154,6 +157,9 @@ func (a Activities) Copy(ctx context.Context, p Prepared) error {
 
 // Process builds the backup's SMS cache and writes its thread list, heartbeating while SBV reads the file.
 func (a Activities) Process(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	if !approvedArchiveNative(r) {
+		return nil, errors.New("Archive derivative requires its explicit approved native source pin")
+	}
 	svc, err := a.checked(ctx, r.SourceStore, r.CellID, r.SourceID, r.ReadKey, r.VersionID, r.BackupHolder, r.SourceSize)
 	if err != nil {
 		return nil, err

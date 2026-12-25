@@ -40,7 +40,8 @@ class PinnedBackup(NamedTuple):
         return "seafile:" + self.proof["library"] + "/" + self.key
 
 
-def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None, revision=None):
+def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=None, revision=None,
+            archive_member_operation=None):
     """Use the approved membership and one exact receipt. Never probe an old provider."""
     from propria_containerkit.preview import PinnedPreviewUnavailable
     from server.studio.cell_vault import CellVault
@@ -69,6 +70,32 @@ def resolve(workspace, cell, *, package=None, key=None, attachment=None, vault=N
         move = vault.require_completed(package)
     except PinnedPreviewUnavailable as exc:
         raise HTTPException(exc.status, str(exc)) from exc
+    if archive_member_operation is not None:
+        from server.studio.vault_archive import archive_processing_lineage
+
+        if not package or key or attachment or revision is None or holder != "matt":
+            raise HTTPException(409, "An approved Matt archive member and exact version are required")
+        selected = [m for m in move["members"] if m.get("operation") == archive_member_operation
+                    and (m["commit"], m["sha256"]) == revision]
+        if len(selected) != 1:
+            raise HTTPException(409, "No unique verified archive derivative at the approved version")
+        source, = selected
+        try:
+            lineage = archive_processing_lineage(move, source)
+            original, = [m for m in move["members"] if m["operation"] == lineage["original"]["operation"]]
+            if not all(vault.members.get(a) == package for a in original["association_ids"]):
+                raise ValueError("Archive original membership changed")
+            if vault.verified[original["operation"]]["source"] != lineage["original"]["provider_source"]:
+                raise ValueError("Archive original provider pin changed")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise HTTPException(409, "Verified archive member lineage differs from its retained original") from exc
+        return PinnedBackup({
+            **{k: move[k] for k in ("cell", "package", "membership_revision", "operation", "library")},
+            **{k: source[k] for k in ("path", "commit", "size", "sha256")},
+            "member_operation": source["operation"], "manifest_sha256": move["manifest"]["sha256"],
+            "key": vault.home["prefix"] + source["path"].split("/", 2)[2], "holder": holder,
+            "archive_lineage": lineage,
+        })
     sources = [m for m in move["members"] if m.get("role") == "original" and m.get("association_ids")]
     if key:
         sources = [m for m in sources if vault.home["prefix"] + m["path"].split("/", 2)[2] == key]

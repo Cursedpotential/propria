@@ -297,3 +297,39 @@ async def extract_selected(vault, data, original, record_parts, record_failure):
         archive.close()
         stream.close()
     return expected
+
+
+def archive_processing_lineage(move, derivative):
+    """Bind an exact selected derivative to its verified retained provider original."""
+    if move.get("placement_mode") != "copy_retained" or derivative.get("role") != "derivative":
+        raise ValueError("Processing requires a retained archive derivative")
+    if derivative.get("association_ids") or not re.fullmatch("[0-9a-f]{8}", derivative.get("archive_crc32") or ""):
+        raise ValueError("Derivative is not a selected verified archive member")
+    originals = [row for row in move["members"] if row.get("operation") == derivative.get("archive_operation")]
+    if len(originals) != 1:
+        raise ValueError("Archive derivative original is absent")
+    original, = originals
+    source = original.get("provider_source") or {}
+    if (original.get("role") != "original" or not original.get("association_ids")
+            or source.get("storage_scheme") != "gdrive" or source.get("retain_source") is not True
+            or source.get("size") != original["size"] or ":" not in (source.get("version") or "")
+            or not source.get("bucket") or not source.get("key")
+            or source.get("sha256") and source["sha256"] != original["sha256"]
+            or source.get("provider_md5") != original.get("provider_md5")
+            or source["version"] != original.get("provider_version")
+            or not (re.fullmatch("[0-9a-f]{64}", source.get("sha256") or "")
+                    or re.fullmatch("[0-9a-f]{32}", source.get("provider_md5") or ""))):
+        raise ValueError("Retained provider original differs from approved pin")
+    bound = archive_member_fields(original, derivative.get("archive_member") or "",
+                                  derivative["size"], derivative["sha256"])
+    if any(derivative.get(key) != bound[key] for key in ("operation", "path", "archive_operation", "archive_member")):
+        raise ValueError("Derivative differs from selected original member")
+    if (not re.fullmatch("[0-9a-f]{64}", derivative["sha256"]) or not derivative.get("commit")
+            or type(derivative["size"]) is not int or derivative["size"] <= 0):
+        raise ValueError("Derivative has no verified source digest or bytes")
+    return {
+        "archive_member_operation": derivative["operation"],
+        "archive_member": derivative["archive_member"],
+        "archive_crc32": derivative["archive_crc32"],
+        "original": {k: original[k] for k in ("operation", "path", "commit", "size", "sha256", "provider_source")},
+    }

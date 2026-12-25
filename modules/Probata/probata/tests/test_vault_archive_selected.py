@@ -137,6 +137,7 @@ def test_retained_move_never_requires_or_accepts_source_removal():
     source = vault.verified["o"]["source"]
     source.update(storage_scheme="gdrive", retain_source=True, provider_md5="b"*32)
     vault.verified["o"]["source_md5"] = source["provider_md5"]
+    receipt["members"][0]["provider_source"] = dict(source)
     vault.latest["o"] = vault.verified["o"]
     vault._check_move(dict(receipt, placement_mode="copy_retained"), {"a"})
     with pytest.raises(ValueError):
@@ -209,3 +210,79 @@ def test_drive_source_retained_stream_and_hide_refusal(monkeypatch):
             with pytest.raises(ValueError):
                 await src.hide_version("original.zip", "file:rev")
     asyncio.run(check())
+
+def test_verified_derivative_resolver_refuses_other_archive_member_owner_or_pin(monkeypatch):
+    from copy import deepcopy
+    from fastapi import HTTPException
+    from server.studio.sms_source import resolve
+    from server.studio.vault_archive import archive_member_fields, archive_processing_lineage
+
+    provider = {"storage_scheme":"gdrive", "bucket":"fixture", "key":"takeout/Original.zip",
+                "version":"file:rev", "size":42, "sha256":"", "provider_md5":"b"*32, "retain_source":True}
+    original = {"operation":"original-op", "path":PATH, "commit":COMMIT,"size":42,"sha256":"a"*64,
+                "association_ids":["a"], "role":"original", "provider_source":provider,
+                "provider_version":provider["version"], "provider_md5":provider["provider_md5"]}
+    fields = archive_member_fields(original, "Takeout/Google Fi Wireless/records.txt", 5, "c"*64)
+    derivative = fields | {"archive_crc32":"12345678", "commit":"d"*40,"role":"derivative","association_ids":[]}
+    move = {"cell":"cell", "package":"pkg", "membership_revision":2, "operation":"move",
+            "manifest":{"sha256":"e"*64, "path":"/Cell/Package/.PACK/manifest.json"}, "library":"library",
+            "placement_mode":"copy_retained", "contract":"studio.vault-move/v1","event":"completed move",
+            "backup_holder":"matt","members":[original, derivative]}
+
+    class Vault:
+        head = {"label":"sms"}
+        home = {"prefix":"home/Cell/"}
+        members = {"a":"pkg"}
+        verified = {"original-op":{"source":provider}}
+        def require_completed(self, pkg):
+            assert pkg=="pkg"
+            return self.move
+    vault=Vault()
+    vault.move=move
+    request = dict(package="pkg", vault=vault, revision=(derivative["commit"],derivative["sha256"]),
+                   archive_member_operation=derivative["operation"])
+    actual=resolve(None,"cell",**request)
+    assert actual.key.endswith("Original/Takeout/Google Fi Wireless/records.txt")
+    assert actual.proof["archive_lineage"]["original"]["provider_source"] == provider
+    assert actual.proof["archive_lineage"] == archive_processing_lineage(move,derivative)
+    with pytest.raises(HTTPException):
+        resolve(None,"cell",**(request|{"archive_member_operation":"forged"}))
+    with pytest.raises(HTTPException):
+        resolve(None,"cell",**(request|{"revision":("different", derivative["sha256"])}))
+    for key,value in (("archive_member","forged"),("archive_operation","other"),("archive_crc32","bad"),("role","metadata")):
+        vault.move=deepcopy(move)
+        vault.move["members"][1][key]=value
+        with pytest.raises(HTTPException):
+            resolve(None,"cell",**request)
+    vault.move=move
+    vault.members={"a":"other"}
+    with pytest.raises(HTTPException):
+        resolve(None,"cell",**request)
+    vault.members={"a":"pkg"}
+    vault.head={"label":"katrina_data"}
+    with pytest.raises(HTTPException):
+        resolve(None,"cell",**request)
+
+    # Worker re-resolves actual completed move and rejects forged proof independently.
+    import httpx
+    from server.studio.sms_vault import current_move
+    original_client=httpx.AsyncClient
+    def client(*args,**kwargs):
+        return original_client(transport=httpx.MockTransport(lambda _: httpx.Response(200,json=move)))
+    import tempfile
+    from pathlib import Path
+    with tempfile.TemporaryDirectory() as temporary:
+        token=Path(temporary)/"worker-token"
+        token.write_text("fixture")
+        monkeypatch.setenv("PROPRIA_WORKER_PLATFORM_URL","https://fixture.invalid")
+        monkeypatch.setenv("PROPRIA_VAULT_WORKER_TOKEN_FILE",str(token))
+        monkeypatch.setattr(httpx,"AsyncClient",client)
+        assert asyncio.run(current_move(actual.proof)) == move
+        forged=deepcopy(actual.proof)
+        forged["archive_lineage"]["original"]["provider_source"]["version"]="other:rev"
+        with pytest.raises(ValueError):
+            asyncio.run(current_move(forged))
+        forged=deepcopy(actual.proof)
+        forged.pop("archive_lineage")
+        with pytest.raises(ValueError):
+            asyncio.run(current_move(forged))

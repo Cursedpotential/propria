@@ -234,7 +234,8 @@ class CellVault:
                 if receipt.get("placement_mode") == "copy_retained":
                     if (not source.get("retain_source") or source["storage_scheme"] != "gdrive"
                             or verified.get("source_state") != "present" or removal != verified
-                            or source.get("provider_md5") and verified.get("source_md5") != source["provider_md5"]):
+                            or source.get("provider_md5") and verified.get("source_md5") != source["provider_md5"]
+                            or item.get("provider_source") != source):
                         raise ValueError("Retained source requires verified copy without removal")
                     continue
                 if source.get("retain_source"):

@@ -27,12 +27,13 @@ import (
 
 // NativeInput describes one approved native source, with a direct thread only where applicable.
 type NativeInput struct {
-	Format        string `json:"format"`
-	ThreadKey     string `json:"thread_key"`
-	Zone          string `json:"zone"`
-	Actor         string `json:"actor"`
-	ExpectedCount int    `json:"expected_count"`
-	SHA256        string `json:"sha256"`
+	Format                 string `json:"format"`
+	ThreadKey              string `json:"thread_key"`
+	Zone                   string `json:"zone"`
+	Actor                  string `json:"actor"`
+	ExpectedCount          int    `json:"expected_count"`
+	SHA256                 string `json:"sha256"`
+	ArchiveMemberOperation string `json:"archive_member_operation,omitempty"`
 }
 
 type NativeReceipt struct {
@@ -69,7 +70,41 @@ func nativeExtension(format, ext string) bool {
 	}
 }
 
+func archiveSource(store *SourceStore) *VaultArchiveLineage {
+	if store != nil && store.Pin != nil {
+		return store.Pin.Archive
+	}
+	return nil
+}
+
+func approvedArchiveNative(r ProcessRequest) bool {
+	archive := archiveSource(r.SourceStore)
+	if archive == nil {
+		return r.Native == nil || r.Native.ArchiveMemberOperation == ""
+	}
+	return r.Native != nil && wholeNativeSource(r.Native.Format) &&
+		r.BackupHolder == "matt" && r.Native.ArchiveMemberOperation != "" &&
+		r.Native.ArchiveMemberOperation == archive.MemberOperation &&
+		archive.MemberOperation == r.SourceStore.Pin.Member &&
+		r.Native.SHA256 == r.SourceStore.Pin.Digest &&
+		r.VersionID == r.SourceStore.Pin.Commit && r.SourceSize == r.SourceStore.Pin.Size
+}
+
+// The current move's membership generation may be revalidated, but the saved
+// source version, manifest, and complete archive lineage must remain identical.
+func nativeArchiveRunMatches(saved, current *VaultPin) bool {
+	return saved != nil && current != nil && saved.Archive != nil && current.Archive != nil &&
+		*saved.Archive == *current.Archive && saved.Manifest == current.Manifest &&
+		saved.Library == current.Library && saved.Member == current.Member &&
+		saved.Commit == current.Commit && saved.Digest == current.Digest &&
+		saved.Path == current.Path && saved.Key == current.Key && saved.Size == current.Size &&
+		saved.Cell == current.Cell && saved.Package == current.Package && saved.Holder == current.Holder
+}
+
 func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Processed, error) {
+	if !approvedArchiveNative(r) {
+		return nil, errors.New("Archive derivative requires its explicit approved native source pin")
+	}
 	n := *r.Native
 	table := ""
 	switch n.Format {
@@ -122,7 +157,12 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		}
 	}
 	source := s.sourceAddress(key)
-	runHash := sha256.Sum256([]byte(lit([]string{n.Format, r.CellID, source, r.VersionID})))
+	runIdentity := []string{n.Format, r.CellID, source, r.VersionID}
+	archive := archiveSource(r.SourceStore)
+	if archive != nil {
+		runIdentity = append(runIdentity, archive.MemberOperation)
+	}
+	runHash := sha256.Sum256([]byte(lit(runIdentity)))
 	runID := "native_" + hex.EncodeToString(runHash[:])
 	value, _ := s.cacheLocks.LoadOrStore(runID, semaphore.NewWeighted(1))
 	lock := value.(*semaphore.Weighted)
@@ -131,7 +171,10 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	}
 	defer lock.Release(1)
 	processed := &Processed{SourceID: r.SourceID, CellID: r.CellID, Package: path.Base(path.Dir(key)), Threads: 1, VersionID: r.VersionID}
-	statement := fmt.Sprintf("SELECT status, native_input, native_receipt, native_template_sha256 FROM ONLY type::record('run', %s);", lit(runID))
+	if archive != nil {
+		processed.Package = path.Base(path.Dir(archive.Original.Path))
+	}
+	statement := fmt.Sprintf("SELECT status, native_input, native_receipt, native_template_sha256, vault_source FROM ONLY type::record('run', %s);", lit(runID))
 	if !whole {
 		statement += fmt.Sprintf(" SELECT VALUE decision FROM sms_thread_decision WHERE thread_key = %s;", lit(n.ThreadKey))
 	} else {
@@ -149,6 +192,7 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 		Input       NativeInput    `json:"native_input"`
 		Receipt     *NativeReceipt `json:"native_receipt"`
 		TemplateSHA string         `json:"native_template_sha256"`
+		VaultSource *VaultPin      `json:"vault_source"`
 	}
 	if err := json.Unmarshal(result[0], &saved); err != nil {
 		return nil, err
@@ -158,8 +202,12 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 			return nil, errors.New("native source version is already bound to a different retained template; preserve the existing result")
 		}
 		if saved.Input.Format != n.Format || saved.Input.ThreadKey != n.ThreadKey ||
-			saved.Input.ExpectedCount != n.ExpectedCount || saved.Input.SHA256 != n.SHA256 {
+			saved.Input.ExpectedCount != n.ExpectedCount || saved.Input.SHA256 != n.SHA256 ||
+			saved.Input.ArchiveMemberOperation != n.ArchiveMemberOperation {
 			return nil, errors.New("native source version already bound to different import inputs")
+		}
+		if archive != nil && !nativeArchiveRunMatches(saved.VaultSource, r.SourceStore.Pin) {
+			return nil, errors.New("Native run belongs to a different retained archive lineage")
 		}
 		// Revisit missing projections after a reviewed identifier correction.
 		recheck := saved.Status == "completed" && saved.Receipt != nil && table == "imessage_raw" &&
@@ -212,6 +260,10 @@ func (s *Service) processNative(ctx context.Context, r ProcessRequest) (*Process
 	}
 	if whole {
 		start["native_template_sha256"] = templateSHA
+	}
+	if archive != nil {
+		start["vault_source"] = r.SourceStore.Pin
+		start["archive_lineage"] = archive
 	}
 	if _, err := s.query(ctx, fmt.Sprintf("UPSERT type::record('run', %s) MERGE %s RETURN NONE;", lit(runID), lit(start))); err != nil {
 		return nil, err

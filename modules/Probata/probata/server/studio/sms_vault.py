@@ -42,6 +42,14 @@ async def current_move(pin, *, studio=False, retained=False):
             "Cell holder changed")
     original, = [m for m in move["members"] if m["operation"] == pin["member_operation"]]
     root = PurePosixPath(move["manifest"]["path"]).parent.parent
+    if pin.get("archive_lineage"):
+        from server.studio.vault_archive import archive_processing_lineage
+
+        require(pin["holder"] == "matt" and archive_processing_lineage(move, original) == pin["archive_lineage"]
+                and all(original[k] == pin[k] for k in ("commit", "size", "sha256", "path"))
+                and root in PurePosixPath(original["path"]).parents
+                and ("/" + pin["key"]).endswith(str(original["path"])), "Archive member does not match Package")
+        return move
     require(original.get("association_ids") and original["role"] == "original"
             and all(original[k] == pin[k] for k in ("commit", "size", "sha256", "path"))
             and root in PurePosixPath(original["path"]).parents
@@ -313,6 +321,15 @@ async def main():
         require(vault.library == move["library"], "Wrong Cell library")
         if studio:
             return await studio_members(vault, move, req)
+        if pin.get("archive_lineage"):
+            from server.studio.vault_tree import check_tree
+
+            require(action in ("verify", "read"), "Archive derivative is a read-only native template source")
+            wanted = {pin["member_operation"], pin["archive_lineage"]["original"]["operation"]}
+            selected = [row for row in move["members"] if row["operation"] in wanted]
+            require(len(selected) == 2, "Archive member or original receipt missing")
+            head = (await vault.api())["head_commit_id"]
+            check_tree(vault.library, head, selected)
         if action == "retire_duplicate":
             from server.studio.sms_recovery import finish
             return await finish(vault, move, req)

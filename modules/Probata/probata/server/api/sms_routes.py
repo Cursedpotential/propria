@@ -158,6 +158,7 @@ class NativeExportRequest(BaseModel):
     expected_count: int = Field(gt=0)
     sha256: str = Field(pattern=r"^[0-9a-f]{64}$")
     version: str = Field(min_length=1)
+    archive_member_operation: str | None = Field(default=None, pattern=r"^[0-9a-f]{32}$")
 
 
 class ProcessRequest(BaseModel):
@@ -1512,6 +1513,8 @@ def register_sms_routes(app: FastAPI) -> None:
         whole = body.format in _WHOLE_NATIVE_FORMATS
         if (whole and (body.thread_key or body.zone)) or (not whole and not body.thread_key):
             raise HTTPException(422, "Use a direct conversation for thread formats, or a whole pinned source for account history")
+        if body.archive_member_operation and not whole:
+            raise HTTPException(422, "Archive derivatives require an approved whole-source template")
         placement = _placement_service(app)
         # Resolve against the current completed move once. resolve_sms checks both
         # the selected original revision and digest, and supplies the device owner.
@@ -1520,7 +1523,9 @@ def register_sms_routes(app: FastAPI) -> None:
             raise HTTPException(409, "Cell move incomplete")
         cell_id = package["owner_container_id"]
         pin = await run_in_threadpool(resolve_sms, placement.workspace, cell_id,
-                                      package=package_id, revision=(body.version, body.sha256))
+                                      package=package_id, revision=(body.version, body.sha256),
+                                      **({"archive_member_operation": body.archive_member_operation}
+                                         if body.archive_member_operation else {}))
         holder = pin.proof["holder"]
         if holder != "matt":
             raise HTTPException(409, "This review applies only to the owner's SMS Cell")
@@ -1539,7 +1544,7 @@ def register_sms_routes(app: FastAPI) -> None:
             "cell_id": cell_id, "source_id": _source_item(location)["source_id"],
             "source_b2_version_id": pin.version, "source_size": pin.size,
             "source_store": pin.store, "backup_holder": holder,
-            "native": {**body.model_dump(exclude={"version"}), "actor": actor},
+            "native": {**body.model_dump(exclude={"version"}, exclude_none=True), "actor": actor},
         }
         from server.api.message_progress import submit
         return await submit(request, payload, package_id, NAMES, _setting("PROPRIA_VAULT_WORKER_QUEUE"))

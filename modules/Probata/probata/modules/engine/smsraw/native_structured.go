@@ -138,6 +138,11 @@ func structuredNativeRow(n NativeInput, r ProcessRequest, source, templateSHA st
 		"date": strconv.FormatInt(stamp.UnixMilli(), 10), "date_sort": stamp.UnixMilli(), "raw_timestamp": rawStamp,
 		"metadata": meta, "native_record": stored,
 	}
+	if archive := archiveSource(r.SourceStore); archive != nil {
+		row["archive_member"] = archive.Member
+		row["archive_lineage"] = archive
+		row["source_manifest_sha256"] = r.SourceStore.Pin.Manifest
+	}
 	copyField := func(key string) {
 		if val, ok := fields[key]; ok && val != nil {
 			row[key] = val

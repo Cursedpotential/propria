@@ -1,0 +1,55 @@
+[
+  {
+    "format": "google_fi_records_tsv",
+    "receipt": {
+      "columns": [
+        "stored_bytes",
+        "native_fields",
+        "native_metadata"
+      ],
+      "complete": true,
+      "count": 1,
+      "duckdb_version": "2.0.0",
+      "source_sha256": "e9fef22bcaa430a0229c25a8b437df1356c88208cc207f513cd0393fb8e27987",
+      "template": "google_fi_records_tsv",
+      "template_sha256": "1b16bac663c0d778b453b37689c7a1c718f7d5e8609d1fa00750b30125a968ed"
+    },
+    "records": [
+      {
+        "native_fields": "{\"record_kind\":\"object\",\"event_type\":\"call\",\"direction\":\"outbound\",\"direction_as_recorded\":\"DIRECTION_OUTGOING\",\"raw_timestamp\":\"2025-01-09 23:07:14 Z\",\"occurred_at\":\"2025-01-09T23:07:14Z\",\"end_timestamp\":\"2025-01-09T23:07:20Z\",\"time_precision\":\"second\",\"usage_type\":\"USAGE_TYPE_CALL\",\"message_body_available\":false,\"owner_phone_as_recorded\":\"+12025550101\",\"remote_phone_as_recorded\":\"+12025550102\"}",
+        "native_metadata": "{\"duckdb_template\":\"google_fi_records_tsv\",\"record_ordinal\":1,\"source_row\":{\"User phone number\":\"+12025550101\",\"Usage Type\":\"USAGE_TYPE_CALL\",\"Start Date/Time\":\"2025-01-09 23:07:14 Z\",\"End Date/Time\":\"2025-01-09 23:07:20 Z\",\"Direction\":\"DIRECTION_OUTGOING\",\"Directional Usage\":\"Duration: 1\",\"User country\":\"US\",\"Remote Country\":\"US\",\"Remote phone number\":\"+12025550102\",\"Equipment ID\":\"\",\"Carrier\":\"TMOBILE\",\"Network Carrier\":\"UNKNOWN\",\"Network Carrier Start Date/Time\":\"2025-01-09 00:00:00 Z\",\"Is WiFi\":\"false\",\"Is Hosted Voice\":\"false\",\"Is Hangouts\":\"false\",\"Is Voicemail\":\"false\"},\"stored_bytes_representation\":\"duckdb_canonical_source_row_json\",\"source_byte_offsets_available\":false}",
+        "stored_bytes": "{\"User phone number\":\"+12025550101\",\"Usage Type\":\"USAGE_TYPE_CALL\",\"Start Date/Time\":\"2025-01-09 23:07:14 Z\",\"End Date/Time\":\"2025-01-09 23:07:20 Z\",\"Direction\":\"DIRECTION_OUTGOING\",\"Directional Usage\":\"Duration: 1\",\"User country\":\"US\",\"Remote Country\":\"US\",\"Remote phone number\":\"+12025550102\",\"Equipment ID\":\"\",\"Carrier\":\"TMOBILE\",\"Network Carrier\":\"UNKNOWN\",\"Network Carrier Start Date/Time\":\"2025-01-09 00:00:00 Z\",\"Is WiFi\":\"false\",\"Is Hosted Voice\":\"false\",\"Is Hangouts\":\"false\",\"Is Voicemail\":\"false\"}"
+      }
+    ],
+    "source_base64": "VXNlciBwaG9uZSBudW1iZXIJVXNhZ2UgVHlwZQlTdGFydCBEYXRlL1RpbWUJRW5kIERhdGUvVGltZQlEaXJlY3Rpb24JRGlyZWN0aW9uYWwgVXNhZ2UJVXNlciBjb3VudHJ5CVJlbW90ZSBDb3VudHJ5CVJlbW90ZSBwaG9uZSBudW1iZXIJRXF1aXBtZW50IElECUNhcnJpZXIJTmV0d29yayBDYXJyaWVyCU5ldHdvcmsgQ2FycmllciBTdGFydCBEYXRlL1RpbWUJSXMgV2lGaQlJcyBIb3N0ZWQgVm9pY2UJSXMgSGFuZ291dHMJSXMgVm9pY2VtYWlsDQorMTIwMjU1NTAxMDEJVVNBR0VfVFlQRV9DQUxMCTIwMjUtMDEtMDkgMjM6MDc6MTQgWgkyMDI1LTAxLTA5IDIzOjA3OjIwIFoJRElSRUNUSU9OX09VVEdPSU5HCUR1cmF0aW9uOiAxCVVTCVVTCSsxMjAyNTU1MDEwMgkJVE1PQklMRQlVTktOT1dOCTIwMjUtMDEtMDkgMDA6MDA6MDAgWglmYWxzZQlmYWxzZQlmYWxzZQlmYWxzZQ0K"
+  },
+  {
+    "format": "google_photos_comments_json",
+    "receipt": {
+      "columns": [
+        "stored_bytes",
+        "native_fields",
+        "native_metadata"
+      ],
+      "complete": true,
+      "count": 2,
+      "duckdb_version": "2.0.0",
+      "source_sha256": "719e1c6558daf252abb0dcf60779aa88879b5605f2898560b04e3d2dfce240d3",
+      "template": "google_photos_comments_json",
+      "template_sha256": "f6879cc664f132a9d509bd3077c079ecbb3f5f4bf5cf8b294446518d8b39f539"
+    },
+    "records": [
+      {
+        "native_fields": "{\"record_kind\":\"message\",\"event_type\":\"comment\",\"body\":\"Keep  spacing\",\"content_url\":\"https://example.invalid/photo\",\"raw_timestamp\":\"1712345678\",\"occurred_at\":\"2024-04-05T19:34:38Z\",\"identity_resolution\":\"unresolved_missing_author_and_recipients\",\"direction\":\"unknown\",\"content_owner_name\":\"Owner, not sender\"}",
+        "native_metadata": "{\"duckdb_template\":\"google_photos_comments_json\",\"record_ordinal\":1,\"source_row\":{\"creationTime\":{\"timestamp\":\"1712345678\"},\"contentUrl\":\"https://example.invalid/photo\",\"text\":\"Keep  spacing\",\"contentOwnerName\":\"Owner, not sender\"},\"stored_bytes_representation\":\"duckdb_canonical_source_row_json\",\"source_byte_offsets_available\":false}",
+        "stored_bytes": "{\"creationTime\":{\"timestamp\":\"1712345678\"},\"contentUrl\":\"https://example.invalid/photo\",\"text\":\"Keep  spacing\",\"contentOwnerName\":\"Owner, not sender\"}"
+      },
+      {
+        "native_fields": "{\"record_kind\":\"object\",\"event_type\":\"reaction\",\"body\":\"\",\"content_url\":\"https://example.invalid/like\",\"raw_timestamp\":\"0\",\"occurred_at\":\"1970-01-01T00:00:00Z\",\"identity_resolution\":\"unresolved_missing_author_and_recipients\",\"direction\":\"unknown\",\"liked\":true}",
+        "native_metadata": "{\"duckdb_template\":\"google_photos_comments_json\",\"record_ordinal\":2,\"source_row\":{\"creationTime\":{\"timestamp\":\"0\"},\"contentUrl\":\"https://example.invalid/like\",\"liked\":true},\"stored_bytes_representation\":\"duckdb_canonical_source_row_json\",\"source_byte_offsets_available\":false}",
+        "stored_bytes": "{\"creationTime\":{\"timestamp\":\"0\"},\"contentUrl\":\"https://example.invalid/like\",\"liked\":true}"
+      }
+    ],
+    "source_base64": "eyJzaGFyZWRBbGJ1bUNvbW1lbnRzIjogW3siY3JlYXRpb25UaW1lIjogeyJ0aW1lc3RhbXAiOiAiMTcxMjM0NTY3OCJ9LCAiY29udGVudFVybCI6ICJodHRwczovL2V4YW1wbGUuaW52YWxpZC9waG90byIsICJ0ZXh0IjogIktlZXAgIHNwYWNpbmciLCAiY29udGVudE93bmVyTmFtZSI6ICJPd25lciwgbm90IHNlbmRlciJ9LCB7ImNyZWF0aW9uVGltZSI6IHsidGltZXN0YW1wIjogIjAifSwgImNvbnRlbnRVcmwiOiAiaHR0cHM6Ly9leGFtcGxlLmludmFsaWQvbGlrZSIsICJsaWtlZCI6IHRydWV9XX0="
+  }
+]
