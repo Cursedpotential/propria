@@ -113,3 +113,19 @@ async def publish_metadata(vault, store, source, target, data, revalidate):
         raise ValueError("Cell metadata publication readback differs")
     await revalidate()
     return dict(commit=saved["commit"], sha256=digest, size=len(raw))
+
+
+async def verify_metadata_receipt(vault, source, target, row, revision, *, head=None):
+    """Recheck a current metadata receipt before skipping or moving Pack originals."""
+    if not row or row.get("package") is not None or row.get("path") != str(target) \
+            or row.get("library") != vault.library or row.get("membership_revision") != revision \
+            or row.get("source") != source or not row.get("commit") or not row.get("sha256") \
+            or row.get("size") != source["size"] \
+            or (source.get("sha256") and row["sha256"] != source["sha256"]):
+        raise ValueError("Current Cell metadata receipt differs from the selected source")
+    head = head or (await vault.api())["head_commit_id"]
+    expected = (row["sha256"], row["size"])
+    if await vault.checksum(target, row["commit"]) != expected or await vault.checksum(target, head) != expected:
+        raise ValueError("Current Cell metadata receipt no longer verifies")
+    if (await vault.api())["head_commit_id"] != head:
+        raise ValueError("Vault changed during Cell metadata receipt verification")

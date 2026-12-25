@@ -12,7 +12,7 @@ from server.studio.filestash_source import DriveSource
 from casebible_index.object_store import StoreCredentials
 from casebible_index.investigation.container_move import CaseVaultStore
 from propria_containerkit.workspace import digest_id, utcnow
-from server.studio.vault_cell import publish_metadata, select
+from server.studio.vault_cell import publish_metadata, select, verify_metadata_receipt
 from server.studio.vault_tree import check_tree
 from propria_containerkit.metadata_paths import CELL_METADATA, PACKAGE_METADATA
 from server.studio.vault_manifest import publish_manifest
@@ -174,6 +174,8 @@ async def stage(args, vault, client):
                             dict(library=vault.library, source=src, path=path).items()):
             raise ValueError("Mismatched prior intent")
         if op in data["verified"]:
+            if args.package is None and not operation:
+                await verify_metadata_receipt(vault, src, target, data["verified"][op], revision)
             continue
         if src["storage_scheme"] == "seafile":
             if (not operation or src["bucket"] != vault.library or "/" + src["key"] != path
@@ -262,6 +264,15 @@ async def stage(args, vault, client):
     final = await inventory()
     if any(data[k] != final[k] for k in ("home", "membership_revision", "items")):
         raise ValueError("Package changed during transfer")
+    if args.package is None and not operation:
+        if any(final[k] != data[k] for k in ("membership_revision_id", "membership_digest", "package_ids")):
+            raise ValueError("Cell membership changed during metadata publication")
+        head = (await vault.api())["head_commit_id"]
+        for key, src in items.items():
+            path = "/" + home["folder"] + "/" + key.removeprefix(home["prefix"])
+            target = vault._path(path)
+            op = digest_id("seafile", args.cell, key, src["version"], vault.library, path)
+            await verify_metadata_receipt(vault, src, target, final["verified"].get(op), revision, head=head)
     if final.get("extract_archive"):
         from server.studio.vault_archive import extract
 

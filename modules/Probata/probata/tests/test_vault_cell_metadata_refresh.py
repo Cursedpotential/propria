@@ -3,7 +3,7 @@ import hashlib
 import unittest
 from pathlib import PurePosixPath
 
-from server.studio.vault_cell import publish_metadata
+from server.studio.vault_cell import publish_metadata, verify_metadata_receipt
 
 
 def digest(raw):
@@ -149,3 +149,26 @@ class CellMetadataRefresh(unittest.IsolatedAsyncioTestCase):
         with self.assertRaisesRegex(ValueError, "Source and destination verification failed"):
             await copy_verified(self.vault, Source(self.new), self.source, self.path)
         self.assertEqual(self.vault.publications, 0)
+
+
+    async def test_partial_replay_current_receipt_readback_proves_published_bytes(self):
+        result = await self.publish()
+        row = dict(cell="fixture", package=None, path=str(self.path), library=Vault.library,
+                   membership_revision=139, source=self.source, **result)
+        await verify_metadata_receipt(self.vault, self.source, self.path, row, 139)
+        self.vault.history["unexpected-head"] = b"changed after receipt"
+        self.vault.head = "unexpected-head"
+        with self.assertRaisesRegex(ValueError, "no longer verifies"):
+            await verify_metadata_receipt(self.vault, self.source, self.path, row, 139)
+        self.assertEqual(self.vault.publications, 1)
+
+    async def test_current_receipt_with_old_revision_or_changed_pin_is_refused(self):
+        result = await self.publish()
+        row = dict(cell="fixture", package=None, path=str(self.path), library=Vault.library,
+                   membership_revision=68, source=self.source, **result)
+        with self.assertRaisesRegex(ValueError, "differs from the selected source"):
+            await verify_metadata_receipt(self.vault, self.source, self.path, row, 139)
+        row["membership_revision"] = 139
+        changed = dict(self.source, version="different-pin")
+        with self.assertRaisesRegex(ValueError, "differs from the selected source"):
+            await verify_metadata_receipt(self.vault, changed, self.path, row, 139)
