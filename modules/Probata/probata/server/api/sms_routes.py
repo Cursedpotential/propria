@@ -1397,6 +1397,7 @@ async def _workflow(name: str, argument: Any, *extra: Any, timeout: float) -> An
     """Run one SMS workflow to its answer; an unknown source answers 404."""
     try:
         queue = _setting("PROPRIA_VAULT_WORKER_QUEUE")
+        argument = {**argument, "message_index_queue": _setting("PROPRIA_WORKSPACE_WORKFLOW_QUEUE")}
         answer = await execute(name, argument, f"sms-raw-{uuid.uuid4().hex}", timeout=timeout, args=extra,
                                env={**os.environ, "PROPRIA_WORKSPACE_WORKFLOW_QUEUE": queue})
     except BridgeError as exc:

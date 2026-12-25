@@ -230,6 +230,8 @@ type Prepared struct {
 	Options        rawcopy.Options `json:"options"`
 	UseKeptThreads bool            `json:"use_kept_threads,omitempty"`
 	SourceStore    *SourceStore    `json:"source_store,omitempty"`
+
+	MessageIndexQueue string `json:"message_index_queue,omitempty"`
 }
 
 // Prepare validates the request, mints the run id and builds the copy options without writing any records.

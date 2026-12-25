@@ -2,6 +2,7 @@ package chatshistory
 
 import (
 	"context"
+	"encoding/hex"
 	"errors"
 	"sort"
 	"strings"
@@ -23,7 +24,7 @@ type acceptedMessageScope struct {
 }
 
 func DiscoverAcceptedMessagePartitions(ctx context.Context, run string) ([]acceptedMessageScope, error) {
-	if !strings.HasPrefix(run, "run_") || len(run) > 128 {
+	if !validAcceptedMessageRun(run) {
 		return nil, errors.New("invalid accepted message run")
 	}
 	db, closeDB, err := OpenAnalysis(ctx, true)
@@ -33,6 +34,19 @@ func DiscoverAcceptedMessagePartitions(ctx context.Context, run string) ([]accep
 	defer closeDB()
 	store := &Store{db: db}
 	return store.acceptedMessagePartitions(ctx, run)
+}
+
+func validAcceptedMessageRun(run string) bool {
+	if strings.HasPrefix(run, "run_") && len(run) <= 128 {
+		return true
+	}
+	// Native imports mint a SHA-256-derived run ID, not the legacy SMS/FB ID.
+	digest, ok := strings.CutPrefix(run, "native_")
+	if !ok || len(digest) != 64 || strings.ToLower(digest) != digest {
+		return false
+	}
+	_, err := hex.DecodeString(digest)
+	return err == nil
 }
 
 func (s *Store) acceptedMessagePartitions(ctx context.Context, run string) ([]acceptedMessageScope, error) {
@@ -156,10 +170,32 @@ func AcceptedMessageRunWorkflow(ctx workflow.Context, run string) error {
 // Called only after the existing accepted/materialized source workflow
 // succeeded. A version marker at the calling workflow preserves old histories.
 func StartAcceptedMessageRun(ctx workflow.Context, run string) {
+	startAcceptedMessageRun(ctx, run, "")
+}
+
+// StartAcceptedMessageRunOnQueue is called by the file-host SMS worker. Only
+// the platform's configured background queue registers the index workflow and
+// its activities. Existing histories must reproduce their inherited queue.
+func StartAcceptedMessageRunOnQueue(ctx workflow.Context, run, queue string) {
 	if run == "" {
 		return
 	}
-	child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{WorkflowID: "human-message-index-" + run, ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE})
+	if workflow.GetVersion(ctx, "human-message-index-target-queue", workflow.DefaultVersion, 1) == workflow.DefaultVersion {
+		StartAcceptedMessageRun(ctx, run)
+		return
+	}
+	if strings.TrimSpace(queue) == "" {
+		workflow.GetLogger(ctx).Error("Accepted source stored; semantic follow-up queue missing", "run", run)
+		return
+	}
+	startAcceptedMessageRun(ctx, run, queue)
+}
+
+func startAcceptedMessageRun(ctx workflow.Context, run, queue string) {
+	if run == "" {
+		return
+	}
+	child := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{WorkflowID: "human-message-index-" + run, TaskQueue: queue, ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON, WorkflowIDReusePolicy: enums.WORKFLOW_ID_REUSE_POLICY_REJECT_DUPLICATE})
 	f := workflow.ExecuteChildWorkflow(child, AcceptedMessageRunWorkflowName, run)
 	if err := f.GetChildWorkflowExecution().Get(ctx, nil); err != nil {
 		workflow.GetLogger(ctx).Error("Accepted source stored; semantic follow-up not started", "run", run)

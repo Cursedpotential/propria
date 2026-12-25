@@ -74,6 +74,8 @@ type StartRequest struct {
 	BackupHolder   string       `json:"backup_holder,omitempty"`
 	SourceStore    *SourceStore `json:"source_store,omitempty"`
 	ReadKey        string       `json:"read_key,omitempty"`
+
+	MessageIndexQueue string `json:"message_index_queue,omitempty"`
 }
 
 // ProcessRequest is POST /v1/sms/sources/{source_id}/process: which backup, and the cell whose package holds it.
@@ -87,6 +89,8 @@ type ProcessRequest struct {
 	ReadKey      string       `json:"read_key,omitempty"`
 	BackupHolder string       `json:"backup_holder,omitempty"`
 	Native       *NativeInput `json:"native,omitempty"`
+
+	MessageIndexQueue string `json:"message_index_queue,omitempty"`
 }
 
 // Activities use the source store recorded by Studio.
@@ -183,7 +187,7 @@ func ProcessFlow(ctx workflow.Context, r ProcessRequest) (*Processed, error) {
 		return nil, err
 	}
 	if p.Native != nil && workflow.GetVersion(ctx, "human-message-native-post-accept", workflow.DefaultVersion, 1) == 1 {
-		chatshistory.StartAcceptedMessageRun(ctx, p.Native.RunID)
+		chatshistory.StartAcceptedMessageRunOnQueue(ctx, p.Native.RunID, r.MessageIndexQueue)
 	}
 	return &p, nil
 }
@@ -200,6 +204,7 @@ func StartFlow(ctx workflow.Context, r StartRequest, copySeconds int) (*Started,
 	if err := workflow.ExecuteActivity(actx, Names.PrepareActivity, r).Get(actx, &p); err != nil {
 		return nil, err
 	}
+	p.MessageIndexQueue = r.MessageIndexQueue
 	cctx := workflow.WithChildOptions(ctx, workflow.ChildWorkflowOptions{
 		WorkflowID: p.Started.RunID, ParentClosePolicy: enums.PARENT_CLOSE_POLICY_ABANDON,
 	})
@@ -219,7 +224,7 @@ func CopyFlow(ctx workflow.Context, p Prepared, copySeconds int) error {
 		return err
 	}
 	if workflow.GetVersion(ctx, "human-message-sms-post-accept", workflow.DefaultVersion, 1) == 1 {
-		chatshistory.StartAcceptedMessageRun(ctx, p.Started.RunID)
+		chatshistory.StartAcceptedMessageRunOnQueue(ctx, p.Started.RunID, p.MessageIndexQueue)
 	}
 	return nil
 }

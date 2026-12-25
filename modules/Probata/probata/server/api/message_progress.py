@@ -21,6 +21,9 @@ async def submit(request, payload, package, names, queue):
     env = {**os.environ, "PROPRIA_WORKSPACE_WORKFLOW_QUEUE": queue}
     memo = {"package": package, "format": native["format"], "expected": native["expected_count"]}
     try:
+        # Persist the background worker's queue in the history before routing
+        # the import itself to the separate file-host worker.
+        payload = {**payload, "message_index_queue": bridge.queue()}
         handle = await bridge.start(name, payload, workflow_id, env=env, memo=memo)
         if "respond-async" in request.headers.get("prefer", "").lower():
             return JSONResponse({"operation_id": workflow_id, **memo}, status_code=202,
