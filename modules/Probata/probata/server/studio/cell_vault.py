@@ -226,11 +226,8 @@ class CellVault:
             raise ValueError("Inventory mismatch")
 
     def _check_package_continuity(self, package, revision, expected):
-        if revision not in self._snapshots:
-            _, entries, packages = self._membership.snapshot(self.cell, revision)
-            self._snapshots[revision] = (entries, packages)
-        old_entries, old_packages = self._snapshots[revision]
-        current_entries, current_packages = self._snapshots[self.revision]
+        _, old_entries, old_packages = self._snapshot(revision)
+        _, current_entries, current_packages = self._snapshot(self.revision)
         if old_packages[package] != current_packages[package]:
             raise ValueError("Package definition changed after move")
 
