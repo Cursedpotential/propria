@@ -65,6 +65,23 @@ The initial CLI result can indicate host approval is pending. Allow the existing
 
 2026-12-24 restoration validation: the old OVH-Files Service configuration was absent and its portal socket inactive. Linode restored the existing private Service; no socket or OpenCode worker restart occurred, and Funnel remained disabled. The initial approval-pending indication resolved without a policy or administrator change. Both Windows and Linode reached HTTPS `/api/info` and received HTTP 401 JSON without credentials. The retained Basic credential, used only in process on the server, returned HTTP 200 JSON reporting OpenCode 2.4.5 over both the native private portal and the HTTPS Service. A generic SPA route returning HTML is not authentication evidence.
 
+## Devbox rebuild and official Codex account check
+
+2026-12-25: the owner-triggered Coolify rebuild (`oyrenxomawbemvh0g0m0icet`, pinned devbox compose revision `6972a9f58e3aad7a04529f5b45372d07709f2483`) completed. The existing adoption image and the persistent home, root, output `/tmp`, and read-only Cell Vault mounts survived recreation. Native bridge and portal systemd units stayed active; the node's task SQLite state and both worker binaries remained present. The actual read-only `codex_health` MCP call returned HTTP 200 and resolved the new container through the existing Compose project selector.
+
+The existing native ContextForge upstream uses the private Tailscale host `linode-propria.tilapia-skilift.ts.net` on the existing port 8787. The existing external team OAuth gateway remains authenticated; no additional public endpoint or service was created. The live upstream is reconciled; the legacy seed entry in the build-time catalog remains a documented source gap. Its static merge loader does not currently resolve shared endpoint settings, and adding another deployment hostname literal would violate the repository gate. A future catalog-rendering change must reuse the existing centralized configuration rather than introducing a fallback or a second registry.
+
+The actual direct `codex-cli 0.175.0` under `kasm-user` reports `Logged in using ChatGPT`. The current base config still selects `nemotron-fast` through the `propria_litellm` provider, while the native remote Codex bridge continues to use the legacy isolated NIM worker. Those are not official ChatGPT model execution, despite the preserved official account login.
+
+An optional official profile was verified without installing it or generating a model response. Codex CLI 0.175.0 supports `$CODEX_HOME/chatgpt.config.toml` with:
+
+```toml
+model_provider = "openai"
+model = "gpt-6.2-sol"
+```
+
+The bundled offline model catalog lists `gpt-6.2-sol`; actual account entitlement and available usage were not tested. With this profile installed only after approval, an official native Codex command can select `--profile chatgpt --sandbox read-only --ask-for-approval on-request --cd <approved-workspace> exec --json -` (or `workspace-write` with explicit write authorization). Profile parsing, command help for new and resumed sessions, and the existing ChatGPT login status under the official provider override all passed without inference. Existing NIM worker isolation, historical task metadata, default config, and service processes were left unchanged; an official model dispatch must be an explicitly reviewed separate mode, never an automatic NIM fallback. Dot's direct shell connection is a separate execution path and does not require a model call inside Codex.
+
 ## Package installation during migration
 
 The Python venv installation upgraded host Python packages. Ubuntu `needrestart` automatically restarted two active native migration units at 18:18:51–52 UTC; their owners were informed and retained the exact install log. Future necessary package operations while transfer/restore jobs are running must use list-only restart handling for that invocation (`NEEDRESTART_MODE=l`) and coordinate any required service restart explicitly. Do not restart `propria-*` as a group.
