@@ -63,10 +63,58 @@ def recovered_locations(store, cell):
     return load(store, cell)
 
 
+def pending_original_placements(vault, move):
+    """Recover exact source authority from an activated, immutable Cell Apply plan."""
+    from server.api.cell_apply import read_pending_vault_apply
+    from server.studio.move_journal import pending_items
+
+    package = move["package"]
+    ws = vault.store.ws
+    operations = ws._query(
+        "SELECT VALUE operation_id FROM cs_meta WHERE kind = 'cell_apply_vault_pending' "
+        "AND container_id = $cell AND package_id = $package LIMIT 2;",
+        {"cell": vault.cell, "package": package},
+    )
+    if not operations:
+        return {}
+    require(len(operations) == 1, "Ambiguous approved Cell Apply plan")
+    plan = read_pending_vault_apply(ws, operations[0])
+    require(
+        plan
+        and plan["cell"] == vault.cell
+        and plan["package"] == package
+        and plan["home"] == vault.home["prefix"]
+        and plan["cell_folder"] == vault.home["folder"]
+        and 0 < plan["membership_revision"] <= move["membership_revision"] < vault.revision,
+        "Approved Cell Apply plan differs from historical move",
+    )
+    revision = plan["membership_revision"]
+    historical, entries, packages = vault._snapshot(revision)
+    historical_target = _target(entries, packages, package)
+    require(
+        historical["digest"] == plan["membership_digest"]
+        and historical["parent_revision_id"] == plan["base_revision_id"]
+        and historical_target[0]["definition"] == plan["definition"]
+        and historical_target[1] == sorted(plan["associations"], key=lambda row: row["association_id"]),
+        "Approved Cell Apply plan was not activated as recorded",
+    )
+    unchanged_target(vault, package, revision)
+    pins = pending_items(plan)
+    return {
+        (aid, "/" + vault.home["folder"] + "/" + row["destination"].removeprefix(plan["home"])): pins[
+            row["destination"]
+        ]
+        for row in plan["files"]
+        if row["destination"] in pins and row["package_id"] == package
+        for aid in row["association_ids"]
+    }
+
+
 def verify_original_placements(vault, move):
     """Match each original to a published placement or exact authorized recovery."""
     publications, _ = vault.store.placement_records(vault.cell)
     recoveries = recovered_locations(vault.store, vault.cell)
+    pending = None
     for item in move["members"]:
         if not item.get("association_ids"):
             continue
@@ -94,6 +142,12 @@ def verify_original_placements(vault, move):
                             if pin is recovered and pin.get("sha256") != item["sha256"]:
                                 continue
                             candidates.append(_source_identity(pin))
+            if not candidates:
+                if pending is None:
+                    pending = pending_original_placements(vault, move)
+                pin = pending.get((aid, item["path"]))
+                if pin == source and (not pin.get("sha256") or pin["sha256"] == item["sha256"]):
+                    candidates.append(_source_identity(pin))
             require(bool(candidates), "Original has no exact approved placement or recovery")
 
 
@@ -336,6 +390,7 @@ def guard_append(vault, event, plan):
 
 async def run_cli(args):
     import httpx
+
     from server.studio.seafile_client import VaultClient
 
     base = os.environ["PROPRIA_WORKER_PLATFORM_URL"].rstrip("/")

@@ -11,6 +11,7 @@ from urllib.parse import quote
 from propria_containerkit.listing import home_of, stored_home_folder
 from propria_containerkit.membership import MembershipStore
 from propria_containerkit.metadata_paths import PACKAGE_METADATA
+from propria_containerkit.placement import package_folder_of
 from propria_containerkit.preview import PinnedPreviewUnavailable
 
 
@@ -92,8 +93,8 @@ class CellVault:
             raise PinnedPreviewUnavailable("Package move is incomplete", 409)
         try:
             revision = receipt["membership_revision"]
-            if revision != self.revision and not self._removal_only_rollover(receipt, package_id, expected):
-                raise ValueError("Membership changed outside removal-only revisions")
+            if revision != self.revision and not self._unrelated_package_rollover(receipt, package_id, expected):
+                raise ValueError("Membership changed outside unrelated package revisions")
             self._check_move(receipt, expected, allow_removal_rollover=revision != self.revision)
         except (KeyError, TypeError, ValueError, AttributeError) as exc:
             raise PinnedPreviewUnavailable("Package move does not match the current vault inventory", 409) from exc
@@ -113,8 +114,8 @@ class CellVault:
         return {package: sorted(rows, key=lambda row: row["association_id"])
                 for package, rows in grouped.items()}
 
-    def _removal_only_rollover(self, receipt, package_id, expected):
-        """Accept an older move only across contiguous pure package removals.
+    def _unrelated_package_rollover(self, receipt, package_id, expected):
+        """Accept an older move across contiguous unrelated package additions or removals.
 
         Each transition must preserve every retained package definition and every one of its complete membership
         entries. The target package must exist unchanged in every intermediate revision, so remove-then-readd can
@@ -151,17 +152,27 @@ class CellVault:
             if package_id not in packages or packages[package_id] != baseline_package:
                 self._rollovers[cache_key] = False
                 return False
-            if not set(packages).issubset(previous_packages):
+            added = set(packages) - set(previous_packages)
+            removed = set(previous_packages) - set(packages)
+            retained = set(packages) & set(previous_packages)
+            if added and removed:
                 self._rollovers[cache_key] = False
                 return False
-            if any(packages[pid] != previous_packages[pid] for pid in packages):
+            if any(packages[pid] != previous_packages[pid] for pid in retained):
                 self._rollovers[cache_key] = False
                 return False
 
             grouped = self._entries_by_package(entries)
-            # A removal-only step drops the removed package's rows. Every retained package and unowned association
-            # remains byte-for-byte equal as decoded JSON; changed pins, paths, decisions or IDs are rejected.
-            retained = set(packages)
+            # Unrelated membership changes cannot rewrite a retained or unowned association.
+            # A new Package must also have its own distinct folder and association IDs.
+            if added:
+                folders = [package_folder_of(packages[pid]["definition"]).casefold() for pid in packages]
+                prior_ids = {entry["association_id"] for entry in previous_entries}
+                if len(folders) != len(set(folders)) or any(
+                    entry["association_id"] in prior_ids for pid in added for entry in grouped.get(pid, [])
+                ):
+                    self._rollovers[cache_key] = False
+                    return False
             for retained_package in retained:
                 if grouped.get(retained_package, []) != previous_grouped.get(retained_package, []):
                     self._rollovers[cache_key] = False
@@ -169,10 +180,10 @@ class CellVault:
             if grouped.get(None, []) != previous_grouped.get(None, []):
                 self._rollovers[cache_key] = False
                 return False
-            if any(grouped.get(removed, []) for removed in set(previous_packages) - retained):
+            if any(grouped.get(pid, []) for pid in removed):
                 self._rollovers[cache_key] = False
                 return False
-            previous_header, previous_packages, previous_grouped = header, packages, grouped
+            previous_header, previous_entries, previous_packages, previous_grouped = header, entries, packages, grouped
 
         self._rollovers[cache_key] = True
         return True

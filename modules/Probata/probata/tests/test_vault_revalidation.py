@@ -234,12 +234,18 @@ def test_original_recovery_requires_exact_version_and_hash():
         revalidation, "recovered_locations", return_value={recovery_key: {**source, "sha256": item["sha256"]}}
     ):
         revalidation.verify_original_placements(vault, move)
-    with patch.object(revalidation, "recovered_locations", return_value={recovery_key: {**source, "sha256": "wrong"}}):
-        with unittest.TestCase().assertRaisesRegex(ValueError, "no exact approved placement or recovery"):
-            revalidation.verify_original_placements(vault, move)
-    with patch.object(revalidation, "recovered_locations", return_value={}):
-        with unittest.TestCase().assertRaisesRegex(ValueError, "no exact approved placement or recovery"):
-            revalidation.verify_original_placements(vault, move)
+    with (
+        patch.object(revalidation, "recovered_locations", return_value={recovery_key: {**source, "sha256": "wrong"}}),
+        patch.object(revalidation, "pending_original_placements", return_value={}),
+        unittest.TestCase().assertRaisesRegex(ValueError, "no exact approved placement or recovery"),
+    ):
+        revalidation.verify_original_placements(vault, move)
+    with (
+        patch.object(revalidation, "recovered_locations", return_value={}),
+        patch.object(revalidation, "pending_original_placements", return_value={}),
+        unittest.TestCase().assertRaisesRegex(ValueError, "no exact approved placement or recovery"),
+    ):
+        revalidation.verify_original_placements(vault, move)
 
 
 def test_formal_journal_append_preserves_history_and_retries_once():
@@ -394,3 +400,72 @@ def test_two_successive_receipt_advances_preserve_original_document_snapshot():
     assert hashlib.sha256(raw).hexdigest() == event3["manifest"]["sha256"]
     vault.moves["keep"] = event3
     assert revalidation.guard_append(vault, event3, second)
+
+
+def test_pending_apply_revalidation_requires_activated_member_and_exact_source():
+    from server.api import cell_apply
+
+    vault = SnapshotVault()
+    vault.home = {"folder": "cell", "prefix": "vault/cell/"}
+    pin = {"storage_scheme": "gdrive", "bucket": "drive", "key": "source", "version": "v1", "size": 10, "sha256": None}
+    entry = vault.snapshots[1][1][0]
+    definition = vault.snapshots[1][2]["keep"]["definition"]
+    plan = {
+        "cell": "fixture",
+        "package": "keep",
+        "home": "vault/cell/",
+        "cell_folder": "cell",
+        "membership_revision": 1,
+        "membership_digest": "d1",
+        "base_revision_id": "r0",
+        "definition": definition,
+        "associations": [entry],
+        "source_storage": {"storage_scheme": "gdrive"},
+        "files": [
+            {
+                "destination": "vault/cell/backup/source.xml",
+                "package_id": "keep",
+                "association_ids": ["a"],
+                "bucket": "drive",
+                "key": "source",
+                "b2_version": "v1",
+                "size": 10,
+                "indexed_source": {},
+            }
+        ],
+    }
+
+    class Workspace:
+        def _query(self, query, variables):
+            assert variables == {"cell": "fixture", "package": "keep"}
+            return ["apply"]
+
+    class Store:
+        ws = Workspace()
+
+        def placement_records(self, cell):
+            return [], []
+
+    vault.store = Store()
+    vault.verified = {"raw": {"source": pin}}
+    item = {
+        "path": "/cell/backup/source.xml",
+        "operation": "raw",
+        "role": "original",
+        "association_ids": ["a"],
+        "size": 10,
+        "sha256": "c" * 64,
+    }
+    move = {"package": "keep", "membership_revision": 1, "members": [item]}
+    with (
+        patch.object(cell_apply, "read_pending_vault_apply", return_value=plan),
+        patch.object(revalidation, "recovered_locations", return_value={}),
+    ):
+        revalidation.verify_original_placements(vault, move)
+        vault.verified["raw"]["source"] = {**pin, "version": "different"}
+        with unittest.TestCase().assertRaisesRegex(ValueError, "no exact approved placement or recovery"):
+            revalidation.verify_original_placements(vault, move)
+        vault.verified["raw"]["source"] = pin
+        plan["membership_digest"] = "different"
+        with unittest.TestCase().assertRaisesRegex(ValueError, "not activated as recorded"):
+            revalidation.verify_original_placements(vault, move)

@@ -1,8 +1,8 @@
 import copy
-
 import unittest
 
 from propria_containerkit.preview import PinnedPreviewUnavailable
+
 from server.studio.cell_vault import CellVault
 
 
@@ -75,7 +75,7 @@ def test_changed_retained_source_still_rejected():
     vault._snapshots[2][1][0]["source"]["version"] = "different"
     with unittest.TestCase().assertRaisesRegex(PinnedPreviewUnavailable, "current vault inventory") as error:
         vault.require_completed("keep")
-    assert str(error.exception.__cause__) == "Membership changed outside removal-only revisions"
+    assert str(error.exception.__cause__) == "Membership changed outside unrelated package revisions"
 
 
 def test_valid_rollover_still_rejects_unverified_member():
@@ -84,3 +84,24 @@ def test_valid_rollover_still_rejects_unverified_member():
     with unittest.TestCase().assertRaisesRegex(PinnedPreviewUnavailable, "current vault inventory") as error:
         vault.require_completed("keep")
     assert str(error.exception.__cause__) == "Unverified Package member"
+
+
+def test_addition_of_unrelated_package_keeps_verified_move():
+    vault, move = fixture()
+    _, old_entries, old_packages = vault._snapshots[1]
+    old_packages["keep"] = {"package_revision": 1, "definition": {"folder": "backup"}}
+    old_packages["remove"] = {"package_revision": 1, "definition": {"folder": "other"}}
+    header, _, _ = vault._snapshots[2]
+    added = {"association_id": "c", "package_id": "new", "decision": "include"}
+    packages = {**old_packages, "new": {"package_revision": 1, "definition": {"folder": "new"}}}
+    vault._snapshots[2] = (header, [*copy.deepcopy(old_entries), added], packages)
+    assert vault.require_completed("keep") is move
+    vault._rollovers.clear()
+    packages["new"]["definition"]["folder"] = "backup"
+    with unittest.TestCase().assertRaisesRegex(PinnedPreviewUnavailable, "current vault inventory"):
+        vault.require_completed("keep")
+    vault._rollovers.clear()
+    packages["new"]["definition"]["folder"] = "new"
+    added["association_id"] = "a"
+    with unittest.TestCase().assertRaisesRegex(PinnedPreviewUnavailable, "current vault inventory"):
+        vault.require_completed("keep")
