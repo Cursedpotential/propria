@@ -148,11 +148,15 @@ def test_filestash_selection_link_cannot_substitute_another_account(accounts):
     from fastapi import HTTPException
     from server.studio.file_browser import _validate_linked_source
 
-    _validate_linked_source("fixture-primary", "primary", accounts)
-    _validate_linked_source("fixture-secondary", "secondary", accounts)
+    # Existing deployments use human-readable WebDAV labels, not native profile aliases.
+    assert _validate_linked_source("Google Drive Primary", "primary", accounts) == "primary"
+    assert _validate_linked_source("fixture-secondary", "secondary", accounts) == "secondary"
+    assert _validate_linked_source("Google Drive Secondary", {"root_id": "secondary", "profile": "fixture-secondary"}, accounts) == "secondary"
     with pytest.raises(HTTPException) as error:
-        _validate_linked_source("fixture-secondary", "primary", accounts)
+        _validate_linked_source("Google Drive Secondary", {"root_id": "secondary", "profile": "fixture-primary"}, accounts)
     assert error.value.status_code == 409
+    with pytest.raises(HTTPException):
+        _validate_linked_source("Google Drive Secondary", "secondary", accounts)
     with pytest.raises(HTTPException):
         _validate_linked_source("fixture-unbound", "unbound", accounts)
     with pytest.raises(HTTPException):

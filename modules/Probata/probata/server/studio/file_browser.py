@@ -66,16 +66,27 @@ def _items(raw: bytes, requested_url: str) -> list[dict]:
     return sorted(items, key=lambda entry: (entry["kind"] != "dir", entry["name"].casefold()))
 
 
-def _validate_linked_source(name: str, linked: str, env) -> None:
-    """Refuse a browser profile that would be pinned as a different Drive account."""
+def _validate_linked_source(name: str, linked, env) -> str:
+    """Validate the native profile binding, not the browser's human-readable label."""
+    from propria_containerkit.locations import primary_storage_bucket, primary_storage_scheme
     from propria_containerkit.storage_config import configured_source_roots, drive_source_roots
 
-    source_root = configured_source_roots(env).get(linked)
+    root_id = linked.get("root_id") if isinstance(linked, dict) else linked
+    profile = linked.get("profile") if isinstance(linked, dict) else None
+    if not isinstance(root_id, str) or not root_id:
+        raise HTTPException(409, "Browser profile has no registered source root")
+    source_root = configured_source_roots(env).get(root_id)
     if source_root is None:
         raise HTTPException(409, "Browser profile has no registered source root")
-    if source_root.scheme == "gdrive" and (
-            source_root.bucket != name or linked not in drive_source_roots(env)):
-        raise HTTPException(409, "Drive browser profile does not match its registered source account")
+    if source_root.scheme == "gdrive":
+        primary = (primary_storage_scheme(env), primary_storage_bucket(env))
+        # Existing primary links are trusted admin-configured labels; a secondary display label
+        # must explicitly identify the exact native profile (or already be that profile alias).
+        legacy_primary = isinstance(linked, str) and primary == (source_root.scheme, source_root.bucket)
+        expected = name if isinstance(linked, str) else profile
+        if root_id not in drive_source_roots(env) or (not legacy_primary and expected != source_root.bucket):
+            raise HTTPException(409, "Drive browser profile does not match its registered source account")
+    return root_id
 
 
 def register_file_browser(app: FastAPI, env) -> None:
@@ -138,7 +149,7 @@ def register_file_browser(app: FastAPI, env) -> None:
         if apply and not linked:
             raise HTTPException(409, f"{name} is available for selection. Connect its versioned source before moving this Package.")
         if apply and linked != "seafile":
-            _validate_linked_source(name, linked, env)
+            linked = _validate_linked_source(name, linked, env)
 
         from propria_containerkit.selection import LIST_LIMIT, _common_folder
 
