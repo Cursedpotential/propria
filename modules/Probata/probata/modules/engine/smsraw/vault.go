@@ -259,11 +259,11 @@ func vaultInfoFlow(ctx workflow.Context, r vaultRequest) (json.RawMessage, error
 }
 
 type cellVaultPlacement struct {
-	OperationID string `json:"operation_id"`
-	Cell     string   `json:"cell"`
-	Revision int      `json:"revision"`
-	Packages []string `json:"packages"`
-	Actor    string   `json:"actor"`
+	OperationID string   `json:"operation_id,omitempty"`
+	Cell        string   `json:"cell"`
+	Revision    int      `json:"revision"`
+	Packages    []string `json:"packages"`
+	Actor       string   `json:"actor"`
 }
 
 func placeCellVault(ctx context.Context, r cellVaultPlacement) error {
