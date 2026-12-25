@@ -97,13 +97,47 @@ def verify_original_placements(vault, move):
             require(bool(candidates), "Original has no exact approved placement or recovery")
 
 
+def manifest_snapshot(vault, move, doc):
+    """Bind the manifest's own frozen revision, which may predate the move receipt."""
+    revision = doc.get("membership_revision")
+    require(
+        (doc.get("container_id"), doc.get("package_id")) == (vault.cell, move["package"])
+        and type(revision) is int
+        and 0 < revision <= move["membership_revision"] < vault.revision,
+        "Manifest identity or historical revision differs",
+    )
+    historical, _, _ = vault._snapshot(revision)
+    require(
+        historical["revision"] == revision
+        and doc.get("membership_revision_id") == historical["unit_id"]
+        and doc.get("membership_digest") == historical["digest"],
+        "Manifest historical membership pins differ",
+    )
+    current, target = unchanged_target(vault, move["package"], revision)
+    pins = {
+        "manifest_revision": revision,
+        "manifest_revision_id": historical["unit_id"],
+        "manifest_membership_digest": historical["digest"],
+    }
+    return current, target, pins
+
+
 def preview(vault, package, previous_operation):
     move = vault.moves.get(package)
     require(
         move and move.get("event") == "completed move" and move["operation"] == previous_operation,
         "Historical completed move changed",
     )
-    header, (definition, entries) = unchanged_target(vault, package, move["membership_revision"])
+    # Verify only the small immutable manifest through the existing safe vault metadata read.
+    # The file-host separately verifies the same hash and every pinned object at current HEAD.
+    with vault.open(move["manifest"]) as stream:
+        raw = stream.read(move["manifest"]["size"] + 1)
+    require(
+        len(raw) == move["manifest"]["size"] and hashlib.sha256(raw).hexdigest() == move["manifest"]["sha256"],
+        "Verified manifest hash or size differs",
+    )
+    doc = json.loads(raw)
+    header, (definition, entries), manifest_pins = manifest_snapshot(vault, move, doc)
     expected = {entry["association_id"] for entry in entries if entry["decision"] == "include"}
     require(
         expected and expected == {aid for aid, pid in vault.members.items() if pid == package},
@@ -132,6 +166,7 @@ def preview(vault, package, previous_operation):
         "library": move["library"],
         "previous_operation": previous_operation,
         "previous_revision": move["membership_revision"],
+        **manifest_pins,
         "membership_revision": vault.revision,
         "membership_revision_id": header["unit_id"],
         "membership_digest": header["digest"],
@@ -143,6 +178,7 @@ def preview(vault, package, previous_operation):
         "object_count": len(inventory),
         "bytes": sum(row["size"] for row in inventory),
     }
+    validate_manifest(plan, doc)
     plan["operation"] = digest_id(
         "move-revalidation",
         plan["cell"],
@@ -157,9 +193,12 @@ def preview(vault, package, previous_operation):
 
 def validate_manifest(plan, doc):
     require(
-        (doc.get("container_id"), doc.get("package_id"), doc.get("membership_revision"))
-        == (plan["cell"], plan["package"], plan["previous_revision"]),
-        "Manifest identity changed",
+        (doc.get("container_id"), doc.get("package_id")) == (plan["cell"], plan["package"])
+        and (doc.get("membership_revision"), doc.get("membership_revision_id"), doc.get("membership_digest"))
+        == (plan["manifest_revision"], plan["manifest_revision_id"], plan["manifest_membership_digest"])
+        and type(plan["manifest_revision"]) is int
+        and 0 < plan["manifest_revision"] <= plan["previous_revision"] < plan["membership_revision"],
+        "Manifest identity or historical membership pins changed",
     )
     originals = {aid: item for item in plan["members"] for aid in item.get("association_ids", [])}
     observed = {row["association_id"]: row for row in doc["files"]}
@@ -206,6 +245,9 @@ async def verify_on_file_host(vault, plan):
         "inventory_digest": plan["inventory_digest"],
         "object_count": len(inventory),
         "manifest_sha256": manifest["sha256"],
+        "manifest_revision": plan["manifest_revision"],
+        "manifest_revision_id": plan["manifest_revision_id"],
+        "manifest_membership_digest": plan["manifest_membership_digest"],
         "head": head,
     }
 
@@ -219,6 +261,9 @@ def event_for(plan, proof, actor):
             "inventory_digest": plan["inventory_digest"],
             "object_count": plan["object_count"],
             "manifest_sha256": plan["manifest"]["sha256"],
+            "manifest_revision": plan["manifest_revision"],
+            "manifest_revision_id": plan["manifest_revision_id"],
+            "manifest_membership_digest": plan["manifest_membership_digest"],
             "head": proof.get("head"),
         }
         and re.fullmatch(r"[0-9a-f]{40}", proof.get("head") or ""),
@@ -242,6 +287,9 @@ def event_for(plan, proof, actor):
             for key in (
                 "previous_operation",
                 "previous_revision",
+                "manifest_revision",
+                "manifest_revision_id",
+                "manifest_membership_digest",
                 "membership_revision_id",
                 "membership_digest",
                 "inventory_digest",
@@ -260,6 +308,12 @@ def guard_append(vault, event, plan):
         and header["unit_id"] == plan["membership_revision_id"]
         and header["digest"] == plan["membership_digest"],
         "Cell membership changed after preview",
+    )
+    manifest_header, _, _ = vault._snapshot(plan["manifest_revision"])
+    require(
+        manifest_header["unit_id"] == plan["manifest_revision_id"]
+        and manifest_header["digest"] == plan["manifest_membership_digest"],
+        "Manifest historical membership changed after preview",
     )
     latest = vault.moves.get(plan["package"])
     if latest and latest["operation"] == event["operation"]:
@@ -307,6 +361,9 @@ async def run_cli(args):
                     "bytes": plan["bytes"],
                     "inventory_digest": proof["inventory_digest"],
                     "manifest_sha256": proof["manifest_sha256"],
+                    "manifest_revision": proof["manifest_revision"],
+                    "manifest_revision_id": proof["manifest_revision_id"],
+                    "manifest_membership_digest": proof["manifest_membership_digest"],
                     "head": proof["head"],
                 }
             ),

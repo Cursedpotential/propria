@@ -75,6 +75,8 @@ def plan_fixture():
         "container_id": "fixture",
         "package_id": "keep",
         "membership_revision": 1,
+        "membership_revision_id": "r1",
+        "membership_digest": "d1",
         "files": [dict(pin, association_id="a")],
         "derivatives": [media],
     }
@@ -93,6 +95,9 @@ def plan_fixture():
         "library": "1e4e95e2-9a67-492e-a35a-9f5f5263fae8",
         "previous_operation": "old",
         "previous_revision": 1,
+        "manifest_revision": 1,
+        "manifest_revision_id": "r1",
+        "manifest_membership_digest": "d1",
         "membership_revision": 3,
         "membership_revision_id": "r3",
         "membership_digest": "d3",
@@ -155,6 +160,12 @@ def test_worker_checks_actual_tree_and_manifest_and_rejects_missing_member():
         store_tree(root, plan)
         proof = asyncio.run(revalidation.verify_on_file_host(Vault(), plan))
         assert proof["object_count"] == 3
+        assert proof["manifest_revision"] == 1 and proof["manifest_revision_id"] == "r1"
+        original_raw = raw
+        raw = raw + b" "
+        with unittest.TestCase().assertRaisesRegex(ValueError, "Current manifest hash or size differs"):
+            asyncio.run(revalidation.verify_on_file_host(Vault(), plan))
+        raw = original_raw
         store_tree(root, plan, missing=True)
         with unittest.TestCase().assertRaises(ValueError):
             asyncio.run(revalidation.verify_on_file_host(Vault(), plan))
@@ -178,6 +189,9 @@ def test_formal_append_guard_idempotence_and_stale_digest_rejection():
         "object_count": plan["object_count"],
         "inventory_digest": plan["inventory_digest"],
         "manifest_sha256": plan["manifest"]["sha256"],
+        "manifest_revision": plan["manifest_revision"],
+        "manifest_revision_id": plan["manifest_revision_id"],
+        "manifest_membership_digest": plan["manifest_membership_digest"],
         "head": "b" * 40,
     }
     event = revalidation.event_for(plan, proof, "owner-approved-worker")
@@ -252,13 +266,16 @@ def test_formal_journal_append_preserves_history_and_retries_once():
         "object_count": plan["object_count"],
         "inventory_digest": plan["inventory_digest"],
         "manifest_sha256": plan["manifest"]["sha256"],
+        "manifest_revision": plan["manifest_revision"],
+        "manifest_revision_id": plan["manifest_revision_id"],
+        "manifest_membership_digest": plan["manifest_membership_digest"],
         "head": "b" * 40,
     }
     event = revalidation.event_for(plan, proof, "approved-worker")
     vault = object.__new__(CellVault)
     vault.cell, vault.revision, vault.home = "fixture", 3, {"folder": "cell"}
     vault.members = {"a": "keep"}
-    vault._snapshots = {3: ({"unit_id": "r3", "digest": "d3"}, [], {})}
+    vault._snapshots = {1: ({"unit_id": "r1", "digest": "d1"}, [], {}), 3: ({"unit_id": "r3", "digest": "d3"}, [], {})}
     vault.verified = {
         item["operation"]: {**item, "library": plan["library"], "package": "keep", "event": "verified copy"}
         for item in inventory
@@ -291,3 +308,37 @@ def test_formal_journal_append_preserves_history_and_retries_once():
         vault.moves["keep"] = rows[-1]
         repeat = move_journal.append(*arguments, revalidation_plan=plan)
         assert repeat["replayed"] and len(journal.read_text().splitlines()) == 2
+
+
+def test_older_manifest_own_snapshot_continuity_accepted_and_pins_enforced():
+    vault = SnapshotVault()
+    plan, doc, _ = plan_fixture()
+    move = {"package": "keep", "membership_revision": 2}
+    header, _, pins = revalidation.manifest_snapshot(vault, move, doc)
+    assert header["revision"] == 3 and pins == {
+        "manifest_revision": 1,
+        "manifest_revision_id": "r1",
+        "manifest_membership_digest": "d1",
+    }
+    plan["previous_revision"] = 2
+    revalidation.validate_manifest(plan, doc)
+    for field in ("membership_revision_id", "membership_digest"):
+        bad = dict(doc, **{field: "wrong"})
+        with unittest.TestCase().assertRaisesRegex(ValueError, "Manifest historical membership pins differ"):
+            revalidation.manifest_snapshot(vault, move, bad)
+        with unittest.TestCase().assertRaisesRegex(ValueError, "historical membership pins changed"):
+            revalidation.validate_manifest(plan, bad)
+    with unittest.TestCase().assertRaisesRegex(ValueError, "Manifest identity or historical revision differs"):
+        revalidation.manifest_snapshot(vault, move, dict(doc, membership_revision=3))
+
+
+def test_older_manifest_continuity_checks_before_historical_move():
+    vault = SnapshotVault()
+    _, doc, _ = plan_fixture()
+    move = {"package": "keep", "membership_revision": 2}
+    # The package changes at the move revision then remains stable; old move-to-now alone passes.
+    vault.snapshots[2][1][0]["source"] = {"version": "changed"}
+    vault.snapshots[3][1][0]["source"] = {"version": "changed"}
+    assert revalidation.unchanged_target(vault, "keep", 2)[0]["revision"] == 3
+    with unittest.TestCase().assertRaisesRegex(ValueError, "Package membership or source changed"):
+        revalidation.manifest_snapshot(vault, move, doc)

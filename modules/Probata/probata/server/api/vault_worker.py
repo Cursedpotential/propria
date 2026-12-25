@@ -245,6 +245,7 @@ def register_vault_worker(app: FastAPI) -> None:
 
     @app.post(revalidation_route, tags=["studio"], summary="Record independently verified current Package revalidation")
     async def record_revalidation(cell_id: str, package_id: str, request: Request, body: dict) -> dict:
+        from propria_containerkit.preview import PinnedPreviewUnavailable
         from server.studio.cell_vault import CellVault
         from server.studio.move_journal import append
         from server.studio.vault_revalidation import event_for, preview
@@ -270,7 +271,7 @@ def register_vault_worker(app: FastAPI) -> None:
 
         try:
             return await run_in_threadpool(apply)
-        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+        except (ValueError, KeyError, TypeError, AttributeError, PinnedPreviewUnavailable) as exc:
             raise HTTPException(409, "Package revalidation proof differs from current inventory") from exc
 
     @app.get(route, tags=["studio"], summary="Read current Package membership and transfer receipts")
