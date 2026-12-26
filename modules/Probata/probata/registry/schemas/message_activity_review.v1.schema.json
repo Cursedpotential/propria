@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Human message local activity candidate review v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "recipe",
+    "source_kind",
+    "review_state",
+    "evidence_promoted",
+    "coverage",
+    "records",
+    "failures"
+  ],
+  "properties": {
+    "recipe": {
+      "const": "message-events-local/v1"
+    },
+    "source_kind": {
+      "const": "human_messaging"
+    },
+    "review_state": {
+      "const": "candidate"
+    },
+    "evidence_promoted": {
+      "const": false
+    },
+    "coverage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "selected",
+        "processed",
+        "empty",
+        "events",
+        "mentions",
+        "failed"
+      ],
+      "properties": {
+        "selected": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "empty": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "events": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "mentions": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "processed": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "failed": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "records": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "mention_receipt",
+          "events",
+          "outcome"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "mention_receipt": {
+            "type": "object",
+            "description": "The existing message_mentions.v1 receipt, validated independently against its registry schema and selected source."
+          },
+          "outcome": {
+            "enum": [
+              "empty",
+              "candidates"
+            ]
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/$defs/event"
+            }
+          }
+        }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "message_id",
+          "source",
+          "body_sha256",
+          "reason"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "message_id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "source": {
+            "type": "object",
+            "required": [
+              "record",
+              "version"
+            ]
+          },
+          "body_sha256": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{64}$"
+          },
+          "reason": {
+            "enum": [
+              "source_unavailable",
+              "source_pin_mismatch",
+              "source_lookup_failed",
+              "local_candidate_failed"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "span": {
+      "type": "object",
+      "required": [
+        "exact_text",
+        "cp_start",
+        "cp_end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "exact_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cp_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cp_end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "role": {
+      "type": "object",
+      "required": [
+        "role",
+        "exact_text",
+        "cp_start",
+        "cp_end"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "role": {
+          "enum": [
+            "actor",
+            "person",
+            "companion",
+            "origin",
+            "destination",
+            "location",
+            "place",
+            "object",
+            "organization",
+            "time"
+          ]
+        },
+        "exact_text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cp_start": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "cp_end": {
+          "type": "integer",
+          "minimum": 1
+        }
+      }
+    },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "action",
+        "status",
+        "status_basis",
+        "anchor",
+        "candidate_basis",
+        "context",
+        "roles",
+        "review_state",
+        "occurrence_resolved"
+      ],
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1
+        },
+        "status": {
+          "enum": [
+            "reported",
+            "ongoing",
+            "scheduled",
+            "planned",
+            "proposed",
+            "conditional",
+            "requested",
+            "denied",
+            "cancelled",
+            "rescheduled",
+            "question",
+            "unclear"
+          ]
+        },
+        "status_basis": {
+          "type": "string",
+          "minLength": 1
+        },
+        "anchor": {
+          "$ref": "#/$defs/span"
+        },
+        "candidate_basis": {
+          "enum": [
+            "local_model",
+            "lexical_hint"
+          ]
+        },
+        "context": {
+          "$ref": "#/$defs/span"
+        },
+        "roles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/role"
+          }
+        },
+        "review_state": {
+          "const": "candidate"
+        },
+        "occurrence_resolved": {
+          "const": false
+        }
+      }
+    }
+  }
+}

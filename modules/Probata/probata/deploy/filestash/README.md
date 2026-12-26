@@ -16,6 +16,35 @@ Both Drive profiles require the expected Google email in `Account`. The connecto
 
 Run the compiled check-native command with the profile JSON on stdin on a host with the same mounted grants. It checks live root metadata only. Before activating transfers, verify signed S3 and authenticated WebDAV, then confirm an existing Seafile revision and its digest through the selected file host. Match outstanding transfer intents against existing objects before issuing another write. Source retirement and the completed move receipt belong to Studio.
 
+
+## Direct Drive discovery (search before intake)
+
+On the existing authorized server-side provider runtime, use the **same** configured
+Holdings location and credentials as the strict inventory command:
+
+```sh
+python holdings_drive_inventory.py "$LOCATION_LABEL" --discover "$QUERY" --mode both --page-size 20
+# Repeat the same location, query, mode and page size with --cursor "$NEXT_CURSOR".
+```
+
+This asks Drive's native name/fullText index (which includes more than document body text)
+and returns a bounded NDJSON page of `discovery_candidate` records plus one
+`discovery_summary`. Pass the summary's `next_cursor` unchanged even after an empty
+page; `query_exhausted` describes this provider query, not all holdings or archives.
+Incomplete provider searches and inaccessible/changed members are reported rather than
+inventing a successful full-corpus result. Root membership is checked using the existing
+native resolver before a candidate is exposed. A Google-native document, shortcut, folder,
+or file lacking a provider SHA-256 may be discoverable, but is not an exact adopted file.
+Shortcut target metadata is a reference only; the target is never opened by discovery.
+The provider's returned URL opens a current view, not a versioned evidence download.
+
+This path does not acquire content, create embeddings, write the catalog, or call the
+publication command. Its `kind` is intentionally distinct from the strict `file` inventory
+contract; the existing publisher rejects discovery candidates. Keep the strict default
+inventory and exact occurrence/observation reopening unchanged. Run account scopes only
+through the existing authorized provider registry; never substitute a local sync folder.
+Missing grants and unsupported external archives remain visible search coverage gaps.
+
 ## Legacy Holdings deployment reference
 
 The remainder describes the earlier broker and its operator tools. Its provider choices and tool split do not govern native Cell placement.
