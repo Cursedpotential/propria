@@ -94,6 +94,7 @@ NORMALIZED_MESSAGE_COLUMNS = (
 )
 NORMALIZED_TIMELINE_COLUMNS = (
     "thread, recipients.normalized_value AS recipients, recipients AS recipient_ids, sender AS sender_id, "
+    "(recipients ?? []).map(|$party| $party.name ?? $party.canonical_name ?? $party.normalized_value ?? type::string($party)) AS recipient_names, "
     "id, date, body, direction, sender.name ?? sender.canonical_name ?? sender.normalized_value ?? type::string(sender) AS sender, "
     "thread.counterparts AS addresses, attachments, raw.attachment_references AS attachment_references, "
     "type::record('run', raw.run).cell_id AS cell_id, "
@@ -951,6 +952,7 @@ def _timeline_items(rows: list[dict], table: str = NORMALIZED_MESSAGE_TABLE) -> 
     for row in rows:
         message = _message_item(table, "", row, normalized=True)["message"]
         message.update(thread=row.get("thread"), recipients=row.get("recipients") or [],
+                       recipient_names=row.get("recipient_names") or [],
                        recipient_ids=row.get("recipient_ids") or [], sender_id=row.get("sender_id"),
                        platform=row.get("platform"), kind=row.get("kind"), device_line=row.get("device_line"),
                        device_name=row.get("device_name"), counterpart=row.get("counterpart"),

@@ -146,6 +146,44 @@ export function messageContactLabel(row: Message): string {
     phonePlatform(row.platform, row.kind, row.table)
   );
 }
+/** Actor labels are distinct from the contact/peer column. Do not substitute a peer for a sender. */
+export function messageActorLabel(row: Message): string {
+  const context = phonePlatform(row.platform, row.kind, row.table);
+  const direction = messageDirection(row.direction);
+  const label = (...values: (string | null | undefined)[]) => formatContactDisplay(contactLabel(...values), context);
+  const nativeSms = !!row.original_address;
+  const sender = nativeSms && direction === "outgoing"
+    ? label(row.device_line)
+    : label(row.sender, direction === "incoming" ? row.sender_number : undefined);
+  const names = row.recipient_names ?? [];
+  const addresses = row.recipients ?? [];
+  const recipients = Array.from({ length: Math.max(names.length, addresses.length) }, (_, i) =>
+    label(names[i], addresses[i])
+  ).filter(Boolean);
+  if (!recipients.length && !row.holder_direction_uncertain) {
+    if (direction === "outgoing" && nativeSms) {
+      recipients.push(...(row.addresses ?? []).map((address) =>
+        label(typeof address === "string" ? address : address.name ?? address.normalized_value)
+      ).filter(Boolean));
+    } else if (direction === "incoming") {
+      const ownerLine = label(row.device_line);
+      if (ownerLine) recipients.push(ownerLine);
+    }
+  }
+  const receiver = [...new Set(recipients)].join(", ");
+  return `${sender || "Unknown sender"} → ${receiver || "Unknown recipient"}`;
+}
+
+/** Only the conversation view defaults to oldest-first. Preserve detailed grid sort. */
+export function messageChronologicalSort(mode: "simplified" | "detailed", dateDescending?: boolean): "asc" | "desc" {
+  return mode === "simplified" || dateDescending === false ? "asc" : "desc";
+}
+
+/** One viewport, no animation or selection change. */
+export function messagePageDelta(key: string, height: number): number {
+  return key === "PageDown" ? height : key === "PageUp" ? -height : 0;
+}
+
 export function messageDirection(direction?: string | null): "incoming" | "outgoing" | "unknown" {
   switch (direction?.toLowerCase()) {
     case "received":
@@ -185,15 +223,22 @@ export function easternDateTime(day: string, clock: string): string | undefined 
   if (!easternDateBoundary(day) || !/^\d{2}:\d{2}$/.test(clock)) return;
   const nominal = Date.parse(`${day}T${clock}:00Z`);
   if (!Number.isFinite(nominal)) return;
-  const format = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", timeZoneName: "shortOffset" });
-  let instant = nominal + 5 * 3600_000;
-  for (let attempt = 0; attempt < 2; attempt++) {
-    const label = format.formatToParts(instant).find((part) => part.type === "timeZoneName")?.value;
-    const hours = Number(label?.replace("GMT", ""));
-    if (!Number.isFinite(hours)) return;
-    instant = nominal - hours * 3600_000;
-  }
-  return new Date(instant).toISOString();
+  const format = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/New_York",
+    year: "numeric", month: "2-digit", day: "2-digit",
+    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset",
+  });
+  const local = (instant: number) => Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, value]));
+  const offsets = new Set([-86400_000, 0, 86400_000].map((delta) => {
+    const offset = local(nominal + delta).timeZoneName;
+    return Number(offset?.replace("GMT", ""));
+  }).filter(Number.isFinite));
+  const matches = [...offsets].map((hours) => nominal - hours * 3600_000).filter((instant) => {
+    const parts = local(instant);
+    return `${parts.year}-${parts.month}-${parts.day}` === day && `${parts.hour}:${parts.minute}` === clock;
+  });
+  // Reject nonexistent spring-forward times; for the repeated fall-back hour use the first occurrence.
+  return matches.length ? new Date(Math.min(...matches)).toISOString() : undefined;
 }
 
 /** Retain server response ordinal, independent of reactive collection iteration order. */

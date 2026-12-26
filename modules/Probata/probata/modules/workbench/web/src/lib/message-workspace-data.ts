@@ -51,7 +51,8 @@ export interface Message {
   device_name?: string | null;
   device_line?: string | null;
   thread?: string | null;
-  recipients?: string[];
+  recipients?: (string | null)[];
+  recipient_names?: (string | null)[];
   recipient_ids?: string[];
   attachments?: MessageAttachment[];
   annotation?: MessageAnnotation;

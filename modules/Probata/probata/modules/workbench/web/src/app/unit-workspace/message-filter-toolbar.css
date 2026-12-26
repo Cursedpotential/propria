@@ -30,6 +30,17 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.mw-date-jump {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.mw-date-jump input {
+  width: 12.5rem;
+  color-scheme: dark;
+}
 @media (max-width: 850px) {
   .mw-facet-toolbar .mw-facet-value {
     flex-basis: 105px;

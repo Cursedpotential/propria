@@ -1,4 +1,4 @@
-import { useState, type ButtonHTMLAttributes } from "react";
+import { useRef, useState, type ButtonHTMLAttributes } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { messageWorkspaceData, type MessageFacetResponse } from "@/lib/message-workspace-data";
@@ -37,8 +37,14 @@ export function FilterToolbar({
   const queryClient = useQueryClient();
   const [dimension, setDimension] = useState<FilterDimension | "">("");
   const [search, setSearch] = useState("");
-  const [jumpDay, setJumpDay] = useState("");
-  const [jumpTime, setJumpTime] = useState("00:00");
+  const [jumpValue, setJumpValue] = useState("");
+  const committedJump = useRef("");
+  function commitJump(value: string) {
+    if (value === committedJump.current || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return;
+    const [day, time] = value.split("T");
+    committedJump.current = value;
+    jump(day, time);
+  }
   const dimensions = availableDimensions(showPlatform);
   const activeDimension = dimension && dimensions.includes(dimension) ? dimension : "";
   const facetKey = (selected: FilterDimension | "") =>
@@ -245,32 +251,27 @@ export function FilterToolbar({
           </p>
         </div>
       </details>
-      <details className="mw-pop">
-        <summary className="mw-control">Jump to date/time</summary>
-        <div className="mw-pop-panel">
-          <label>
-            Eastern date{" "}
-            <input
-              type="date"
-              value={jumpDay}
-              onChange={(event) => setJumpDay(event.target.value)}
-              className="mw-control"
-            />
-          </label>
-          <label>
-            Eastern time{" "}
-            <input
-              type="time"
-              value={jumpTime}
-              onChange={(event) => setJumpTime(event.target.value)}
-              className="mw-control"
-            />
-          </label>
-          <Control disabled={!jumpDay || jumping} onClick={() => jump(jumpDay, jumpTime)}>
-            {jumping ? "Finding..." : "Jump"}
-          </Control>
-        </div>
-      </details>
+      <label className="mw-date-jump" title="Eastern date/time. Press Enter or leave the field to jump. Repeated fall-back times use the first occurrence.">
+        <span>{jumping ? "Finding…" : "Jump to (ET)"}</span>
+        <input
+          type="datetime-local"
+          aria-label="Jump to date/time (Eastern)"
+          className="mw-control"
+          value={jumpValue}
+          onChange={(event) => {
+            setJumpValue(event.target.value);
+            committedJump.current = "";
+          }}
+          onBlur={(event) => commitJump(event.currentTarget.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              event.preventDefault();
+              committedJump.current = "";
+              commitJump(event.currentTarget.value);
+            }
+          }}
+        />
+      </label>
       <Control type="submit">Apply</Control>
       <Control
         onClick={() => {

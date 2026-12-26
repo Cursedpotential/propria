@@ -8,6 +8,7 @@ import {
   useSyncExternalStore,
   type CSSProperties,
   type PointerEvent,
+  type KeyboardEvent,
   type ReactNode,
 } from "react";
 import { useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -43,6 +44,9 @@ import {
   phonePlatform,
   usPhoneDisplay,
   messageContactLabel,
+  messageActorLabel,
+  messageChronologicalSort,
+  messagePageDelta,
   messageDirection,
   loadedSelectionState,
   parseSearchMode,
@@ -66,6 +70,16 @@ import {
 } from "./message-workspace-model";
 import { FilterToolbar } from "./message-filter-toolbar";
 import "./message-workspace.css";
+
+function handleMessagePageKey(event: KeyboardEvent<HTMLDivElement>) {
+  if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true],[role=textbox]"))
+    return;
+  const delta = messagePageDelta(event.key, event.currentTarget.clientHeight);
+  if (!delta) return;
+  event.preventDefault();
+  event.currentTarget.scrollBy({ top: delta, behavior: "instant" });
+}
 
 const selectionStore = createStore<Selection>(new Map());
 const subscribe = (notify: () => void) => {
@@ -463,7 +477,7 @@ function MessageGrid({
     });
   }
   return (
-    <div className="mw-scroller" ref={scroll} aria-label="Virtualized message grid" aria-busy={busy}>
+    <div className="mw-scroller" ref={scroll} tabIndex={0} onKeyDown={handleMessagePageKey} aria-label="Virtualized message grid" aria-busy={busy}>
       <div className={`mw-grid ${prefs.compact ? "mw-compact" : ""}`} style={{ width: table.getTotalSize() }}>
         <div className="mw-header" role="row">
           {[
@@ -1103,7 +1117,7 @@ function SimplifiedMessageList({
     }
   }, [jumpIndex, total, virtual, onJumpHandled]);
   return (
-    <div className="mw-scroller mw-bubble-scroller" ref={scroll} aria-label="Conversation messages" aria-busy={busy}>
+    <div className="mw-scroller mw-bubble-scroller" ref={scroll} tabIndex={0} onKeyDown={handleMessagePageKey} aria-label="Conversation messages" aria-busy={busy}>
       <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {virtual.getVirtualItems().map((item) => {
           const row = rowsByIndex.get(item.index);
@@ -1135,7 +1149,7 @@ function SimplifiedMessageList({
               <MessageBubbleContent
                 direction={direction === "outgoing" ? "out" : direction === "incoming" ? "in" : "unknown"}
                 body={row.body ?? null}
-                senderLabel={messageContactLabel(row)}
+                senderLabel={messageActorLabel(row)}
                 highlighted={selected.has(identity)}
                 messageId={row.id}
                 wide={row.attachments?.some((part) => part.mime.startsWith("audio/"))}
@@ -1314,8 +1328,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
     refetchOnWindowFocus: false,
   });
   const threads = conversations.data?.items ?? [];
-  const chronologicalSort: "asc" | "desc" =
-    sorting.find((value) => value.id === "date")?.desc === false ? "asc" : "desc";
+  const chronologicalSort = messageChronologicalSort(prefs.mode, sorting.find((value) => value.id === "date")?.desc);
   const chronologicalFilterKey = JSON.stringify({ ...filter, order: "chronological" });
   const chronologicalScope = JSON.stringify([current?.id, threadScope, chronologicalFilterKey, chronologicalSort]);
   const rankedScope = JSON.stringify([current?.id, threadScope, filterKey, "relevance"]);
@@ -1418,7 +1431,11 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
       return;
     }
     const date = easternDateTime(day, time || "00:00");
-    if (!date || !current || !total) {
+    if (!date) {
+      setJumpNotice("Enter a valid Eastern date and time. The spring-forward hour does not exist.");
+      return;
+    }
+    if (!current || !total) {
       setJumpNotice("No matching messages to jump to.");
       return;
     }

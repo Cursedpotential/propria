@@ -23,6 +23,9 @@ const {
   contactNumbers,
   contactLabel,
   messageContactLabel,
+  messageActorLabel,
+  messageChronologicalSort,
+  messagePageDelta,
   messageDirection,
   windowOffsets,
   easternDateTime,
@@ -92,6 +95,29 @@ test("simplified contact labels suppress internal UUID references and keep human
   assert.equal(contactNumbers({ id: "m:2", counterpart: uuid, sender_number: "+1 555 0100" }), "+1 555 0100");
   assert.equal(messageContactLabel({ id: "m:3", sender: uuid }), "Unknown contact");
 });
+test("bubble labels actual actor and recipients rather than peer annotation", () => {
+  const outgoing = {id:"m:1", sender:"Owner", recipient_names:["Peer"], contact_name:"Peer", direction:"sent", annotation:{display_name:"Alias"}};
+  assert.equal(messageActorLabel(outgoing), "Owner → Peer");
+  assert.equal(messageContactLabel(outgoing), "Alias");
+  assert.equal(messageActorLabel({id:"m:2",sender:"Peer",recipient_names:["Owner","Third"],direction:"received"}), "Peer → Owner, Third");
+  assert.equal(messageActorLabel({id:"m:3", sender:"person:abc", direction:"unknown", counterpart:"Peer"}), "Unknown sender → Unknown recipient");
+  assert.equal(messageActorLabel({id:"raw:1", platform:"sms",direction:"sent", original_address:"+18105550123", sender:"Peer", device_line:"+18105550111", addresses:["+18105550123"]}), "8105550111 → 8105550123");
+});
+test("conversation sorts server pages ascending; detailed grid keeps explicit and default sort", () => {
+  assert.equal(messageChronologicalSort("simplified"), "asc");
+  assert.equal(messageChronologicalSort("simplified", true), "asc");
+  assert.equal(messageChronologicalSort("detailed"), "desc");
+  assert.equal(messageChronologicalSort("detailed", false), "asc");
+  assert.equal(messageChronologicalSort("detailed", true), "desc");
+  const fixture = Array.from({length: 401}, (_, i) => ({id: "m:" + i, date: i}));
+  const ordered = fixture.sort((a,b) => messageChronologicalSort("simplified") === "asc" ? a.date-b.date : b.date-a.date);
+  const {positions} = indexMessageWindows([{offset:0,items:ordered.slice(0,200)},{offset:200,items:ordered.slice(200,400)}]);
+  assert.equal(positions.get("m:0"),0);
+  assert.equal(positions.get("m:200"),200);
+  assert.equal(messagePageDelta("PageDown", 600),600);
+  assert.equal(messagePageDelta("PageUp", 600),-600);
+  assert.equal(messagePageDelta("ArrowDown", 600),0);
+});
 test("both directions and unknown can use established bubble and stripes independently", () => {
   assert.equal(messageDirection("received"), "incoming");
   assert.equal(messageDirection("sent"), "outgoing");
@@ -112,6 +138,9 @@ test("continuous virtual windows cross the first 200 and return without loading 
 test("date and time jump uses Eastern UTC conversion in winter and summer", () => {
   assert.equal(easternDateTime("2026-01-15", "14:45"), "2026-01-15T19:45:00.000Z");
   assert.equal(easternDateTime("2026-07-15", "14:45"), "2026-07-15T18:45:00.000Z");
+  assert.equal(easternDateTime("2026-03-08", "02:30"), undefined);
+  assert.equal(easternDateTime("2026-11-01", "01:30"), "2026-11-01T05:30:00.000Z");
+  assert.equal(easternDateTime("2026-02-30", "14:45"), undefined);
 });
 
 test("virtual ordinal follows exact server date order even after reactive collection sorts IDs", () => {
