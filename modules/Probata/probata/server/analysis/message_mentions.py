@@ -103,10 +103,19 @@ def extract_message_mentions(
     return output
 
 
-def main() -> None:
-    """Read one message array per stdin line, emit a validated result array per line."""
+def load_local_extractor(model: str, revision: str):
+    """Open preprovisioned immutable CPU weights; never fetch from the network."""
     from gliner2 import AutoExtractor
     from huggingface_hub import snapshot_download
+
+    if not model or not re.fullmatch(r"[0-9a-f]{40}", revision):
+        raise ValueError("A model ID and immutable checkpoint revision are required")
+    path = snapshot_download(model, revision=revision, local_files_only=True)
+    return AutoExtractor.from_pretrained(path, map_location="cpu")
+
+
+def main() -> None:
+    """Read one message array per stdin line, emit a validated result array per line."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--schema", type=Path, required=True)
@@ -118,8 +127,7 @@ def main() -> None:
         parser.error("An immutable 40-character model revision is required")
     schema = load_schema(args.schema)
     # Provision weights separately, before supplying any messages.
-    path = snapshot_download(args.model, revision=args.revision, local_files_only=True)
-    extractor = AutoExtractor.from_pretrained(path, map_location="cpu")
+    extractor = load_local_extractor(args.model, args.revision)
     for line in sys.stdin:
         rows = json.loads(line)
         if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
