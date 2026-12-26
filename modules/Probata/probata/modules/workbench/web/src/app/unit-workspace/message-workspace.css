@@ -436,3 +436,24 @@
 .mw-filters { height: auto; min-height: 40px; padding-block: 6px; flex-wrap: wrap; }
 .mw-title, .mw-selection, .mw-footer { height: auto; flex-wrap: wrap; padding-block: 5px; gap: 6px; }
 .mw .mw-bar > .mw-controls { flex-wrap: wrap; }
+
+.mw-original {
+  margin: auto;
+  width: min(32rem, 94vw);
+  max-height: 80dvh;
+  padding: 16px;
+  border-radius: var(--pw-radius-card);
+  color: var(--pw-color-text-primary);
+  background: var(--pw-color-surface-raised);
+  border: 1px solid var(--pw-color-border-control);
+  box-shadow: var(--pw-shadow-overlay);
+  font-size: var(--pw-type-body-size);
+  text-align: left;
+  white-space: normal;
+}
+.mw-original::backdrop { background: color-mix(in srgb, var(--pw-color-canvas) 72%, transparent); }
+.mw-original-content { padding-top: 12px; overflow-wrap: anywhere; }
+.mw-original-content p, .mw-original-content pre { white-space: pre-wrap; margin: 12px 0; }
+.mw-original-content pre { font-size: var(--pw-type-caption-size); }
+.mw-original-content summary { cursor: pointer; color: var(--pw-color-accent); }
+.mw-cell a, .mw-panel-content a { text-decoration: underline; }

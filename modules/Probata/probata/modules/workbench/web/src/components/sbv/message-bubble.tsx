@@ -124,12 +124,7 @@ export function MessageBubble({
               <NumberIdentity value={row.senderAddress ?? row.senderName} context="a text message" />
             </div>
           )}
-          <div
-            className={cn(
-              "mt-1 flex items-center gap-1 text-[11px]",
-              "text-pw-text-secondary"
-            )}
-          >
+          <div className={cn("mt-1 flex items-center gap-1 text-[11px]", "text-pw-text-secondary")}>
             <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>
             <span className="font-mono opacity-70">
               {message.ordinal === undefined ? "Ordinal unavailable" : `#${message.ordinal}`}

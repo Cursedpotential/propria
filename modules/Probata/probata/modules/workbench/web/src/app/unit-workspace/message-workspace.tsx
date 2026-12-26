@@ -74,7 +74,10 @@ import "./message-workspace.css";
 
 function handleMessagePageKey(event: KeyboardEvent<HTMLDivElement>) {
   if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey) return;
-  if (event.target instanceof HTMLElement && event.target.closest("input,textarea,select,[contenteditable=true],[role=textbox]"))
+  if (
+    event.target instanceof HTMLElement &&
+    event.target.closest("input,textarea,select,[contenteditable=true],[role=textbox]")
+  )
     return;
   const delta = messagePageDelta(event.key, event.currentTarget.clientHeight);
   if (!delta) return;
@@ -145,7 +148,15 @@ const bubbleEstimate = () => 110;
 function shortDate(date?: string | null) {
   if (!date) return "Timestamp unavailable";
   const value = new Date(date);
-  return Number.isFinite(value.getTime()) ? value.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : date;
+  return Number.isFinite(value.getTime())
+    ? value.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        year: "numeric",
+        timeZone: "America/New_York",
+      })
+    : date;
 }
 function shortTime(date?: string | null) {
   const value = date && new Date(date);
@@ -161,14 +172,86 @@ function Stack({ title, detail }: { title?: ReactNode; detail?: ReactNode }) {
     </>
   );
 }
+/** Resolve a single origin row on demand without dropping the timeline's scroll position. */
+function RawMessageLink({ row, label }: { row: Message; label: string }) {
+  const [open, setOpen] = useState(false);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const href = row.source?.raw_href;
+  const expected = row.source?.record;
+  const source = useQuery({
+    queryKey: ["message-raw-record", href, expected],
+    enabled: open && !!href,
+    retry: false,
+    staleTime: 60_000,
+    queryFn: async ({ signal }) => {
+      if (!href) throw new Error("Missing original record reference.");
+      const response = await fetch(href, { signal, credentials: "same-origin", mode: "same-origin" });
+      if (!response.ok) throw new Error(`Source request failed (HTTP ${response.status}).`);
+      const raw = (await response.json()) as Record<string, unknown>;
+      if (!raw.id || (expected && raw.id !== expected)) throw new Error("Original record identity mismatch.");
+      return raw;
+    },
+  });
+  if (!href) return <span>{label}</span>;
+  const original = source.data;
+  const body = original?.body ?? original?.text ?? original?.content;
+  return (
+    <>
+      <a
+        href={href}
+        aria-label={`View original ${label} record`}
+        onClick={(event) => {
+          if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+      >
+        {label}
+      </a>
+      <dialog
+        ref={dialog}
+        className="mw-original"
+        aria-label="Original message"
+        onClose={() => setOpen(false)}
+        onDoubleClick={(event) => event.stopPropagation()}
+        onContextMenu={(event) => event.stopPropagation()}
+      >
+        <header className="mw-panel-head">
+          <strong>{label} · Original record</strong>
+          <Control onClick={() => dialog.current?.close()}>Close</Control>
+        </header>
+        {open && source.isPending && <p role="status">Reading original…</p>}
+        {source.isError && (
+          <p role="alert">
+            {source.error.message} <Control onClick={() => void source.refetch()}>Retry</Control>
+          </p>
+        )}
+        {original && (
+          <div className="mw-original-content">
+            <strong>{messageContactLabel(row)}</strong>
+            <div>{peerNumber(row)}</div>
+            <time>
+              {shortDate(row.date)} {shortTime(row.date)} ET
+            </time>
+            <p>{typeof body === "string" ? body : "No standalone text field. See the original fields below."}</p>
+            <details>
+              <summary>Original fields and provenance</summary>
+              <pre>{JSON.stringify(original, null, 2)}</pre>
+            </details>
+          </div>
+        )}
+      </dialog>
+    </>
+  );
+}
+
 function SourceLinks({ row, raw = true, file = true }: { row: Message; raw?: boolean; file?: boolean }) {
   return (
     <>
       {raw &&
         (row.source?.raw_href ? (
-          <a className="mw-truncate underline" href={row.source.raw_href} target="_blank" rel="noreferrer">
-            {row.platform || "Raw record"}
-          </a>
+          <RawMessageLink row={row} label={row.platform || "Raw record"} />
         ) : (
           <span className="mw-truncate">Raw link unavailable</span>
         ))}
@@ -479,7 +562,14 @@ function MessageGrid({
     });
   }
   return (
-    <div className="mw-scroller" ref={scroll} tabIndex={0} onKeyDown={handleMessagePageKey} aria-label="Virtualized message grid" aria-busy={busy}>
+    <div
+      className="mw-scroller"
+      ref={scroll}
+      tabIndex={0}
+      onKeyDown={handleMessagePageKey}
+      aria-label="Virtualized message grid"
+      aria-busy={busy}
+    >
       <div className={`mw-grid ${prefs.compact ? "mw-compact" : ""}`} style={{ width: table.getTotalSize() }}>
         <div className="mw-header" role="row">
           {[
@@ -824,7 +914,10 @@ function Inspector({
           {typeof message.lexical_score === "number" && Number.isFinite(message.lexical_score) && (
             <p>BM25 lexical score: {message.lexical_score.toFixed(3)}</p>
           )}
-          <p className="break-all">Record: {message.source?.record || message.id}</p>
+          <details>
+            <summary>Source identifiers</summary>
+            <p className="break-all">Record: {message.source?.record || message.id}</p>
+          </details>
           {message.holder_direction_uncertain && (
             <p>Native received direction retained; the sender and a recipient resolve to the same holder identity.</p>
           )}
@@ -1121,7 +1214,14 @@ function SimplifiedMessageList({
     }
   }, [jumpIndex, total, virtual, onJumpHandled]);
   return (
-    <div className="mw-scroller mw-bubble-scroller" ref={scroll} tabIndex={0} onKeyDown={handleMessagePageKey} aria-label="Conversation messages" aria-busy={busy}>
+    <div
+      className="mw-scroller mw-bubble-scroller"
+      ref={scroll}
+      tabIndex={0}
+      onKeyDown={handleMessagePageKey}
+      aria-label="Conversation messages"
+      aria-busy={busy}
+    >
       <div style={{ height: virtual.getTotalSize(), position: "relative" }}>
         {virtual.getVirtualItems().map((item) => {
           const row = rowsByIndex.get(item.index);
@@ -1141,8 +1241,8 @@ function SimplifiedMessageList({
           const number = peerNumber(row);
           const peer = contactLabel(row.annotation?.display_name, row.annotation?.contact_name, row.contact_name);
           const name = direction === "unknown" || row.holder_direction_uncertain ? actor : peer || actor;
+          const showNumber = number && name.replace(/\D/g, "") !== number.replace(/\D/g, "");
           const platform = row.platform || row.kind || "Source";
-          const raw = row.source?.raw_href;
           return (
             <article
               key={item.index}
@@ -1159,21 +1259,17 @@ function SimplifiedMessageList({
               <MessageBubbleContent
                 direction={direction === "outgoing" ? "out" : direction === "incoming" ? "in" : "unknown"}
                 body={row.body ?? null}
-                senderLabel={singleRaw && direction !== "unknown" ? undefined : (
-                  <span className="mw-peer" title={actor}>
-                    {name}
-                    {number && <small>{number}</small>}
-                  </span>
-                )}
+                senderLabel={
+                  singleRaw && direction !== "unknown" && !row.holder_direction_uncertain ? undefined : (
+                    <span className="mw-peer" title={actor}>
+                      {name}
+                      {showNumber && <small>{number}</small>}
+                    </span>
+                  )
+                }
                 sourceLink={
                   <div className="mw-platform">
-                    {raw ? (
-                      <a href={raw} target="_blank" rel="noreferrer" aria-label={`View original ${platform} record`}>
-                        {platform}
-                      </a>
-                    ) : (
-                      <span>{platform}</span>
-                    )}
+                    <RawMessageLink row={row} label={platform} />
                   </div>
                 }
                 highlighted={selected.has(identity)}
@@ -1446,8 +1542,10 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
   const visibleRow = rows.find((row) => sparse.positions.get(row.id) === range.start) ?? rows[0];
   const activeThread = isRaw && threadScope ? threads.find((item) => item.address === threadScope) : undefined;
   const rawHeading = activeThread && contactLabel(activeThread.contact_name, visibleRow?.contact_name);
-  const rawNumber = activeThread && ((visibleRow && peerNumber(visibleRow)) ||
-    formatContactDisplay(contactLabel(activeThread.address), phonePlatform(current?.id, current?.label)));
+  const rawNumber =
+    activeThread &&
+    ((visibleRow && peerNumber(visibleRow)) ||
+      formatContactDisplay(contactLabel(activeThread.address), phonePlatform(current?.id, current?.label)));
   const page = {
     isFetching: first.isFetching || windows.isFetching,
     isLoading: first.isLoading,

@@ -237,3 +237,12 @@ test("compact peer label preserves direction and excludes account ids", () => {
   assert.equal(peerNumber({...out, counterpart:null}), "");
   assert.equal(peerNumber({platform:"facebook", counterpart:"123456789012345"}), "");
 });
+
+test("raw source link verifies identity and remains in the existing TanStack route", async () => {
+  const page = await readFile(new URL("message-workspace.tsx", base), "utf8");
+  assert.match(page, /<RawMessageLink row=\{row\} label=\{platform\}/);
+  assert.match(page, /raw\.id !== expected/);
+  assert.match(page, /enabled: open && !!href/);
+  assert.match(page, /singleRaw=\{!!activeThread\}/);
+  assert.match(page, /visibleDate=\{visibleRow\?\.date\}/);
+});
