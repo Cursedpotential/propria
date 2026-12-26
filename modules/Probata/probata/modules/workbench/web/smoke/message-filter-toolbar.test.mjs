@@ -85,7 +85,9 @@ test("compact toolbar uses two selectors, removable chips, and one date jump, no
   assert.match(source, /aria-label="Filter value"/);
   assert.match(source, /aria-label="Applied filters"/);
   assert.match(source, /Jump to date\/time/);
-  assert.equal((source.match(/type="datetime-local"/g) ?? []).length, 1);
+  assert.equal((source.match(/enterKeyHint="go"/g) ?? []).length, 1);
+  assert.match(source, /event.key !== "Enter"/);
+  assert.doesNotMatch(source, /type="datetime-local"|Jump to \(ET\)/);
   assert.doesNotMatch(source, /<summary[^>]*>Jump to date\/time/);
   assert.doesNotMatch(source, /type="(?:date|time)"/);
   assert.match(source, /Advanced filters/);

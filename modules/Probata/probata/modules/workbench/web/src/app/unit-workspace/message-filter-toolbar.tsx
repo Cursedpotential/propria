@@ -1,8 +1,8 @@
-import { useRef, useState, type ButtonHTMLAttributes } from "react";
+import { useState, type ButtonHTMLAttributes } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "@tanstack/react-form";
 import { messageWorkspaceData, type MessageFacetResponse } from "@/lib/message-workspace-data";
-import { EMPTY_FILTER, parseSearchMode, type Filter } from "./message-workspace-model";
+import { EMPTY_FILTER, parseMessageJump, parseSearchMode, type Filter } from "./message-workspace-model";
 import {
   availableDimensions,
   DIMENSION_LABELS,
@@ -24,6 +24,7 @@ export function FilterToolbar({
   address,
   jump,
   jumping,
+  visibleDate,
 }: {
   initial: Filter;
   onApply: (value: Filter) => void;
@@ -32,19 +33,13 @@ export function FilterToolbar({
   address?: string;
   jump: (day: string, time: string) => void;
   jumping: boolean;
+  visibleDate?: string | null;
 }) {
   const form = useForm({ defaultValues: initial, onSubmit: ({ value }) => onApply(value) });
   const queryClient = useQueryClient();
   const [dimension, setDimension] = useState<FilterDimension | "">("");
   const [search, setSearch] = useState("");
   const [jumpValue, setJumpValue] = useState("");
-  const committedJump = useRef("");
-  function commitJump(value: string) {
-    if (value === committedJump.current || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(value)) return;
-    const [day, time] = value.split("T");
-    committedJump.current = value;
-    jump(day, time);
-  }
   const dimensions = availableDimensions(showPlatform);
   const activeDimension = dimension && dimensions.includes(dimension) ? dimension : "";
   const facetKey = (selected: FilterDimension | "") =>
@@ -251,27 +246,35 @@ export function FilterToolbar({
           </p>
         </div>
       </details>
-      <label className="mw-date-jump" title="Eastern date/time. Press Enter or leave the field to jump. Repeated fall-back times use the first occurrence.">
-        <span>{jumping ? "Finding…" : "Jump to (ET)"}</span>
-        <input
-          type="datetime-local"
-          aria-label="Jump to date/time (Eastern)"
-          className="mw-control"
-          value={jumpValue}
-          onChange={(event) => {
-            setJumpValue(event.target.value);
-            committedJump.current = "";
-          }}
-          onBlur={(event) => commitJump(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              event.preventDefault();
-              committedJump.current = "";
-              commitJump(event.currentTarget.value);
-            }
-          }}
-        />
-      </label>
+      <input
+        type="text"
+        aria-label="Jump to date/time (Eastern)"
+        enterKeyHint="go"
+        autoComplete="off"
+        placeholder="MM/DD/YY  hh:mm"
+        title="Enter a date, time or both. A clock alone uses the visible Eastern day. Press Enter."
+        className="mw-control mw-date-jump"
+        value={jumpValue}
+        aria-busy={jumping}
+        onChange={(event) => {
+          event.currentTarget.setCustomValidity("");
+          setJumpValue(event.target.value);
+        }}
+        onFocus={(event) => event.currentTarget.select()}
+        onKeyDown={(event) => {
+          if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
+          event.preventDefault();
+          const target = parseMessageJump(event.currentTarget.value, visibleDate);
+          if (!target) {
+            event.currentTarget.setCustomValidity("Enter an Eastern date or time, such as 5/12/26 8:30 AM.");
+            event.currentTarget.reportValidity();
+            event.currentTarget.setCustomValidity("");
+            return;
+          }
+          event.currentTarget.blur();
+          jump(target.day, target.time);
+        }}
+      />
       <Control type="submit">Apply</Control>
       <Control
         onClick={() => {

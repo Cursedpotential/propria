@@ -1,7 +1,4 @@
-/* Approved workspace-system token projection, revision 1.0.1 (2026-11-05, Claude Code · Fable 5.1).
-   Source: docs/design/workspace-system/tokens.css. Values are sampled from the owner-approved
-   reference image (assets/approved-workspace.png) at 1672 × 941. The owner’s 2026-11-12 compact
-   menu ruling (commit 890c06954) updates the sidebar width and navigation height in this projection. */
+/* Workbench 1.1.0 · Owner-approved black, charcoal and teal palette · 2026-12-26. */
 /* Shared font registration lets direct reader routes use the approved typeface. */
 @font-face {
   font-family: "Inter";
@@ -12,37 +9,41 @@
 }
 
 .propria-workspace-v1 {
-  --pw-color-canvas: #0d0e0f;
-  --pw-color-chrome: #101113;
-  --pw-color-surface: #111316;
-  --pw-color-surface-raised: #15181b;
-  --pw-color-surface-tile: #1c1f23;
-  --pw-color-surface-hover: #1b2026;
-  --pw-color-surface-selected: #1a2432;
-  --pw-color-border-subtle: #1e2126;
-  --pw-color-border-control: #697580;
-  --pw-color-text-primary: #f2f3f5;
-  --pw-color-text-secondary: #c3c8ce;
-  --pw-color-text-muted: #9aa1a9;
-  --pw-color-accent: #5aa8f7;
-  --pw-color-accent-hover: #80c1ff;
-  --pw-color-accent-fill: #2f7ff0;
-  --pw-color-on-accent: #07121c;
-  --pw-color-on-accent-fill: #ffffff;
-  --pw-color-positive: #58d7af;
-  --pw-color-attention: #c6a0ff;
-  --pw-color-danger: #ff8793;
+  --pw-color-canvas: #000000;
+  --pw-color-chrome: #101010;
+  --pw-color-surface: #141414;
+  --pw-color-surface-raised: #191919;
+  --pw-color-surface-tile: #27272A;
+  --pw-color-surface-hover: #2A2A2E;
+  --pw-color-surface-selected: #303034;
+  --pw-color-border-subtle: #353539;
+  --pw-color-border-control: #79797F;
+  --pw-color-text-primary: #FAFAFA;
+  --pw-color-text-secondary: #D4D4D7;
+  --pw-color-text-muted: #BABABF;
+  --pw-color-accent: #5CE0CE;
+  --pw-color-accent-hover: #83ECDC;
+  --pw-color-accent-fill: #52DFCC;
+  --pw-color-on-accent: #041113;
+  --pw-color-on-accent-fill: #041113;
+  --pw-color-positive: #86DE9C;
+  --pw-color-attention: #F4BF65;
+  --pw-color-danger: #FF928B;
+  --pw-color-bubble-received: #27272A;
+  --pw-color-bubble-sent: #40464F;
   --pw-font-ui: Inter, "Segoe UI", system-ui, sans-serif;
   --pw-font-mono: ui-monospace, "Cascadia Code", monospace;
   --pw-radius-card: 12px;
   --pw-radius-inset: 10px;
   --pw-radius-control: 8px;
   --pw-radius-thumbnail: 8px;
-  --pw-radius-bubble: 12px;
+  --pw-radius-bubble: 14px;
   --pw-radius-bubble-tail: 4px;
   --pw-radius-pill: 999px;
   --pw-radius-circle: 50%;
-  --pw-shadow-overlay: 0 8px 24px rgb(0 0 0 / 30%);
+  --pw-shadow-overlay: 0 12px 32px rgb(0 0 0 / 55%);
+  --pw-shadow-edge: inset 0 1px 0 rgb(255 255 255 / 6%);
+  --pw-shadow-bubble: inset 0 0 0 1px rgb(255 255 255 / 11%), inset 0 1px 0 rgb(255 255 255 / 7%), 0 2px 6px rgb(0 0 0 / 30%);
   --pw-space-2: 2px;
   --pw-space-4: 4px;
   --pw-space-6: 6px;

@@ -4,17 +4,17 @@ import { useMemo } from "react";
 
 /** Approved token values (docs/design/workspace-system/tokens.css), used only if a custom property cannot be read. */
 const FALLBACK = {
-  accent: "#5AA8F7",
-  onAccent: "#07121C",
-  surface: "#111316",
-  surfaceRaised: "#15181B",
-  surfaceTile: "#1C1F23",
-  surfaceHover: "#1B2026",
-  surfaceSelected: "#1A2432",
-  borderSubtle: "#1E2126",
-  textPrimary: "#F2F3F5",
-  textSecondary: "#C3C8CE",
-  textMuted: "#9AA1A9",
+  accent: "#5CE0CE",
+  onAccent: "#041113",
+  surface: "#141414",
+  surfaceRaised: "#191919",
+  surfaceTile: "#27272A",
+  surfaceHover: "#2A2A2E",
+  surfaceSelected: "#303034",
+  borderSubtle: "#353539",
+  textPrimary: "#FAFAFA",
+  textSecondary: "#D4D4D7",
+  textMuted: "#BABABF",
   fontUi: 'Inter, "Segoe UI", system-ui, sans-serif',
 } as const;
 

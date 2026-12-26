@@ -36,7 +36,8 @@ interface MessageBubbleProps {
 interface MessageBubbleContentProps {
   direction: "in" | "out" | "unknown";
   body: string | null;
-  senderLabel?: string;
+  senderLabel?: ReactNode;
+  sourceLink?: ReactNode;
   highlighted?: boolean;
   wide?: boolean;
   messageId?: string;
@@ -52,6 +53,7 @@ export function MessageBubbleContent({
   direction,
   body,
   senderLabel,
+  sourceLink,
   highlighted,
   wide,
   messageId,
@@ -67,25 +69,26 @@ export function MessageBubbleContent({
       data-message-id={messageId}
     >
       <div className={wide ? "w-[90%]" : "max-w-[90%] sm:max-w-[70%]"}>
-        {senderLabel && <div className="mb-1 ml-2 break-words text-[11px] text-pw-text-muted">{senderLabel}</div>}
         <div
           className={cn(
-            "rounded-pw-control border px-3 py-1.5 shadow-sm",
-            isSent ? "border-pw-accent/40 bg-pw-accent-fill text-pw-on-accent-fill" : "bg-pw-surface",
-            highlighted && "ring-2 ring-offset-1 ring-pw-attention"
+            "rounded-pw-bubble px-4 py-3 text-pw-text-primary shadow-pw-bubble",
+            isSent ? "bg-pw-bubble-sent rounded-tr-pw-bubble-tail" : "bg-pw-bubble-received rounded-tl-pw-bubble-tail",
+            highlighted && "ring-1 ring-pw-accent"
           )}
         >
+          {senderLabel && <div className="mb-1.5 break-words text-sm font-semibold">{senderLabel}</div>}
           {body && (
             <CollapsibleText
               text={body}
               limit={BUBBLE_TEXT_LIMIT}
-              className="whitespace-pre-wrap break-words text-sm leading-5"
-              toggleClassName={isSent ? "text-pw-on-accent-fill underline" : undefined}
+              className="whitespace-pre-wrap break-words text-base leading-6"
+              toggleClassName="text-pw-text-primary underline"
             />
           )}
           {children}
           {footer}
         </div>
+        {sourceLink}
       </div>
     </div>
   );
@@ -124,7 +127,7 @@ export function MessageBubble({
           <div
             className={cn(
               "mt-1 flex items-center gap-1 text-[11px]",
-              isSent ? "text-pw-on-accent-fill/70" : "text-pw-text-muted"
+              "text-pw-text-secondary"
             )}
           >
             <time dateTime={message.sent_at ?? undefined}>{row.timeLabel}</time>

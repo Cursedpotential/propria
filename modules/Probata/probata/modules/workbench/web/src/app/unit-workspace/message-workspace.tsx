@@ -45,6 +45,7 @@ import {
   usPhoneDisplay,
   messageContactLabel,
   messageActorLabel,
+  peerNumber,
   messageChronologicalSort,
   messagePageDelta,
   messageDirection,
@@ -144,12 +145,12 @@ const bubbleEstimate = () => 110;
 function shortDate(date?: string | null) {
   if (!date) return "Timestamp unavailable";
   const value = new Date(date);
-  return Number.isFinite(value.getTime()) ? value.toLocaleDateString() : date;
+  return Number.isFinite(value.getTime()) ? value.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "America/New_York" }) : date;
 }
 function shortTime(date?: string | null) {
   const value = date && new Date(date);
   return value && Number.isFinite(value.getTime())
-    ? value.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+    ? value.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "America/New_York" })
     : "";
 }
 function Stack({ title, detail }: { title?: ReactNode; detail?: ReactNode }) {
@@ -166,7 +167,7 @@ function SourceLinks({ row, raw = true, file = true }: { row: Message; raw?: boo
       {raw &&
         (row.source?.raw_href ? (
           <a className="mw-truncate underline" href={row.source.raw_href} target="_blank" rel="noreferrer">
-            Raw record | {row.source.record || row.id}
+            {row.platform || "Raw record"}
           </a>
         ) : (
           <span className="mw-truncate">Raw link unavailable</span>
@@ -183,7 +184,7 @@ function SourceLinks({ row, raw = true, file = true }: { row: Message; raw?: boo
   );
 }
 function MediaPreview({ part }: { part: Attachment }) {
-  if (!part.href || !part.streamable) return <p>{part.original_name || part.media_id} | unavailable</p>;
+  if (!part.href || !part.streamable) return <p>{part.original_name || "Attachment"} · unavailable</p>;
   return (
     <div className="grid gap-1">
       {part.mime.startsWith("image/") && (
@@ -262,6 +263,7 @@ function MessageGrid({
   positions: ReadonlyMap<string, number>;
   onRangeChange: (start: number, end: number) => void;
   tableId: string;
+  singleRaw?: boolean;
   selected: Selection;
   prefs: Preferences;
   setPrefs: React.Dispatch<React.SetStateAction<Preferences>>;
@@ -1072,6 +1074,7 @@ function ImportReceipts({ onComplete }: { onComplete: () => void }) {
 // The established SBV conversation bubble is the presentation; the workspace
 // owns the same selection, bounded query page, and variable-height virtual rows.
 function SimplifiedMessageList({
+  singleRaw,
   rows,
   tableId,
   selected,
@@ -1087,6 +1090,7 @@ function SimplifiedMessageList({
   React.ComponentProps<typeof MessageGrid>,
   | "rows"
   | "tableId"
+  | "singleRaw"
   | "selected"
   | "inspect"
   | "scope"
@@ -1133,6 +1137,12 @@ function SimplifiedMessageList({
             );
           const identity = rowKey(tableId, row.id);
           const direction = messageDirection(row.direction);
+          const actor = messageActorLabel(row);
+          const number = peerNumber(row);
+          const peer = contactLabel(row.annotation?.display_name, row.annotation?.contact_name, row.contact_name);
+          const name = direction === "unknown" || row.holder_direction_uncertain ? actor : peer || actor;
+          const platform = row.platform || row.kind || "Source";
+          const raw = row.source?.raw_href;
           return (
             <article
               key={item.index}
@@ -1149,7 +1159,23 @@ function SimplifiedMessageList({
               <MessageBubbleContent
                 direction={direction === "outgoing" ? "out" : direction === "incoming" ? "in" : "unknown"}
                 body={row.body ?? null}
-                senderLabel={messageActorLabel(row)}
+                senderLabel={singleRaw && direction !== "unknown" ? undefined : (
+                  <span className="mw-peer" title={actor}>
+                    {name}
+                    {number && <small>{number}</small>}
+                  </span>
+                )}
+                sourceLink={
+                  <div className="mw-platform">
+                    {raw ? (
+                      <a href={raw} target="_blank" rel="noreferrer" aria-label={`View original ${platform} record`}>
+                        {platform}
+                      </a>
+                    ) : (
+                      <span>{platform}</span>
+                    )}
+                  </div>
+                }
                 highlighted={selected.has(identity)}
                 messageId={row.id}
                 wide={row.attachments?.some((part) => part.mime.startsWith("audio/"))}
@@ -1160,7 +1186,7 @@ function SimplifiedMessageList({
                     </time>
                     <label className="mw-controls">
                       <Checkbox
-                        aria-label={`Select message ${row.id}`}
+                        aria-label={`Select message ${item.index + 1} from ${actor}`}
                         checked={selected.has(identity)}
                         onCheckedChange={(checked) =>
                           selectionStore.setState((old) => selectRows(old, tableId, [row.id], checked === true))
@@ -1169,11 +1195,13 @@ function SimplifiedMessageList({
                       Select
                     </label>
                     <button type="button" className="underline" onClick={() => inspect(row)}>
-                      Details
+                      {row.annotation?.notes ? "Edit note" : "Details"}
                     </button>
                   </div>
                 }
               >
+                {row.annotation?.case_relevant && <span className="mw-relevant">Relevant</span>}
+                {row.annotation?.notes && <p className="mw-note">Note · {row.annotation.notes}</p>}
                 {row.attachments?.map((part) => (
                   <MediaPreview key={part.media_id} part={part} />
                 ))}
@@ -1415,6 +1443,11 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
     [offsets, otherOffsets, first.data, windows.data]
   );
   const rows = sparse.rows;
+  const visibleRow = rows.find((row) => sparse.positions.get(row.id) === range.start) ?? rows[0];
+  const activeThread = isRaw && threadScope ? threads.find((item) => item.address === threadScope) : undefined;
+  const rawHeading = activeThread && contactLabel(activeThread.contact_name, visibleRow?.contact_name);
+  const rawNumber = activeThread && ((visibleRow && peerNumber(visibleRow)) ||
+    formatContactDisplay(contactLabel(activeThread.address), phonePlatform(current?.id, current?.label)));
   const page = {
     isFetching: first.isFetching || windows.isFetching,
     isLoading: first.isLoading,
@@ -1689,6 +1722,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
         address={threadScope || undefined}
         jump={(day, time) => void jumpToDate(day, time)}
         jumping={jumping}
+        visibleDate={visibleRow?.date}
       />
       {jumpNotice && (
         <div role="status" className="mw-status">
@@ -1825,6 +1859,12 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
           </>
         )}
         <div className="mw-main">
+          {activeThread && (
+            <header className="mw-thread-heading">
+              <strong>{rawHeading || rawNumber || "Conversation"}</strong>
+              {rawHeading && rawNumber && rawHeading !== rawNumber && <span>{rawNumber}</span>}
+            </header>
+          )}
           {tables.isError && (
             <div role="alert" className="mw-status">
               {tables.error.message} <Control onClick={() => void tables.refetch()}>Retry</Control>
@@ -1852,6 +1892,7 @@ export function MessageWorkspace({ aiHostRef, onAiScopeChange }: MessageWorkspac
           ) : null}
           <ReactiveGrid
             key={scope}
+            singleRaw={!!activeThread}
             rows={rows}
             tableId={current?.id || ""}
             selected={selected}

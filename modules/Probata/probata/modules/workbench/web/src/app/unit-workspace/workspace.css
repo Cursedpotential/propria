@@ -636,6 +636,7 @@ a.pw-brand {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .pw-card {
+  box-shadow: var(--pw-shadow-edge);
   display: flex;
   flex-direction: column;
   min-width: 0;
@@ -1470,11 +1471,12 @@ a.pw-brand {
 }
 .pw-bubble p {
   margin: 0;
+  box-shadow: var(--pw-shadow-bubble);
   padding: 8px 12px;
   border-radius: var(--pw-radius-bubble);
   border-bottom-left-radius: var(--pw-radius-bubble-tail);
   color: var(--pw-color-text-primary);
-  background: var(--pw-color-surface-tile);
+  background: var(--pw-color-bubble-received);
   font-size: var(--pw-type-dense-size);
   line-height: var(--pw-type-dense-line);
   overflow-wrap: anywhere;
@@ -1482,8 +1484,8 @@ a.pw-brand {
 .pw-bubble--out p {
   border-bottom-left-radius: var(--pw-radius-bubble);
   border-bottom-right-radius: var(--pw-radius-bubble-tail);
-  color: var(--pw-color-on-accent-fill);
-  background: var(--pw-color-accent-fill);
+  color: var(--pw-color-text-primary);
+  background: var(--pw-color-bubble-sent);
 }
 .pw-bubble span {
   color: var(--pw-color-text-muted);
