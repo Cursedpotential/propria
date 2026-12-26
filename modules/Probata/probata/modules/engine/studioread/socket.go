@@ -28,9 +28,13 @@ const (
 	staleSocketTimeout    = time.Second
 )
 
-// WholeChatCommand is the only write operation on the private worker pipe.
-// It accepts a pinned owner selection, never an arbitrary tool or workflow name.
+// WholeChatCommand accepts a pinned owner selection on the private worker pipe,
+// never an arbitrary tool or workflow name.
 type WholeChatCommand func(context.Context, json.RawMessage) (any, error)
+
+// PackageTaskCommand starts an already validated package task on the existing
+// worker. Only the authenticated Platform API membership-reader path calls it.
+type PackageTaskCommand func(context.Context, json.RawMessage) (any, error)
 
 type socketRequest struct {
 	Task      json.RawMessage `json:"task,omitempty"`
@@ -52,7 +56,7 @@ type socketResponse struct {
 
 // StartSocket binds the provisioned private socket. The returned channel closes
 // after the listener and all its connections stop, with an error if serving fails.
-func StartSocket(ctx context.Context, path string, listing *Listing, startChat WholeChatCommand) (<-chan error, error) {
+func StartSocket(ctx context.Context, path string, listing *Listing, startChat WholeChatCommand, startPackage PackageTaskCommand) (<-chan error, error) {
 	if runtime.GOOS != "linux" {
 		return nil, errors.New("Studio socket listener requires Linux")
 	}
@@ -82,7 +86,7 @@ func StartSocket(ctx context.Context, path string, listing *Listing, startChat W
 		defer close(done)
 		defer unlock()
 		defer removeOwnedSocket(path, socketInfo)
-		if err := serveSocket(ctx, listener, listing, startChat); err != nil {
+		if err := serveSocket(ctx, listener, listing, startChat, startPackage); err != nil {
 			done <- err
 		}
 	}()
@@ -157,7 +161,7 @@ func removeOwnedSocket(path string, bound os.FileInfo) {
 	}
 }
 
-func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listing, startChat WholeChatCommand) error {
+func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listing, startChat WholeChatCommand, startPackage PackageTaskCommand) error {
 	ctx, cancel := context.WithCancel(ctx)
 	stop := context.AfterFunc(ctx, func() { listener.Close() })
 	slots := make(chan struct{}, maxSocketRequests)
@@ -184,12 +188,12 @@ func serveSocket(ctx context.Context, listener *net.UnixListener, listing *Listi
 		}
 		requests.Go(func() {
 			defer func() { <-slots }()
-			handleSocketRequest(ctx, connection, listing, startChat)
+			handleSocketRequest(ctx, connection, listing, startChat, startPackage)
 		})
 	}
 }
 
-func handleSocketRequest(ctx context.Context, connection *net.UnixConn, listing *Listing, startChat WholeChatCommand) {
+func handleSocketRequest(ctx context.Context, connection *net.UnixConn, listing *Listing, startChat WholeChatCommand, startPackage PackageTaskCommand) {
 	defer connection.Close()
 	stop := context.AfterFunc(ctx, func() { connection.Close() })
 	defer stop()
@@ -212,6 +216,14 @@ func handleSocketRequest(ctx context.Context, connection *net.UnixConn, listing 
 		if err != nil {
 			slog.Error("start whole chat", "error_type", fmt.Sprintf("%T", err))
 			response.Error = &socketError{503, "chat_unavailable", "Chat agent could not start the extraction"}
+		}
+	case request.Operation == "start_package_task" && startPackage != nil && len(line) <= maxSocketRequestBytes:
+		queryCtx, cancel := context.WithTimeout(ctx, socketQueryTimeout)
+		response.Data, err = startPackage(queryCtx, request.Task)
+		cancel()
+		if err != nil {
+			slog.Error("start package task", "error_type", fmt.Sprintf("%T", err))
+			response.Error = &socketError{503, "package_task_unavailable", "Go package agent could not submit the validated task"}
 		}
 	case request.Operation != "list_containers" || len(line) > maxSocketRequestBytes:
 		response.Error = &socketError{400, "bad_request", "unsupported Studio socket operation"}

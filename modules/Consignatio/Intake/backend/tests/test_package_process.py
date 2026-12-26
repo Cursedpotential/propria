@@ -96,8 +96,13 @@ async def rig(tmp_path, monkeypatch):
     async def temporal_client():
         return state.temporal
 
+    async def submit_package_task(task):
+        state.temporal.started.append(task)
+        return package_process.workflow_id(task["package_id"], task["request_key"])
+
     monkeypatch.setattr(package_process, "read_unit_payload", read_unit_payload)
     monkeypatch.setattr(package_process, "temporal_client", temporal_client)
+    monkeypatch.setattr(package_process, "submit_package_task", submit_package_task)
     app = FastAPI()
     app.include_router(package_process.router)
 
@@ -188,26 +193,18 @@ async def test_a_mode_query_from_an_older_client_is_ignored(rig):
 
 
 @pytest.mark.asyncio
-async def test_start_dispatches_one_workflow_with_the_exact_payload(rig):
+async def test_start_dispatches_one_validated_go_task_with_the_exact_payload(rig):
     client, state = rig
     response = await client.post(START, json={"request_key": "run-1"}, headers=HEADERS)
     assert response.status_code == 202
-    workflow_id = response.json()["workflow_id"]
     assert response.json() == {"workflow_id": package_process.workflow_id("pkg-1", "run-1")}
-    name, payload, kwargs = state.temporal.started[0]
-    assert name == "PackageProcessWorkflow" and kwargs["id"] == workflow_id
-    assert kwargs["task_queue"] == "proffer-desktop-v1"
-    assert "execution_timeout" not in kwargs
-    # Subject and matter are the verified identity's (task gates); the payload is the route's today
-    # (no mode field since dev mode was removed; created works versioned).
-    assert payload == {
+    # Identity comes from the verified caller. Parsing and task queues belong to the Go worker.
+    assert state.temporal.started == [{
         "subject": "owner",
         "matter_id": "m1",
         "request_key": "run-1",
         "package_id": "pkg-1",
-        "activity_task_queue": "proffer-desktop-v1",
-        "context_products_version": "retained-context-products/v1",
-    }
+    }]
 
 
 @pytest.mark.asyncio
@@ -308,3 +305,63 @@ def test_the_duckdb_extract_route_is_internal_and_its_formats_match_the_deployed
     if templates.exists():
         names = set(json.loads(templates.read_text()))
         assert set(duckdb_api.ELTSelection.model_fields["format"].annotation.__args__) == names
+
+
+@pytest.mark.asyncio
+async def test_studio_package_uses_existing_configured_vault_queue(rig, monkeypatch):
+    client, state = rig
+
+    async def studio_listing(package_id, request):
+        assert package_id == "pkg_fixture"
+        return {"members": [{"vault_member": {"id": "member"}}]}
+
+    monkeypatch.setattr(package_process, "studio_listing", studio_listing)
+    monkeypatch.delenv("PROPRIA_VAULT_WORKER_QUEUE", raising=False)
+    path = "/context/packages/pkg_fixture/process"
+    assert (await client.post(path, json={"request_key": "k"}, headers=HEADERS)).status_code == 503
+    assert state.temporal.started == []
+    monkeypatch.setenv("PROPRIA_VAULT_WORKER_QUEUE", "fixture-vault")
+    response = await client.post(path, json={"request_key": "k"}, headers=HEADERS)
+    assert response.status_code == 202
+    assert state.temporal.started == [{
+        "subject": "owner", "matter_id": "m1", "request_key": "k",
+        "package_id": "pkg_fixture", "vault_activity_task_queue": "fixture-vault",
+    }]
+
+
+@pytest.mark.asyncio
+async def test_package_socket_validates_the_confirmed_workflow(monkeypatch):
+    task = {"package_id": "pkg_fixture", "request_key": "retry", "subject": "owner", "matter_id": "scope"}
+    expected = package_process.workflow_id("pkg_fixture", "retry")
+    response = {"data": {"workflow_id": expected, "run_id": "run"}}
+    sent = []
+
+    class Writer:
+        def write(self, raw):
+            sent.append(json.loads(raw))
+
+        async def drain(self):
+            pass
+
+        def close(self):
+            pass
+
+        async def wait_closed(self):
+            pass
+
+    class Reader:
+        async def readline(self):
+            return json.dumps(response).encode() + b"\n"
+
+    async def connect(path):
+        assert path == "/fixture/socket"
+        return Reader(), Writer()
+
+    monkeypatch.setenv("PROPRIA_STUDIO_SOCKET_PATH", "/fixture/socket")
+    monkeypatch.setattr(package_process.asyncio, "open_unix_connection", connect)
+    assert await package_process.submit_package_task(task) == expected
+    assert sent == [{"operation": "start_package_task", "task": task}]
+    response["data"]["workflow_id"] = "wrong"
+    with pytest.raises(HTTPException) as error:
+        await package_process.submit_package_task(task)
+    assert error.value.status_code == 503

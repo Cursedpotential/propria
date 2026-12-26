@@ -8,6 +8,8 @@ or template (the Go orchestrator picks every one), and never gates on admission 
 
 from __future__ import annotations
 
+import asyncio
+import json
 import os
 from contextlib import suppress
 from pathlib import PurePosixPath
@@ -492,6 +494,38 @@ async def count_pollers(client) -> int | None:
         return None
 
 
+async def submit_package_task(task: dict) -> str:
+    """Submit an authenticated, membership-validated task to the Go worker.
+
+    The private socket uses the existing worker deployment and returns the
+    durable package workflow identity. Repeating the same request key joins
+    that workflow; the client need not stay connected for processing or review.
+    """
+    path = os.environ.get("PROPRIA_STUDIO_SOCKET_PATH")
+    if not path:
+        raise HTTPException(503, "The Go worker connection is unavailable")
+    request = json.dumps({"operation": "start_package_task", "task": task},
+                         ensure_ascii=False, separators=(",", ":")).encode() + b"\n"
+    try:
+        async with asyncio.timeout(15):
+            reader, writer = await asyncio.open_unix_connection(path)
+            try:
+                writer.write(request)
+                await writer.drain()
+                reply = json.loads(await reader.readline())
+            finally:
+                writer.close()
+                with suppress(OSError):
+                    await writer.wait_closed()
+    except (OSError, TimeoutError, ValueError):
+        raise HTTPException(503, "Could not reach the Go package agent. Retry the same request key.") from None
+    result = reply.get("data") if isinstance(reply, dict) else None
+    expected = workflow_id(task["package_id"], task["request_key"])
+    if not isinstance(result, dict) or result.get("workflow_id") != expected or not result.get("run_id"):
+        raise HTTPException(503, "The Go package agent did not confirm the task. Retry the same request key.")
+    return expected
+
+
 @router.post("/{package_id}/process", status_code=202)
 async def start_processing(
     request: Request,
@@ -512,9 +546,6 @@ async def start_processing(
     approved case identity, never X-Propria-* headers (401 on the tailnet-open ``/context`` path).
     Starting commits nothing: the run's output stays a draft until Matt's commit decision.
     """
-    from temporalio.common import WorkflowIDConflictPolicy, WorkflowIDReusePolicy
-    from temporalio.exceptions import WorkflowAlreadyStartedError
-
     subject, matter = who
     # Verify a Studio package's committed home before starting any Temporal processing.
     try:
@@ -533,31 +564,18 @@ async def start_processing(
                 raise HTTPException(404, "Intake catalog has no published container")
         if not members_of(unit) and not (container_of(unit) and declared_member_count(unit)):
             raise HTTPException(422, "Package has no received members to process")
-    client = await temporal_client()
-    wf_id = workflow_id(package_id, command.request_key)
-    payload = {
+    task = {
         "subject": subject,
         "matter_id": matter,
         "request_key": command.request_key,
         "package_id": package_id,
-        "activity_task_queue": os.environ["TEMPORAL_TASK_QUEUE"],
-        "context_products_version": "retained-context-products/v1",
     }
     if listing is not None and any(member.get("vault_member") for member in listing["members"]):
         queue = os.environ.get("PROPRIA_VAULT_WORKER_QUEUE", "").strip()
         if not queue:
             raise HTTPException(503, "Cell file worker is not configured for Messenger processing")
-        payload["vault_activity_task_queue"] = queue
-    with suppress(WorkflowAlreadyStartedError):
-        # No execution timeout: members stream files of any size.
-        await client.start_workflow(
-            WORKFLOW_NAME,
-            payload,
-            id=wf_id,
-            task_queue=os.environ["PROPRIA_WORKSPACE_WORKFLOW_QUEUE"],
-            id_conflict_policy=WorkflowIDConflictPolicy.USE_EXISTING,
-            id_reuse_policy=WorkflowIDReusePolicy.ALLOW_DUPLICATE_FAILED_ONLY,
-        )
+        task["vault_activity_task_queue"] = queue
+    wf_id = await submit_package_task(task)
     return JSONResponse({"workflow_id": wf_id}, status_code=202)
 
 

@@ -209,20 +209,8 @@ func (t *Tools) startPackage() Tool {
 			if strings.TrimSpace(in.PackageID) == "" || strings.TrimSpace(in.RequestKey) == "" || len(in.PackageID) > 512 || len(in.RequestKey) > 512 {
 				return nil, errors.New("package_id and request_key (each 1-512 characters) are required")
 			}
-			workflowID, err := PackageWorkflowID(in.PackageID, in.RequestKey)
-			if err != nil {
-				return nil, err
-			}
-			run, err := t.Temporal.ExecuteWorkflow(ctx, client.StartWorkflowOptions{
-				ID:                       workflowID,
-				TaskQueue:                t.Settings.TaskQueue,
-				WorkflowIDConflictPolicy: enums.WORKFLOW_ID_CONFLICT_POLICY_USE_EXISTING,
-				WorkflowIDReusePolicy:    enums.WORKFLOW_ID_REUSE_POLICY_ALLOW_DUPLICATE_FAILED_ONLY,
-			}, packageprocess.PackageProcessWorkflowName, packageRequest(in.PackageID, in.RequestKey, t.Settings.Subject, t.Settings.MatterID, t.Settings.TaskQueue))
-			if err != nil {
-				return nil, fmt.Errorf("start refused: %w", err)
-			}
-			return map[string]string{"workflow_id": run.GetID(), "run_id": run.GetRunID()}, nil
+			return startPackageWorkflow(ctx, t.Temporal, t.Settings.TaskQueue,
+				packageRequest(in.PackageID, in.RequestKey, t.Settings.Subject, t.Settings.MatterID, t.Settings.TaskQueue))
 		},
 	}
 }

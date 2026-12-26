@@ -684,7 +684,10 @@ func Run(ctx context.Context, cfg Config) error {
 		}
 		studioCtx, cancelStudio := context.WithCancel(ctx)
 		chatTools := agent.Tools{Temporal: temporalClient, Settings: agent.Settings{TaskQueue: cfg.TemporalTaskQueue}}
-		studioDone, err = studioread.StartSocket(studioCtx, path, listing, chatTools.StartWholeChat)
+		packageTasks := agent.PackageTaskStarter{
+			Temporal: temporalClient, WorkflowQueue: workspaceQueue, ActivityQueue: cfg.TemporalTaskQueue,
+		}
+		studioDone, err = studioread.StartSocket(studioCtx, path, listing, chatTools.StartWholeChat, packageTasks.Start)
 		if err != nil {
 			cancelStudio()
 			return fmt.Errorf("proffer worker: start %s: %w", studioread.SocketPathEnv, err)
