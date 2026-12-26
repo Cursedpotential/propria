@@ -2,6 +2,7 @@
 import hashlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -31,6 +32,15 @@ class PreviewTest(unittest.TestCase):
             rows=[json.loads(x) for x in out.getvalue().splitlines()[:-1]]
             self.assertEqual(len(rows),3)
             self.assertEqual(stats["candidate_identities"],2)
+            variants = [r for r in rows if r["native_id"] == "syntheticNative01"]
+            self.assertEqual(len({r["candidate_id"] for r in variants}), 1)
+            self.assertEqual(len({r["snapshot_observation_id"] for r in variants}), 2)
+            # Repeated rows are one observation; unchanged replay preserves every variant key.
+            self.assertEqual(len({r["snapshot_observation_id"] for r in rows}), len(rows))
+            self.assertTrue(all(re.fullmatch(r"[a-f0-9]{64}", r["snapshot_observation_id"]) for r in rows))
+            replay = io.StringIO()
+            preview(manifest, base, mapping, accounts=["scope-a"], output=replay)
+            self.assertEqual(out.getvalue(), replay.getvalue())
             self.assertEqual(stats["repeated_rows"],1)
             self.assertEqual(stats["conflicting_identities"],1)
             self.assertEqual(stats["unknown_account_identities"],1)

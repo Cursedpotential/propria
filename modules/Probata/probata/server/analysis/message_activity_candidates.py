@@ -4,6 +4,7 @@ This stage consumes the existing message-mentions/v1 receipt. Lexical hints
 recover narrow explicit action cues missed by that model. They do not infer
 occurrence, identity, motive, relationships, or resolve relative timestamps.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -88,8 +89,11 @@ def _verify(row: dict, receipt: dict, schema: dict) -> str:
 
 def _hints(body: str, mentions: list[dict], role: str, pattern: re.Pattern) -> list[dict]:
     # Prefer the full explicit whereabouts cue to the shorter lexical action.
-    hints = ([{**_span(body, h.start(), h.end()), "basis": "lexical_hint"}
-              for h in LOCATION_HINT.finditer(body)] if role == "activity_trigger" else [])
+    hints = (
+        [{**_span(body, h.start(), h.end()), "basis": "lexical_hint"} for h in LOCATION_HINT.finditer(body)]
+        if role == "activity_trigger"
+        else []
+    )
     for h in pattern.finditer(body):
         candidate = {**_span(body, h.start(), h.end()), "basis": "lexical_hint"}
         if not any(_overlaps(candidate, prior) for prior in hints):
@@ -122,14 +126,16 @@ def _status(context: str, action: str, question: bool) -> tuple[str, str]:
     if re.search(r"\bplease\b", ctx):
         return "requested", "explicit request"
     negation = r"\b(?:not|never|no longer)\b|n't\b"
-    prefix = ctx[:ctx.find(act)] if act in ctx else ""
+    prefix = ctx[: ctx.find(act)] if act in ctx else ""
     if re.search(negation, ctx):
         if re.search(negation, act) or re.search(r"(?:not|never|n't|no longer)\s*$", prefix):
             return "denied", "direct negative action cue; review scope"
         return "unclear", "negation scope not resolved"
     if re.search(r"\b(?:maybe|might|could|perhaps)\b", ctx):
         return "proposed", "explicit possibility"
-    if re.search(r"\b(?:will|plan\s+to|going\s+to|have\s+to|got\s+to|need\s+to)\b|\b(?:i|we|you|he|she|they)'ll\b", ctx):
+    if re.search(
+        r"\b(?:will|plan\s+to|going\s+to|have\s+to|got\s+to|need\s+to)\b|\b(?:i|we|you|he|she|they)'ll\b", ctx
+    ):
         return "planned", "explicit future or obligation"
     if re.search(r"\brescheduled\b", act):
         return "rescheduled", "explicit past reschedule cue"
@@ -137,22 +143,32 @@ def _status(context: str, action: str, question: bool) -> tuple[str, str]:
         return "cancelled", "explicit past cancellation cue"
     if re.search(r"\b(?:scheduled|appointment|shift)\b", ctx):
         return "scheduled", "explicit schedule cue"
-    if re.search(r"\b(?:left|went|got out|arrived|stopped|picked|met|drove|worked|called|stayed|closed|visited|dropped)\b|\b(?:was|were)\s+(?:at|in)\b", act):
+    if re.search(
+        r"\b(?:left|went|got out|arrived|stopped|picked|met|drove|worked|called|stayed|closed|visited|dropped)\b|\b(?:was|were)\s+(?:at|in)\b",
+        act,
+    ):
         return "reported", "explicit past-tense action cue"
-    if re.search(r"\b(?:am|is|are|i'm|we're|you're|they're|he's|she's)\b", ctx) and re.search(r"\b(?:working|going|leaving|driving|staying|heading|at|in)\b|\bon\s+\w+\s+way\b", act):
+    if re.search(r"\b(?:am|is|are|i'm|we're|you're|they're|he's|she's)\b", ctx) and re.search(
+        r"\b(?:working|going|leaving|driving|staying|heading|at|in)\b|\bon\s+\w+\s+way\b", act
+    ):
         return "ongoing", "explicit present-progress cue"
     return "unclear", "no reliable status cue"
 
 
-def _roles(body: str, mentions: list[dict], times: list[dict], start: int,
-           end: int, action: dict) -> list[dict]:
+def _roles(body: str, mentions: list[dict], times: list[dict], start: int, end: int, action: dict) -> list[dict]:
     roles = []
     subject = SUBJECT.match(body[start:end])
     if subject and start + subject.end() <= action["cp_start"]:
-        between = body[start + subject.end():action["cp_start"]].lower().replace("’", "'")
-        if re.fullmatch(r"(?:\s|(?:'ll|'m|'re|am|is|are|was|were|will|have|had|to|did|can|could|might|just|now)\b)*", between):
+        between = body[start + subject.end() : action["cp_start"]].lower().replace("’", "'")
+        if re.fullmatch(
+            r"(?:\s|(?:'ll|'m|'re|am|is|are|was|were|will|have|had|to|did|can|could|might|just|now)\b)*", between
+        ):
             roles.append({"role": "actor", **_span(body, start + subject.start(1), start + subject.end(1))})
-    if subject and start + subject.start(1) == action["cp_start"] and re.match(r"(?i)^(?:I|we|you|they|he|she)['’](?:m|re|s)\b", action["exact_text"]):
+    if (
+        subject
+        and start + subject.start(1) == action["cp_start"]
+        and re.match(r"(?i)^(?:I|we|you|they|he|she)['’](?:m|re|s)\b", action["exact_text"])
+    ):
         roles.append({"role": "actor", **_span(body, start + subject.start(1), start + subject.end(1))})
     for mention in mentions:
         a, b = mention["cp_start"], mention["cp_end"]
@@ -171,12 +187,14 @@ def _roles(body: str, mentions: list[dict], times: list[dict], start: int,
         roles.append({"role": role, **_span(body, a, b)})
     for hit in LOCATION_HINT.finditer(body, start, end):
         a, b = hit.span("place")
-        if any(r["role"] in {"place","origin","location","destination"} and
-               _overlaps(r, _span(body,a,b)) for r in roles):
+        if any(
+            r["role"] in {"place", "origin", "location", "destination"} and _overlaps(r, _span(body, a, b))
+            for r in roles
+        ):
             continue
         cue = hit.group("cue").lower()
         role = "location" if re.search(r"\b(?:at|in)\s*$", cue) else "destination"
-        roles.append({"role": role, **_span(body,a,b)})
+        roles.append({"role": role, **_span(body, a, b)})
     for time in times:
         a, b = time["cp_start"], time["cp_end"]
         if start <= a < b <= end:
@@ -192,8 +210,7 @@ def extract_activity_candidates(row: dict, receipt: dict, schema: dict) -> list[
     times = _hints(body, mentions, "time", TIME_HINT)
     candidates = []
     for sentence in SENTENCE.finditer(body):
-        sentence_actions = [action for action in actions
-                            if sentence.start() <= action["cp_start"] < sentence.end()]
+        sentence_actions = [action for action in actions if sentence.start() <= action["cp_start"] < sentence.end()]
         for i, action in enumerate(sentence_actions):
             # The model can span punctuation. Do not manufacture a cross-
             # sentence context or discard an action just for its boundary.
@@ -202,30 +219,32 @@ def extract_activity_candidates(row: dict, receipt: dict, schema: dict) -> list[
             if i:
                 prior = sentence_actions[i - 1]
                 low = prior["cp_end"]
-                links = list(CONNECTOR.finditer(body[low:action["cp_start"]]))
+                links = list(CONNECTOR.finditer(body[low : action["cp_start"]]))
                 if links:
                     low += links[-1].end()
             if i + 1 < len(sentence_actions):
                 following = sentence_actions[i + 1]
                 high = following["cp_start"]
-                links = list(CONNECTOR.finditer(body[action["cp_end"]:high]))
+                links = list(CONNECTOR.finditer(body[action["cp_end"] : high]))
                 if links:
                     high = action["cp_end"] + links[0].start()
             low = min(low, action["cp_start"])
             high = max(high, action["cp_end"])
             context = body[low:high]
             status, reason = _status(context, action["exact_text"], sentence.group().endswith("?"))
-            candidates.append({
-                "action": action["exact_text"],
-                "status": status,
-                "status_basis": reason,
-                "anchor": {k: v for k, v in action.items() if k != "basis"},
-                "candidate_basis": action["basis"],
-                "context": _span(body, low, high),
-                "roles": _roles(body, mentions, times, low, high, action),
-                "review_state": "candidate",
-                "occurrence_resolved": False,
-            })
+            candidates.append(
+                {
+                    "action": action["exact_text"],
+                    "status": status,
+                    "status_basis": reason,
+                    "anchor": {k: v for k, v in action.items() if k != "basis"},
+                    "candidate_basis": action["basis"],
+                    "context": _span(body, low, high),
+                    "roles": _roles(body, mentions, times, low, high, action),
+                    "review_state": "candidate",
+                    "occurrence_resolved": False,
+                }
+            )
     if len(candidates) != len(actions):
         raise ValueError("An activity trigger did not map to a source context")
     return candidates
@@ -240,7 +259,9 @@ def _time(value: str) -> tuple[datetime, str]:
     return result, tail.ljust(3, "0")
 
 
-def assemble_review(rows: list[dict], receipts: list[dict], schema: dict, *, failures: list[dict] | None = None) -> dict:
+def assemble_review(
+    rows: list[dict], receipts: list[dict], schema: dict, *, failures: list[dict] | None = None
+) -> dict:
     """Assemble the bounded human-only review, recording empty source results.
 
     Sort by statement time, never by inferred event time. An exact version pin
@@ -258,11 +279,13 @@ def assemble_review(rows: list[dict], receipts: list[dict], schema: dict, *, fai
     for row in sorted(rows, key=lambda item: (_time(item["date"]), item["id"])):
         receipt = by_id[row["id"]]
         events = extract_activity_candidates(row, receipt, schema)
-        records.append({
-            "mention_receipt": receipt,
-            "events": events,
-            "outcome": "candidates" if events or receipt["mentions"] else "empty",
-        })
+        records.append(
+            {
+                "mention_receipt": receipt,
+                "events": events,
+                "outcome": "candidates" if events or receipt["mentions"] else "empty",
+            }
+        )
     return {
         "recipe": RECIPE,
         "source_kind": "human_messaging",
@@ -281,28 +304,42 @@ def assemble_review(rows: list[dict], receipts: list[dict], schema: dict, *, fai
     }
 
 
-def run_local_review(rows: list[dict], *, source_failures: list[dict], extractor: Any,
-                     mention_schema: dict, model: str, revision: str, threshold: float) -> dict:
+def run_local_review(
+    rows: list[dict],
+    *,
+    source_failures: list[dict],
+    extractor: Any,
+    mention_schema: dict,
+    model: str,
+    revision: str,
+    threshold: float,
+) -> dict:
     """Run each selected turn independently; retain every empty and failed attempt."""
     successes, receipts = [], []
     failures = list(source_failures)
     for row in rows:
         try:
-            receipt, = extract_message_mentions(
-                [row], extractor=extractor, schema=mention_schema, model=model,
-                revision=revision, threshold=threshold,
+            (receipt,) = extract_message_mentions(
+                [row],
+                extractor=extractor,
+                schema=mention_schema,
+                model=model,
+                revision=revision,
+                threshold=threshold,
             )
             # Validate the entire source-local assembly before retaining the row.
             extract_activity_candidates(row, receipt, mention_schema)
             _time(row["date"])
         except Exception:
             # Do not print provider/model exceptions containing source text.
-            failures.append({
-                "message_id": row["id"],
-                "source": row["source"],
-                "body_sha256": hashlib.sha256(row["body"].encode("utf-8")).hexdigest(),
-                "reason": "local_candidate_failed",
-            })
+            failures.append(
+                {
+                    "message_id": row["id"],
+                    "source": row["source"],
+                    "body_sha256": hashlib.sha256(row["body"].encode("utf-8")).hexdigest(),
+                    "reason": "local_candidate_failed",
+                }
+            )
             continue
         successes.append(row)
         receipts.append(receipt)
@@ -318,7 +355,9 @@ def main() -> None:
     parser.add_argument("--revision")
     parser.add_argument("--threshold", type=float)
     args = parser.parse_args()
-    if args.local_model and (not args.revision or args.threshold is None or not math.isfinite(args.threshold) or not 0 <= args.threshold <= 1):
+    if args.local_model and (
+        not args.revision or args.threshold is None or not math.isfinite(args.threshold) or not 0 <= args.threshold <= 1
+    ):
         parser.error("A local model requires explicit revision and threshold")
     if not args.local_model and (args.revision is not None or args.threshold is not None):
         parser.error("Model settings require --local-model")
@@ -329,13 +368,18 @@ def main() -> None:
         value = json.loads(line)
         if extractor is not None:
             result = run_local_review(
-                value["rows"], source_failures=value.get("source_failures", []),
-                extractor=extractor, mention_schema=mention_schema, model=args.local_model,
-                revision=args.revision, threshold=args.threshold,
+                value["rows"],
+                source_failures=value.get("source_failures", []),
+                extractor=extractor,
+                mention_schema=mention_schema,
+                model=args.local_model,
+                revision=args.revision,
+                threshold=args.threshold,
             )
         else:
-            result = assemble_review(value["rows"], value["mention_receipts"], mention_schema,
-                                     failures=value.get("source_failures", []))
+            result = assemble_review(
+                value["rows"], value["mention_receipts"], mention_schema, failures=value.get("source_failures", [])
+            )
         review_validator.validate(result)
         print(json.dumps(result, ensure_ascii=True, allow_nan=False), flush=True)
 

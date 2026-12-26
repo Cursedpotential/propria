@@ -180,9 +180,15 @@ def preview(manifest_path, directory, mapping_path, *, receipts_path=None, accou
             identities, groups = spool.execute("SELECT count(DISTINCT id),count(*) FROM candidates").fetchone()
             unknown = spool.execute("SELECT count(DISTINCT id) FROM candidates WHERE json_extract(data, '$.source_account') IS NULL").fetchone()[0]
             conflicts = spool.execute("SELECT count(*) FROM (SELECT id FROM candidates GROUP BY id HAVING count(*)>1)").fetchone()[0]
-            for data, first, last, n, variants in spool.execute(
-                "SELECT data,first_source,last_source,n,count(*) OVER(PARTITION BY id) FROM candidates ORDER BY id,fingerprint"):
+            for fingerprint, data, first, last, n, variants in spool.execute(
+                "SELECT fingerprint,data,first_source,last_source,n,count(*) OVER(PARTITION BY id) "
+                "FROM candidates ORDER BY id,fingerprint"):
                 row = json.loads(data)
+                # A candidate groups variants; the immutable snapshot observation gives each
+                # variant its own replay-stable key without inventing a provider revision.
+                row["snapshot_observation_id"] = digest([
+                    "drive-triage-snapshot-observation-v1", sha, row["candidate_id"], fingerprint,
+                ])
                 row["source_ref"] = {"manifest_sha256": sha, "source_spreadsheet_id": manifest["source_spreadsheet_id"],
                                      "first": json.loads(first), "last": json.loads(last), "observations": n}
                 row["conflicting_metadata"] = variants > 1
