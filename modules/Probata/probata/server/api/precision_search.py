@@ -187,7 +187,8 @@ async def _stage1_candidates(request: Request, body: PrecisionSearchRequest, rul
     terms = list(keywords)
     hints = [*rule.get("aliases", []), *hints]
     if rule.get("surface_hints"):
-        hints.extend(x.strip() for x in rule["surface_hints"].split(",") if x.strip())
+        # Native ontology seeds use semicolons; saved legacy rules use commas.
+        hints.extend(x.strip() for x in re.split(r"[;,]", rule["surface_hints"]) if x.strip())
     distance = body.fuzzy_edit_distance if rule.get("fuzzy_match", True) else 0
     variants = set(rule.get("variants", []))
     if distance:
