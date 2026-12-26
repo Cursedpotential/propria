@@ -63,3 +63,38 @@ identity and retirement reconciliation, replay recovery under process failure,
 and rich historical/algorithm fixtures. The corrected SQL is not a forward
 production migration. No parallel production graph or competing inference lane.
 See TASK-374 and DOC-370 for the governing plan.
+
+## Native reader boundary: additional storage probe (2026-12-26)
+
+Using the same locked wheel environment:
+
+```sh
+POSTHOG_DISABLED=true RELATE_TELEMETRY=0 /tmp/graphiti-bridge-smoke/bin/python storage_probe.py
+```
+
+Executed and lint-passed on the isolated cloud compatibility environment:
+
+- Separate process read-only opens of a portable single-file `.rl` bundle
+  cannot coexist with a writable owner (returned `storage locked`); after
+  writer closure the reader saw both committed nodes.
+- Native directory reader opens beside active writer, sees 1 committed node,
+  remains frozen at 1 after the writer commits another, and a fresh reader sees
+  2. All read-only write attempts were refused.
+- Independent read-only native process reopened the actual Graphiti-created
+  directory while its Graphiti writer was still active; edge endpoints,
+  source occurrence and source revision matched the fixture exactly. WAL
+  directory was present.
+
+The matching upstream Relate 1.0.1 Rust crate is Apache-2.0, edition 2021,
+Rust 1.88 MSRV. The pinned sources contain
+[`Database::open_with`, `OpenMode::ReadOnly` / `Follow`](https://github.com/relatedb/relate/blob/v1.0.1/relate/relate/src/lib.rs),
+[`Database::open_read_only`](https://github.com/relatedb/relate/blob/v1.0.1/relate/relate/src/open.rs),
+[`Connection::begin`, `commit`, `rollback`](https://github.com/relatedb/relate/blob/v1.0.1/relate/relate/src/connection/txn.rs),
+and [Arrow RecordBatch conversion](https://github.com/relatedb/relate/blob/v1.0.1/surfaces/relate-arrow/src/record_batch.rs).
+Rust Follow refuses `.rl` and `:memory:`; use actual directory stores for that
+future path. Pinned Python `relate.connect` exposes only `read_only`, not Follow.
+Prefer opening a frozen native directory snapshot per acknowledged batch as
+the first Rust adapter; then verify live Follow, gap reload and atomic batch
+checkpoint behavior. No extra database server or Bolt required. Rust compiler
+and crate build are absent from this bounded compatibility experiment;
+no claim that a Rust reader, WAL follower or Arrow transport has compiled.
