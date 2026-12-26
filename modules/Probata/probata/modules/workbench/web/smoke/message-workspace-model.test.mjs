@@ -24,6 +24,8 @@ const {
   contactLabel,
   messageContactLabel,
   messageActorLabel,
+  parseMessageJump,
+  peerNumber,
   messageChronologicalSort,
   messagePageDelta,
   messageDirection,
@@ -220,4 +222,27 @@ test("native full-text remains chronological by default; relevance requires expl
   assert.equal(messageSearchLabel("bm25", true), "BM25 relevance");
   assert.equal(messageSearchLabel("fuzzy", false), "Typo-tolerant text (native scan)");
   assert.equal(messageSearchLabel("fuzzy_indexed", false), "Typo-tolerant text (indexed match)");
+});
+
+test("Enter jump resolves clocks against the visible Eastern day and rejects invalid wall time", () => {
+  assert.deepEqual(parseMessageJump("8:05 PM", "2026-05-13T01:00:00Z"), {day:"2026-05-12", time:"20:05"});
+  assert.deepEqual(parseMessageJump("12/26/26 0912"), {day:"2026-12-26", time:"09:12"});
+  assert.deepEqual(parseMessageJump("2026-11-03"), {day:"2026-11-03", time:"00:00"});
+  assert.equal(parseMessageJump("2026-03-08 02:30"), undefined);
+  assert.equal(parseMessageJump("27:10"), undefined);
+});
+test("compact peer label preserves direction and excludes account ids", () => {
+  const out = {platform:"sms", direction:"sent", sender_number:"+13135550100", counterpart:"+13135550101"};
+  assert.equal(peerNumber(out), "(313) 555-0101");
+  assert.equal(peerNumber({...out, counterpart:null}), "");
+  assert.equal(peerNumber({platform:"facebook", counterpart:"123456789012345"}), "");
+});
+
+test("raw source link verifies identity and remains in the existing TanStack route", async () => {
+  const page = await readFile(new URL("message-workspace.tsx", base), "utf8");
+  assert.match(page, /<RawMessageLink row=\{row\} label=\{platform\}/);
+  assert.match(page, /raw\.id !== expected/);
+  assert.match(page, /enabled: open && !!href/);
+  assert.match(page, /singleRaw=\{!!activeThread\}/);
+  assert.match(page, /visibleDate=\{visibleRow\?\.date\}/);
 });

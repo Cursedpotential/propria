@@ -14,6 +14,9 @@
 @theme inline {
   --font-sans: var(--pw-font-ui);
   --font-mono: var(--pw-font-mono);
+  --color-pw-bubble-sent: var(--pw-color-bubble-sent);
+  --color-pw-bubble-received: var(--pw-color-bubble-received);
+  --shadow-pw-bubble: var(--pw-shadow-bubble);
   --color-pw-canvas: var(--pw-color-canvas);
   --color-pw-chrome: var(--pw-color-chrome);
   --color-pw-surface: var(--pw-color-surface);
@@ -34,6 +37,8 @@
   --color-pw-positive: var(--pw-color-positive);
   --color-pw-attention: var(--pw-color-attention);
   --color-pw-danger: var(--pw-color-danger);
+  --radius-pw-bubble: var(--pw-radius-bubble);
+  --radius-pw-bubble-tail: var(--pw-radius-bubble-tail);
   --radius-pw-card: var(--pw-radius-card);
   --radius-pw-inset: var(--pw-radius-inset);
   --radius-pw-control: var(--pw-radius-control);
@@ -52,6 +57,7 @@
   }
   html {
     color-scheme: dark;
+    accent-color: var(--pw-color-accent);
   }
   body {
     margin: 0;
@@ -92,6 +98,7 @@
   }
 
   .platform-panel {
+    box-shadow: var(--pw-shadow-edge);
     border: 1px solid var(--pw-color-border-subtle);
     border-radius: var(--pw-radius-card);
     background: var(--pw-color-surface);

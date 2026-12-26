@@ -99,6 +99,7 @@ export function contactLabel(...candidates: (string | null | undefined)[]): stri
 }
 function isInternalIdentifier(value: string) {
   return (
+    /^(?:https?:\/\/|\/v1\/|[a-z_]+_raw:|[\da-f]{32,}$)/i.test(value.trim()) ||
     /^(?:person|identifier|thread|message):/i.test(value.trim()) ||
     /^(?:urn:uuid:)?[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(value.trim())
   );
@@ -152,9 +153,10 @@ export function messageActorLabel(row: Message): string {
   const direction = messageDirection(row.direction);
   const label = (...values: (string | null | undefined)[]) => formatContactDisplay(contactLabel(...values), context);
   const nativeSms = !!row.original_address;
-  const sender = nativeSms && direction === "outgoing"
-    ? label(row.device_line)
-    : label(row.sender, direction === "incoming" ? row.sender_number : undefined);
+  const sender =
+    nativeSms && direction === "outgoing"
+      ? label(row.device_line)
+      : label(row.sender, direction === "incoming" ? row.sender_number : undefined);
   const names = row.recipient_names ?? [];
   const addresses = row.recipients ?? [];
   const recipients = Array.from({ length: Math.max(names.length, addresses.length) }, (_, i) =>
@@ -162,9 +164,11 @@ export function messageActorLabel(row: Message): string {
   ).filter(Boolean);
   if (!recipients.length && !row.holder_direction_uncertain) {
     if (direction === "outgoing" && nativeSms) {
-      recipients.push(...(row.addresses ?? []).map((address) =>
-        label(typeof address === "string" ? address : address.name ?? address.normalized_value)
-      ).filter(Boolean));
+      recipients.push(
+        ...(row.addresses ?? [])
+          .map((address) => label(typeof address === "string" ? address : (address.name ?? address.normalized_value)))
+          .filter(Boolean)
+      );
     } else if (direction === "incoming") {
       const ownerLine = label(row.device_line);
       if (ownerLine) recipients.push(ownerLine);
@@ -225,18 +229,30 @@ export function easternDateTime(day: string, clock: string): string | undefined 
   if (!Number.isFinite(nominal)) return;
   const format = new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/New_York",
-    year: "numeric", month: "2-digit", day: "2-digit",
-    hour: "2-digit", minute: "2-digit", hourCycle: "h23", timeZoneName: "shortOffset",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "shortOffset",
   });
-  const local = (instant: number) => Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, value]));
-  const offsets = new Set([-86400_000, 0, 86400_000].map((delta) => {
-    const offset = local(nominal + delta).timeZoneName;
-    return Number(offset?.replace("GMT", ""));
-  }).filter(Number.isFinite));
-  const matches = [...offsets].map((hours) => nominal - hours * 3600_000).filter((instant) => {
-    const parts = local(instant);
-    return `${parts.year}-${parts.month}-${parts.day}` === day && `${parts.hour}:${parts.minute}` === clock;
-  });
+  const local = (instant: number) =>
+    Object.fromEntries(format.formatToParts(instant).map(({ type, value }) => [type, value]));
+  const offsets = new Set(
+    [-86400_000, 0, 86400_000]
+      .map((delta) => {
+        const offset = local(nominal + delta).timeZoneName;
+        return Number(offset?.replace("GMT", ""));
+      })
+      .filter(Number.isFinite)
+  );
+  const matches = [...offsets]
+    .map((hours) => nominal - hours * 3600_000)
+    .filter((instant) => {
+      const parts = local(instant);
+      return `${parts.year}-${parts.month}-${parts.day}` === day && `${parts.hour}:${parts.minute}` === clock;
+    });
   // Reject nonexistent spring-forward times; for the repeated fall-back hour use the first occurrence.
   return matches.length ? new Date(Math.min(...matches)).toISOString() : undefined;
 }
@@ -262,4 +278,67 @@ export function reindexRows<T>(rows: readonly T[], positions: ReadonlyMap<string
     if (index !== undefined) result.set(index, row);
   }
   return result;
+}
+
+/** Use the peer's number, never the owner's sending line or a numeric social account id. */
+export function peerNumber(row: Message): string {
+  const incoming = messageDirection(row.direction) === "incoming";
+  const phone = phonePlatform(row.platform, row.table, row.kind) || /textnow/i.test(row.platform ?? row.table ?? "");
+  const values = [
+    row.counterpart,
+    ...(incoming ? [row.sender_number, row.sender] : (row.recipients ?? [])),
+    ...(row.addresses ?? []).map((v) => (typeof v === "string" ? v : v.normalized_value)),
+    row.original_address,
+  ];
+  const digits = (v: string) => v.replace(/\D/g, "").replace(/^1(?=\d{10}$)/, "");
+  const owner = digits(row.device_line ?? "");
+  return [
+    ...new Set(
+      values.flatMap((v) => {
+        if (!v || isInternalIdentifier(v)) return [];
+        return v.split(",").flatMap((part) => {
+          const s = part.trim();
+          if (!/^\+?[\d(). -]+$/.test(s) || (!phone && !s.startsWith("+") && !/[(). -]/.test(s))) return [];
+          const d = digits(s);
+          if (d.length < 7 || d.length > 15 || d === owner) return [];
+          if (d.length === 10 && (!s.startsWith("+") || s.startsWith("+1"))) {
+            return [d.replace(/^(\d{3})(\d{3})(\d{4})$/, "($1) $2-$3")];
+          }
+          return [s];
+        });
+      })
+    ),
+  ].join(", ");
+}
+
+/** Interpret a bare clock on the Eastern day of the first visible message. */
+export function parseMessageJump(input: string, anchor?: string | null) {
+  const text = input.trim();
+  if (!text) return;
+  const date = /^(\d{4}-\d{2}-\d{2}|\d{1,2}\/\d{1,2}\/(?:\d{4}|\d{2}))(?:[T\s]+|$)/i.exec(text);
+  let day = date?.[1];
+  const pad = (v: number | string) => String(v).padStart(2, "0");
+  if (day?.includes("/")) {
+    const [month, d, year] = day.split("/");
+    day = [year.length === 2 ? "20" + year : year, pad(month), pad(d)].join("-");
+  }
+  if (!day && anchor && Number.isFinite(Date.parse(anchor))) {
+    day = new Intl.DateTimeFormat("sv-SE", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone: "America/New_York",
+    }).format(new Date(anchor));
+  }
+  if (!day) return;
+  const clock = text.slice(date?.[0].length ?? 0).trim() || "00:00";
+  const match = /^(\d{1,2})(?::?(\d{2}))?\s*(am|pm)?$/i.exec(clock);
+  if (!match) return;
+  let hour = Number(match[1]);
+  if (match[3]) {
+    if (hour < 1 || hour > 12) return;
+    hour = (hour % 12) + (match[3].toLowerCase() === "pm" ? 12 : 0);
+  }
+  const time = pad(hour) + ":" + (match[2] || "00");
+  return easternDateTime(day, time) ? { day, time } : undefined;
 }

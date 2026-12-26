@@ -7,7 +7,8 @@
   height: min(76vh, 900px);
   min-height: 380px;
   color: var(--pw-color-text-primary);
-  font-size: 12px;
+  font-size: var(--pw-type-dense-size);
+  background: var(--pw-color-canvas);
   overflow: hidden;
 }
 .mw-bar {
@@ -54,11 +55,12 @@
   min-width: 0;
 }
 .mw-control {
-  height: 24px;
-  padding: 0 6px;
+  height: var(--pw-layout-compact-control-height);
+  padding: 0 9px;
+  box-shadow: var(--pw-shadow-edge);
   border: 1px solid var(--pw-color-border-subtle);
-  border-radius: 4px;
-  background: var(--pw-color-surface);
+  border-radius: var(--pw-radius-control);
+  background: var(--pw-color-surface-raised);
   color: inherit;
   font: inherit;
   min-width: 0;
@@ -296,10 +298,10 @@
   background: var(--pw-color-surface-raised);
 }
 .mw-row[data-direction="outgoing"][data-stripe="even"] {
-  background: color-mix(in srgb, var(--pw-color-accent) 7%, var(--pw-color-surface));
+  background: color-mix(in srgb, var(--pw-color-bubble-sent) 32%, var(--pw-color-surface));
 }
 .mw-row[data-direction="outgoing"][data-stripe="odd"] {
-  background: color-mix(in srgb, var(--pw-color-accent) 7%, var(--pw-color-surface-raised));
+  background: color-mix(in srgb, var(--pw-color-bubble-sent) 32%, var(--pw-color-surface-raised));
 }
 .mw-row[data-direction="unknown"][data-stripe="odd"] {
   background: var(--pw-color-surface-raised);
@@ -324,22 +326,24 @@
   font-weight: 600;
 }
 .mw-bubble-scroller {
-  padding: 4px 8px;
+  padding: 0 16px;
 }
 .mw-bubble-row {
   position: absolute;
   left: 0;
   top: 0;
   width: 100%;
-  padding: 4px 0;
+  padding: 9px 0;
 }
 .mw-bubble-footer {
   display: flex;
   align-items: center;
   justify-content: flex-end;
   gap: 8px;
-  margin-top: 4px;
-  font-size: 11px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+  font-size: var(--pw-type-caption-size);
+  color: var(--pw-color-text-secondary);
 }
 
 /* Source selection stays in its own fixed box; conversations scroll independently below it. */
@@ -391,3 +395,65 @@
   gap: 5px;
   flex-shrink: 0;
 }
+
+.mw-thread-heading {
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--pw-color-border-subtle);
+  background: var(--pw-color-chrome);
+  font-size: var(--pw-type-card-size);
+  overflow-wrap: anywhere;
+}
+.mw-thread-heading span, .mw-peer small {
+  display: block;
+  font-size: var(--pw-type-dense-size);
+  color: var(--pw-color-text-secondary);
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+.mw-platform {
+  padding: 4px 6px 0;
+  font-size: var(--pw-type-caption-size);
+  color: var(--pw-color-text-muted);
+}
+.mw-platform a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.mw-platform a:hover, .mw-bubble-footer button:hover { color: var(--pw-color-accent); }
+.mw [data-direction="out"] .mw-platform { text-align: right; }
+.mw-relevant { color: var(--pw-color-attention); }
+.mw-note {
+  margin-top: 6px;
+  border-inline-start: 2px solid var(--pw-color-accent);
+  padding-inline-start: 8px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--pw-color-text-secondary);
+}
+.mw-panel, .mw-bar { box-shadow: var(--pw-shadow-edge); }
+.mw-title { min-height: 44px; }
+.mw-control:hover:enabled { border-color: var(--pw-color-border-control); }
+.mw-filters { height: auto; min-height: 40px; padding-block: 6px; flex-wrap: wrap; }
+.mw-title, .mw-selection, .mw-footer { height: auto; flex-wrap: wrap; padding-block: 5px; gap: 6px; }
+.mw .mw-bar > .mw-controls { flex-wrap: wrap; }
+
+.mw-original {
+  margin: auto;
+  width: min(32rem, 94vw);
+  max-height: 80dvh;
+  padding: 16px;
+  border-radius: var(--pw-radius-card);
+  color: var(--pw-color-text-primary);
+  background: var(--pw-color-surface-raised);
+  border: 1px solid var(--pw-color-border-control);
+  box-shadow: var(--pw-shadow-overlay);
+  font-size: var(--pw-type-body-size);
+  text-align: left;
+  white-space: normal;
+}
+.mw-original::backdrop { background: color-mix(in srgb, var(--pw-color-canvas) 72%, transparent); }
+.mw-original-content { padding-top: 12px; overflow-wrap: anywhere; }
+.mw-original-content p, .mw-original-content pre { white-space: pre-wrap; margin: 12px 0; }
+.mw-original-content pre { font-size: var(--pw-type-caption-size); }
+.mw-original-content summary { cursor: pointer; color: var(--pw-color-accent); }
+.mw-cell a, .mw-panel-content a { text-decoration: underline; }
