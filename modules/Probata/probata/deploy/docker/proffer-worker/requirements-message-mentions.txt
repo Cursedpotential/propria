@@ -1,0 +1,9 @@
+# Isolated CPU model runtime. Do not install into the NeuralChunker environment.
+# Install torch==2.14.1+cpu from the official PyTorch CPU index first.
+gliner2[local]==2.2.2
+transformers==5.8.0
+huggingface-hub==1.33.0
+tokenizers==0.22.2
+protobuf==7.37.1
+sentencepiece==0.2.3
+jsonschema==4.25.1

@@ -1,0 +1,272 @@
+[
+  {
+    "input": {
+      "id": "message:fixture0",
+      "body": "I'll pick Sam up from Lincoln School at 5 tomorrow then go to work.",
+      "source": {
+        "record": "raw:fixture0",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "person",
+        "exact_text": "Sam",
+        "cp_start": 10,
+        "cp_end": 13
+      },
+      {
+        "role": "place",
+        "exact_text": "Lincoln School",
+        "cp_start": 22,
+        "cp_end": 36
+      },
+      {
+        "role": "time",
+        "exact_text": "5 tomorrow",
+        "cp_start": 40,
+        "cp_end": 50
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "pick Sam up",
+        "cp_start": 5,
+        "cp_end": 16
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "go to work",
+        "cp_start": 56,
+        "cp_end": 66
+      },
+      {
+        "role": "place",
+        "exact_text": "work",
+        "cp_start": 62,
+        "cp_end": 66
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture1",
+      "body": "I left work at 5:30 and stopped at the store with Ana.",
+      "source": {
+        "record": "raw:fixture1",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "person",
+        "exact_text": "Ana",
+        "cp_start": 50,
+        "cp_end": 53
+      },
+      {
+        "role": "place",
+        "exact_text": "work",
+        "cp_start": 7,
+        "cp_end": 11
+      },
+      {
+        "role": "place",
+        "exact_text": "store",
+        "cp_start": 39,
+        "cp_end": 44
+      },
+      {
+        "role": "time",
+        "exact_text": "5:30",
+        "cp_start": 15,
+        "cp_end": 19
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "left work",
+        "cp_start": 2,
+        "cp_end": 11
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "stopped at the store",
+        "cp_start": 24,
+        "cp_end": 44
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture2",
+      "body": "Are you going to the park?",
+      "source": {
+        "record": "raw:fixture2",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "place",
+        "exact_text": "park",
+        "cp_start": 21,
+        "cp_end": 25
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "going to the park",
+        "cp_start": 8,
+        "cp_end": 25
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture3",
+      "body": "I wasn't at the shop.",
+      "source": {
+        "record": "raw:fixture3",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "place",
+        "exact_text": "shop",
+        "cp_start": 16,
+        "cp_end": 20
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "wasn't at the shop",
+        "cp_start": 2,
+        "cp_end": 20
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture4",
+      "body": "Alex at the café with José 😊 tomorrow.",
+      "source": {
+        "record": "raw:fixture4",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "person",
+        "exact_text": "Alex",
+        "cp_start": 0,
+        "cp_end": 4
+      },
+      {
+        "role": "person",
+        "exact_text": "José",
+        "cp_start": 22,
+        "cp_end": 26
+      },
+      {
+        "role": "place",
+        "exact_text": "café",
+        "cp_start": 12,
+        "cp_end": 16
+      },
+      {
+        "role": "time",
+        "exact_text": "tomorrow",
+        "cp_start": 29,
+        "cp_end": 37
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture5",
+      "body": "OK, thanks.",
+      "source": {
+        "record": "raw:fixture5",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": []
+  },
+  {
+    "input": {
+      "id": "message:fixture6",
+      "body": "Sam called Sam yesterday.",
+      "source": {
+        "record": "raw:fixture6",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": [
+      {
+        "role": "person",
+        "exact_text": "Sam",
+        "cp_start": 0,
+        "cp_end": 3
+      },
+      {
+        "role": "person",
+        "exact_text": "Sam",
+        "cp_start": 11,
+        "cp_end": 14
+      },
+      {
+        "role": "activity_trigger",
+        "exact_text": "called Sam",
+        "cp_start": 4,
+        "cp_end": 14
+      },
+      {
+        "role": "time",
+        "exact_text": "yesterday",
+        "cp_start": 15,
+        "cp_end": 24
+      }
+    ]
+  },
+  {
+    "input": {
+      "id": "message:fixture7",
+      "body": "",
+      "source": {
+        "record": "raw:fixture7",
+        "version": "synthetic-v1"
+      },
+      "thread": "thread:fixture",
+      "date": "2026-01-01T12:00:00Z",
+      "direction": "sent",
+      "sender_id": null
+    },
+    "expected": []
+  }
+]
